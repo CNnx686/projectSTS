@@ -7,7 +7,7 @@
 1. **装 Visual Studio 2026**，安装时勾选「使用 C++ 的桌面开发」（含 MSVC v145 工具集和 Windows 10/11 SDK）。
 2. **准备引擎**：拿到 cocos2d-x **3.17.2** 的完整目录（含 `external/` 依赖），解压到**纯英文、无空格**路径，例如 `D:\cocos2d-x-3.17.2`。
    - 从网盘/群文件拿打包好的引擎最省事，版本也一致；
-   - 若自行下载：`https://github.com/cocos2d/cocos2d-x/archive/refs/tags/cocos2d-x-3.17.2.zip`，解压后还需在引擎目录执行 `python download-deps.py` 拉取第三方库。
+   - 若自行下载：`https://github.com/cocos2d/cocos2d-x/archive/refs/tags/cocos2d-x-3.17.2.zip`，解压后可以让智能体帮你配置。
 3. **克隆仓库后，在仓库根目录执行**：
 
 ```bat
