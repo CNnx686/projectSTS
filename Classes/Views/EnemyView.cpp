@@ -35,7 +35,6 @@ std::string intentText(const sts::Intent& intent)
 ui::Layout* EnemyView::create(const sts::Unit& enemy, bool canTarget)
 {
     auto view = ui::Layout::create();
-    view->ignoreAnchorPointForPosition(false);
     view->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
     view->setContentSize({214.f, 184.f});
     view->setBackGroundColorType(ui::Layout::BackGroundColorType::SOLID);

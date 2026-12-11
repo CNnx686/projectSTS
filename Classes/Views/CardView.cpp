@@ -22,7 +22,6 @@ const char* typeName(sts::Type type)
 ui::Layout* CardView::create(const sts::Card& card, const Size& size, bool dimmed, bool selected)
 {
     auto view = ui::Layout::create();
-    view->ignoreAnchorPointForPosition(false);
     view->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
     view->setContentSize(size);
     view->setBackGroundColorType(ui::Layout::BackGroundColorType::SOLID);
