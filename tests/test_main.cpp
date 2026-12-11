@@ -11,32 +11,16 @@
 #include <vector>
 
 // ---------------------------------------------------------------------------
-// Suite registration hooks for upcoming backend C+D unit tests (Issues #2/#3)
+// Suite registration hooks for C+D pure C++ unit tests (Issues #2/#3/#7)
 // ---------------------------------------------------------------------------
-// Once backend pure C++ headers land in Classes/adventure/ and Classes/adapters/:
-//   1. Add tests/test_map_generator.cpp implementing registerMapGeneratorTests():
-//      - M1-M6: 27-node topology, row 1 (4 battle + 1 chest) & row 5 (5 rest),
-//        1000-seed batch check on 4 constraints, vertical edges & bounds,
-//        40% lateral fork ratio in [37%, 43%], same-seed determinism.
-//      - M7 (M1-W2 rule): only reachable battle-type nodes (Normal/Elite/Boss)
-//        advance RunState; illegal jumps are rejected; reachable Chest/Rest
-//        placeholder nodes do NOT advance RunState (currentNode, visitedNodes,
-//        and reachableNodes() remain unchanged).
-//   2. Add tests/test_runstate_reward.cpp implementing registerRunStateRewardTests():
-//      - R1-R8 plus regression cases R6b (unique generic G + unique exclusive E
-//        returns only [G, E] without duplicating G; re-reading offer does not
-//        increment counts; skip leaves deck unchanged), R8b (cross-battle stale
-//        battleId + revision returns Stale without mutating state), and R8c
-//        (retry after beginBattle failure matches fresh start; duplicate send
-//        does not reset state).
-//   3. Compile with -DSTS_ENABLE_MAP_TESTS -DSTS_ENABLE_RUNSTATE_REWARD_TESTS.
-#ifdef STS_ENABLE_MAP_TESTS
+// - tests/test_map_generator.cpp: M1-M7 (27-node topology, 4 constraints over
+//   1000 seeds, 40% lateral fork ratio, determinism, RunState movement guards,
+//   and M1-W2 placeholder Chest/Rest non-advancing rule).
+// - tests/test_runstate_reward.cpp: R1-R8 + R6b + R8b + R8c (characters,
+//   reward composition/cap/backfill/exhaustion, offer guards, MockGameData
+//   contract, cross-battle Stale guard, beginBattle failure retry/idempotency).
 void registerMapGeneratorTests();
-#endif
-
-#ifdef STS_ENABLE_RUNSTATE_REWARD_TESTS
 void registerRunStateRewardTests();
-#endif
 
 namespace {
 
@@ -216,14 +200,8 @@ void registerSelfTests() {
 
 void registerAllSuites() {
     registerSelfTests();
-
-#ifdef STS_ENABLE_MAP_TESTS
     registerMapGeneratorTests();
-#endif
-
-#ifdef STS_ENABLE_RUNSTATE_REWARD_TESTS
     registerRunStateRewardTests();
-#endif
 }
 
 }  // namespace
