@@ -60,6 +60,27 @@ bool allUnique(const std::vector<sts::CardId>& list) {
     return seen.size() == list.size();
 }
 
+bool intentsEqual(const std::optional<sts::Intent>& a, const std::optional<sts::Intent>& b) {
+    if (a.has_value() != b.has_value()) return false;
+    if (!a) return true;
+    return a->kind == b->kind && a->damage == b->damage && a->hits == b->hits &&
+           a->block == b->block && a->stacks == b->stacks && a->status == b->status;
+}
+
+bool unitsEqual(const sts::Unit& a, const sts::Unit& b) {
+    return a.id == b.id && a.hp == b.hp && a.maxHp == b.maxHp &&
+           a.block == b.block && a.persistentBlock == b.persistentBlock &&
+           a.name == b.name && a.statuses == b.statuses &&
+           intentsEqual(a.intent, b.intent);
+}
+
+bool outcomesEqual(const std::optional<sts::BattleResult>& a,
+                   const std::optional<sts::BattleResult>& b) {
+    if (a.has_value() != b.has_value()) return false;
+    if (!a) return true;
+    return a->battleId == b->battleId && a->won == b->won && a->hp == b->hp;
+}
+
 bool viewsEqual(const sts::BattleView& a, const sts::BattleView& b) {
     if (a.battleId != b.battleId || a.revision != b.revision || a.turn != b.turn ||
         a.energy != b.energy || a.playerTurn != b.playerTurn ||
@@ -67,11 +88,7 @@ bool viewsEqual(const sts::BattleView& a, const sts::BattleView& b) {
         a.exhaustCount != b.exhaustCount) {
         return false;
     }
-    if (a.player.id != b.player.id || a.player.hp != b.player.hp ||
-        a.player.maxHp != b.player.maxHp || a.player.block != b.player.block ||
-        a.player.persistentBlock != b.player.persistentBlock) {
-        return false;
-    }
+    if (!unitsEqual(a.player, b.player)) return false;
     if (a.hand.size() != b.hand.size()) return false;
     for (std::size_t i = 0; i < a.hand.size(); ++i) {
         if (a.hand[i].instance != b.hand[i].instance || a.hand[i].card != b.hand[i].card) {
@@ -80,20 +97,7 @@ bool viewsEqual(const sts::BattleView& a, const sts::BattleView& b) {
     }
     if (a.enemies.size() != b.enemies.size()) return false;
     for (std::size_t i = 0; i < a.enemies.size(); ++i) {
-        const auto& ea = a.enemies[i];
-        const auto& eb = b.enemies[i];
-        if (ea.id != eb.id || ea.hp != eb.hp || ea.maxHp != eb.maxHp ||
-            ea.block != eb.block || ea.persistentBlock != eb.persistentBlock) {
-            return false;
-        }
-        if (ea.intent.has_value() != eb.intent.has_value()) return false;
-        if (ea.intent && eb.intent) {
-            if (ea.intent->kind != eb.intent->kind || ea.intent->damage != eb.intent->damage ||
-                ea.intent->hits != eb.intent->hits || ea.intent->block != eb.intent->block ||
-                ea.intent->stacks != eb.intent->stacks || ea.intent->status != eb.intent->status) {
-                return false;
-            }
-        }
+        if (!unitsEqual(a.enemies[i], b.enemies[i])) return false;
     }
     return true;
 }
@@ -864,10 +868,12 @@ void testR8b_CrossBattleAndOldRevisionStale() {
                             hayek.deck, hayek.relics, 99u};
     CHECK_EQ(mock->beginBattle(inputB).code, sts::Error::Ok);
     const sts::BattleView viewB = mock->battleView();
+    const auto outcomeB = mock->outcome();
     CHECK_EQ(viewB.battleId, 1002u);
     CHECK_EQ(viewB.revision, viewA.revision);  // Same revision across different battles
     CHECK_FALSE(viewB.hand.empty());
     CHECK_FALSE(viewB.enemies.empty());
+    CHECK_FALSE(outcomeB.has_value());
 
     // Replay stale Battle A playCard with matching revision -> must return Stale and not mutate Battle B
     {
@@ -876,6 +882,7 @@ void testR8b_CrossBattleAndOldRevisionStale() {
         CHECK_EQ(stalePlay.code, sts::Error::Stale);
         CHECK_FALSE(stalePlay.message.empty());
         CHECK_TRUE(viewsEqual(mock->battleView(), viewB));
+        CHECK_TRUE(outcomesEqual(mock->outcome(), outcomeB));
     }
 
     // Replay stale Battle A endTurn with matching revision -> must return Stale and not mutate Battle B
@@ -884,11 +891,13 @@ void testR8b_CrossBattleAndOldRevisionStale() {
         CHECK_EQ(staleEnd.code, sts::Error::Stale);
         CHECK_FALSE(staleEnd.message.empty());
         CHECK_TRUE(viewsEqual(mock->battleView(), viewB));
+        CHECK_TRUE(outcomesEqual(mock->outcome(), outcomeB));
     }
 
     // Same-battle old revision must also return Stale and not mutate state
     CHECK_EQ(mock->endTurn(viewB.battleId, viewB.revision).code, sts::Error::Ok);
     const sts::BattleView viewB2 = mock->battleView();
+    const auto outcomeB2 = mock->outcome();
     CHECK_EQ(viewB2.turn, 2);
     CHECK_EQ(viewB2.revision, viewB.revision + 1);
     {
@@ -896,10 +905,12 @@ void testR8b_CrossBattleAndOldRevisionStale() {
             viewB.battleId, viewB.revision, viewB2.hand.front().instance, viewB2.enemies.front().id);
         CHECK_EQ(oldRevPlay.code, sts::Error::Stale);
         CHECK_TRUE(viewsEqual(mock->battleView(), viewB2));
+        CHECK_TRUE(outcomesEqual(mock->outcome(), outcomeB2));
 
         const sts::Result oldRevEnd = mock->endTurn(viewB.battleId, viewB.revision);
         CHECK_EQ(oldRevEnd.code, sts::Error::Stale);
         CHECK_TRUE(viewsEqual(mock->battleView(), viewB2));
+        CHECK_TRUE(outcomesEqual(mock->outcome(), outcomeB2));
     }
 }
 
@@ -914,23 +925,36 @@ void testR8c_BeginBattleRetryAndIdempotency() {
     // Baseline: single clean beginBattle succeeds
     CHECK_EQ(refMock->beginBattle(input).code, sts::Error::Ok);
     const sts::BattleView refView = refMock->battleView();
+    const auto refOutcome = refMock->outcome();
+    CHECK_FALSE(refOutcome.has_value());
 
-    // Inject first-attempt initialization failure
+    // Capture pre-failure baseline before injecting beginBattle failure
+    const sts::BattleView viewBeforeFail = retryMock->battleView();
+    const auto outcomeBeforeFail = retryMock->outcome();
+    CHECK_EQ(viewBeforeFail.battleId, 0u);
+    CHECK_FALSE(outcomeBeforeFail.has_value());
+
+    // Inject first-attempt initialization failure and immediately verify no partial state/outcome published
     retryMock->failNextBegin();
     const sts::Result failRes = retryMock->beginBattle(input);
     CHECK_NE(failRes.code, sts::Error::Ok);
     CHECK_EQ(failRes.code, sts::Error::BadResult);
     CHECK_FALSE(failRes.message.empty());
+    CHECK_TRUE(viewsEqual(retryMock->battleView(), viewBeforeFail));
+    CHECK_TRUE(outcomesEqual(retryMock->outcome(), outcomeBeforeFail));
+    CHECK_FALSE(retryMock->outcome().has_value());
 
     // Retry with identical BattleInput -> succeeds with exact same initial state
     const sts::Result retryRes = retryMock->beginBattle(input);
     CHECK_EQ(retryRes.code, sts::Error::Ok);
     const sts::BattleView retryView = retryMock->battleView();
     CHECK_TRUE(viewsEqual(retryView, refView));
+    CHECK_TRUE(outcomesEqual(retryMock->outcome(), refOutcome));
 
     // Advance battle state (endTurn -> turn 2, revision 2)
     CHECK_EQ(retryMock->endTurn(retryView.battleId, retryView.revision).code, sts::Error::Ok);
     const sts::BattleView midView = retryMock->battleView();
+    const auto midOutcome = retryMock->outcome();
     CHECK_EQ(midView.turn, 2);
     CHECK_EQ(midView.revision, retryView.revision + 1);
 
@@ -938,10 +962,25 @@ void testR8c_BeginBattleRetryAndIdempotency() {
     const sts::Result dupBegin = retryMock->beginBattle(input);
     CHECK_EQ(dupBegin.code, sts::Error::Ok);
     CHECK_TRUE(viewsEqual(retryMock->battleView(), midView));
+    CHECK_TRUE(outcomesEqual(retryMock->outcome(), midOutcome));
 
-    // Once completed, resending the completed battleId returns Stale
+    // Once completed, resending the completed battleId returns Stale without altering settled state
     CHECK_EQ(retryMock->simulateWin().code, sts::Error::Ok);
+    const sts::BattleView settledView = retryMock->battleView();
+    const auto settledOutcome = retryMock->outcome();
+    CHECK_TRUE(settledOutcome.has_value());
     CHECK_EQ(retryMock->beginBattle(input).code, sts::Error::Stale);
+    CHECK_TRUE(viewsEqual(retryMock->battleView(), settledView));
+    CHECK_TRUE(outcomesEqual(retryMock->outcome(), settledOutcome));
+
+    // Also verify failing a subsequent battle start preserves previous settled BattleView & outcome
+    const sts::BattleInput nextInput{2002u, 7, sts::NodeKind::Fight, hayek, 72,
+                                     hayek.deck, hayek.relics, 8888u};
+    retryMock->failNextBegin();
+    const sts::Result failNextRes = retryMock->beginBattle(nextInput);
+    CHECK_EQ(failNextRes.code, sts::Error::BadResult);
+    CHECK_TRUE(viewsEqual(retryMock->battleView(), settledView));
+    CHECK_TRUE(outcomesEqual(retryMock->outcome(), settledOutcome));
 }
 
 }  // namespace
