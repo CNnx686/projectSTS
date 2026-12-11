@@ -73,6 +73,7 @@ void GameAudio::resume()
 
 void GameAudio::shutdown()
 {
+    AudioEngine::stopAll();
     AudioEngine::end();
     musicId = AudioEngine::INVALID_AUDIO_ID;
     effectIds.clear();
