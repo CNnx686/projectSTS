@@ -69,7 +69,7 @@ bool AppDelegate::applicationDidFinishLaunching()
     }
 
     director->setDisplayStats(false);
-    director->setAnimationInterval(1.0 / 60.0);
+    director->setAnimationInterval(1.0f / 60.0f);
     view->setDesignResolutionSize(designWidth, designHeight, ResolutionPolicy::SHOW_ALL);
 
     auto menu = MainMenuScene::createScene([] {
