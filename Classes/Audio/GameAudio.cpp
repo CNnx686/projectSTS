@@ -43,13 +43,13 @@ void GameAudio::playMenuMusic()
 {
     if (musicId == AudioEngine::INVALID_AUDIO_ID)
     {
-        musicId = AudioEngine::play2d("audio/menu-loop.wav", true, gain());
+        musicId = AudioEngine::play2d("audio/menu-loop.mp3", true, gain());
     }
 }
 
 void GameAudio::playMenuEffect()
 {
-    const int id = AudioEngine::play2d("audio/menu-select.wav", false, gain());
+    const int id = AudioEngine::play2d("audio/menu-select.mp3", false, gain());
     if (id == AudioEngine::INVALID_AUDIO_ID)
     {
         return;
