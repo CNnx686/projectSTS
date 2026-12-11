@@ -80,8 +80,8 @@ void BattleScene::render()
             133.f));
         if (canTarget)
         {
-            view->addClickEventListener([this, choice = *target_, id = enemy.id](Ref*) {
-                playCard(choice.stamp, choice.instance, id);
+            view->addClickEventListener([this, generation = target_->generation, id = enemy.id](Ref*) {
+                confirmTarget(generation, id);
             });
         }
         panel_->addChild(view);
@@ -173,12 +173,20 @@ void BattleScene::pickCard(TurnStamp stamp, const sts::HandCard& handCard)
 
     if (card->target == sts::Target::Enemy)
     {
-        target_ = TargetSelection{stamp, handCard.instance};
+        target_ = TargetSelection{stamp, handCard.instance, ++selectionGeneration_};
         message_ = u8"请选择一个敌人。";
         redraw();
         return;
     }
     playCard(stamp, handCard.instance, std::nullopt);
+}
+
+void BattleScene::confirmTarget(std::uint64_t generation, int target)
+{
+    if (target_ && target_->generation == generation)
+    {
+        playCard(target_->stamp, target_->instance, target);
+    }
 }
 
 void BattleScene::playCard(TurnStamp stamp, std::uint64_t instance, std::optional<int> target)
