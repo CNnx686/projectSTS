@@ -1,4 +1,4 @@
-#include "RunState.h"
+﻿#include "RunState.h"
 #include <algorithm>
 #include <atomic>
 #include <utility>
@@ -19,7 +19,7 @@ Result RunState::startRun(const std::string& characterId, std::uint32_t seed) {
     const auto it = std::find_if(characters.begin(), characters.end(),
         [&](const Character& candidate) { return candidate.id == characterId; });
     if (it == characters.end() || it->maxHp <= 0 || it->deck.empty())
-        return {Error::BadCharacter, "角色或初始牌组无效"};
+        return {Error::BadCharacter, u8"角色或初始牌组无效"};
 
     character_ = *it;
     deck_ = it->deck;
@@ -42,14 +42,14 @@ std::vector<int> RunState::reachableNodes() const {
 }
 
 Result RunState::enterNode(int id) {
-    if (phase_ != Phase::MapSelect) return {Error::WrongPhase, "当前不能选路"};
+    if (phase_ != Phase::MapSelect) return {Error::WrongPhase, u8"当前不能选路"};
     const auto& next = map_[current_].next;
     if (std::find(next.begin(), next.end(), id) == next.end())
-        return {Error::Unreachable, "只能前往连线指向的下一节点"};
+        return {Error::Unreachable, u8"只能前往连线指向的下一节点"};
 
     const NodeKind kind = map_[id].kind;
-    if (kind == NodeKind::Rest) return {Error::WrongPhase, "篝火将在后续版本开放"};
-    if (kind == NodeKind::Chest) return {Error::WrongPhase, "宝箱将在后续版本开放"};
+    if (kind == NodeKind::Rest) return {Error::WrongPhase, u8"篝火将在后续版本开放"};
+    if (kind == NodeKind::Chest) return {Error::WrongPhase, u8"宝箱将在后续版本开放"};
 
     // Same run seed and node reproduce the encounter independently of reward draws.
     std::seed_seq source{seed_, static_cast<std::uint32_t>(id)};
@@ -65,9 +65,9 @@ Result RunState::enterNode(int id) {
 
 Result RunState::finishBattle(BattleResult result) {
     if (!battle_ || result.battleId != battle_->battleId)
-        return {Error::Stale, "战斗结果已过期"};
+        return {Error::Stale, u8"战斗结果已过期"};
     if (result.hp < 0 || result.hp > character_->maxHp || result.won != (result.hp > 0))
-        return {Error::BadResult, "战斗结果与剩余生命不符"};
+        return {Error::BadResult, u8"战斗结果与剩余生命不符"};
 
     if (!result.won) {
         phase_ = Phase::Lost;
@@ -85,16 +85,16 @@ Result RunState::finishBattle(BattleResult result) {
 }
 
 Result RunState::chooseReward(OfferId id, const CardId& card) {
-    if (!offer_ || offer_->id != id) return {Error::Stale, "该奖励已结束"};
+    if (!offer_ || offer_->id != id) return {Error::Stale, u8"该奖励已结束"};
     const auto& cards = offer_->cards;
     if (std::find(cards.begin(), cards.end(), card) == cards.end())
-        return {Error::NotOffered, "请选择本次展示的卡牌"};
+        return {Error::NotOffered, u8"请选择本次展示的卡牌"};
     deck_.push_back(card);
     return skipReward(id);
 }
 
 Result RunState::skipReward(OfferId id) {
-    if (!offer_ || offer_->id != id) return {Error::Stale, "该奖励已结束"};
+    if (!offer_ || offer_->id != id) return {Error::Stale, u8"该奖励已结束"};
     offer_.reset();
     phase_ = Phase::MapSelect;
     return {Error::Ok, {}};
