@@ -77,6 +77,10 @@ bool AppDelegate::applicationDidFinishLaunching()
         return false;
     }
     director->runWithScene(menu);
+    // The Win32 audio backend uses the Director scheduler during shutdown.
+    director->getEventDispatcher()->addCustomEventListener(Director::EVENT_RESET, [](EventCustom*) {
+        GameAudio::shutdown();
+    });
     GameAudio::playMenuMusic();
     return true;
 }
