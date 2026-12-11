@@ -1,4 +1,4 @@
-#include "MockGameData.h"
+﻿#include "MockGameData.h"
 
 #include <algorithm>
 #include <array>
@@ -10,33 +10,33 @@ namespace sts {
 namespace {
 
 const std::array<Card, 20> cards{{
-    {"strike", "打击", "造成 6 点伤害", 1, Type::Attack, Target::Enemy},
-    {"heavy_slash", "重斩", "造成 12 点伤害", 2, Type::Attack, Target::Enemy},
-    {"double_hit", "连击", "造成 4 点伤害，共 2 段", 1, Type::Attack, Target::Enemy},
-    {"armor_break", "破甲击", "造成 5 点伤害并施加 2 层脆弱", 1, Type::Attack, Target::Enemy},
-    {"poison_blade", "毒刃", "造成 4 点伤害并施加 3 层中毒", 1, Type::Attack, Target::Enemy},
-    {"defend", "防御", "获得 5 点临时护盾", 1, Type::Skill, Target::Self},
-    {"iron_wall", "铁壁", "获得 12 点临时护盾", 2, Type::Skill, Target::Self},
-    {"insight", "洞察", "抽 2 张牌", 1, Type::Skill, Target::Self},
-    {"weaken", "削弱", "对敌人施加 2 层虚弱", 1, Type::Skill, Target::Enemy},
-    {"corrode", "腐蚀", "对敌人施加 4 层中毒", 1, Type::Skill, Target::Enemy},
-    {"metallicize", "金属化", "每回合结束获得 3 点护盾", 1, Type::Power, Target::Self},
-    {"blood_rage", "血怒", "每回合开始获得 2 点力量", 1, Type::Power, Target::Self},
-    {"thousand_blades", "千刃", "每打出一张牌，对随机敌人造成 1 点伤害", 2, Type::Power, Target::Self},
-    {"battle_spirit", "战意", "获得 1 点力量", 0, Type::Skill, Target::Self, "hayek"},
-    {"break_guard", "破防", "对目标施加 1 层脆弱", 0, Type::Skill, Target::Enemy, "hayek"},
-    {"execute", "处决", "造成 24 点伤害，目标生命低于 30% 时造成 36 点", 3, Type::Attack, Target::Enemy, "hayek"},
-    {"light_strike", "轻击", "造成 2 点伤害，随机追加 0–2 点", 0, Type::Attack, Target::Enemy, "lainly"},
-    {"spark", "星火", "造成 2 点伤害，随机追加 0–3 点，可连锁", 1, Type::Skill, Target::Enemy, "lainly"},
-    {"chain_boost", "连锁强化", "本场连锁概率从 60% 提升到 80%", 1, Type::Power, Target::Self, "lainly"},
-    {"all_in", "赌命", "随机造成 3–18 点伤害", 2, Type::Attack, Target::Enemy, "lainly"}
+    {"strike", u8"打击", u8"造成 6 点伤害", 1, Type::Attack, Target::Enemy},
+    {"heavy_slash", u8"重斩", u8"造成 12 点伤害", 2, Type::Attack, Target::Enemy},
+    {"double_hit", u8"连击", u8"造成 4 点伤害，共 2 段", 1, Type::Attack, Target::Enemy},
+    {"armor_break", u8"破甲击", u8"造成 5 点伤害并施加 2 层脆弱", 1, Type::Attack, Target::Enemy},
+    {"poison_blade", u8"毒刃", u8"造成 4 点伤害并施加 3 层中毒", 1, Type::Attack, Target::Enemy},
+    {"defend", u8"防御", u8"获得 5 点临时护盾", 1, Type::Skill, Target::Self},
+    {"iron_wall", u8"铁壁", u8"获得 12 点临时护盾", 2, Type::Skill, Target::Self},
+    {"insight", u8"洞察", u8"抽 2 张牌", 1, Type::Skill, Target::Self},
+    {"weaken", u8"削弱", u8"对敌人施加 2 层虚弱", 1, Type::Skill, Target::Enemy},
+    {"corrode", u8"腐蚀", u8"对敌人施加 4 层中毒", 1, Type::Skill, Target::Enemy},
+    {"metallicize", u8"金属化", u8"每回合结束获得 3 点护盾", 1, Type::Power, Target::Self},
+    {"blood_rage", u8"血怒", u8"每回合开始获得 2 点力量", 1, Type::Power, Target::Self},
+    {"thousand_blades", u8"千刃", u8"每打出一张牌，对随机敌人造成 1 点伤害", 2, Type::Power, Target::Self},
+    {"battle_spirit", u8"战意", u8"获得 1 点力量", 0, Type::Skill, Target::Self, "hayek"},
+    {"break_guard", u8"破防", u8"对目标施加 1 层脆弱", 0, Type::Skill, Target::Enemy, "hayek"},
+    {"execute", u8"处决", u8"造成 24 点伤害，目标生命低于 30% 时造成 36 点", 3, Type::Attack, Target::Enemy, "hayek"},
+    {"light_strike", u8"轻击", u8"造成 2 点伤害，随机追加 0–2 点", 0, Type::Attack, Target::Enemy, "lainly"},
+    {"spark", u8"星火", u8"造成 2 点伤害，随机追加 0–3 点，可连锁", 1, Type::Skill, Target::Enemy, "lainly"},
+    {"chain_boost", u8"连锁强化", u8"本场连锁概率从 60% 提升到 80%", 1, Type::Power, Target::Self, "lainly"},
+    {"all_in", u8"赌命", u8"随机造成 3–18 点伤害", 2, Type::Attack, Target::Enemy, "lainly"}
 }};
 
 const std::array<Character, 2> roster{{
-    {"hayek", "战士·哈耶克", "先铺垫，再一击爆发", 80, 3,
+    {"hayek", u8"战士·哈耶克", u8"先铺垫，再一击爆发", 80, 3,
      {"strike", "strike", "strike", "strike", "defend", "defend", "defend",
       "battle_spirit", "break_guard", "heavy_slash"}, {"veteran_gloves"}},
-    {"lainly", "赌徒·莱恩利", "以随机额外伤害与连锁施法打出爆发", 65, 3,
+    {"lainly", u8"赌徒·莱恩利", u8"以随机额外伤害与连锁施法打出爆发", 65, 3,
      {"light_strike", "light_strike", "light_strike", "defend", "defend", "defend",
       "spark", "spark", "spark"}, {"star_poker"}}
 }};
@@ -60,14 +60,14 @@ bool sameInput(const BattleInput& a, const BattleInput& b) {
 
 Result validateStart(const BattleInput& input) {
     if (!knownCharacter(input.character.id))
-        return {Error::BadCharacter, "角色不存在"};
+        return {Error::BadCharacter, u8"角色不存在"};
     if (input.kind != NodeKind::Fight && input.kind != NodeKind::Elite && input.kind != NodeKind::Boss)
-        return {Error::WrongPhase, "当前节点无法开战"};
+        return {Error::WrongPhase, u8"当前节点无法开战"};
     if (input.hp <= 0 || input.hp > input.character.maxHp || input.character.energy < 0)
-        return {Error::BadResult, "开战生命或能量无效"};
+        return {Error::BadResult, u8"开战生命或能量无效"};
     if (std::any_of(input.deck.begin(), input.deck.end(),
                     [](const CardId& id) { return findCard(id) == cards.end(); }))
-        return {Error::BadCard, "局内牌组含未知卡牌"};
+        return {Error::BadCard, u8"局内牌组含未知卡牌"};
     return {};
 }
 
@@ -81,7 +81,7 @@ struct Battle {
         view.playerTurn = true;
         view.energy = input.character.energy;
         view.player = {0, input.hp, input.character.maxHp, 0, 0, input.character.name, {}, {}};
-        view.enemies.push_back({1, 18, 18, 0, 0, "史莱姆", {},
+        view.enemies.push_back({1, 18, 18, 0, 0, u8"史莱姆", {},
                                 Intent{IntentKind::Attack, 3, 2, 0, 0, {}}});
     }
 
@@ -132,10 +132,10 @@ Result checkTarget(Target target, std::optional<int> id, const BattleView& view)
     if (target == Target::Enemy) {
         const auto enemy = std::find_if(view.enemies.begin(), view.enemies.end(),
                                         [&](const Unit& unit) { return id == unit.id; });
-        if (enemy == view.enemies.end()) return {Error::BadTarget, "请选择有效的敌人"};
-        if (enemy->hp <= 0) return {Error::BadTarget, "目标已死亡"};
+        if (enemy == view.enemies.end()) return {Error::BadTarget, u8"请选择有效的敌人"};
+        if (enemy->hp <= 0) return {Error::BadTarget, u8"目标已死亡"};
     } else if (id && !(target == Target::Self && *id == view.player.id)) {
-        return {Error::BadTarget, "该卡牌不能指定此目标"};
+        return {Error::BadTarget, u8"该卡牌不能指定此目标"};
     }
     return {};
 }
@@ -164,17 +164,17 @@ public:
     }
 
     Result beginBattle(const BattleInput& input) override {
-        if (completed_.count(input.battleId)) return {Error::Stale, "战斗已经结束"};
+        if (completed_.count(input.battleId)) return {Error::Stale, u8"战斗已经结束"};
         if (battle_ && !result_) {
             if (battle_->input.battleId != input.battleId)
-                return {Error::WrongPhase, "请先结束当前战斗"};
+                return {Error::WrongPhase, u8"请先结束当前战斗"};
             if (!sameInput(input, battle_->input))
-                return {Error::BadResult, "同一战斗编号的开战输入不一致"};
+                return {Error::BadResult, u8"同一战斗编号的开战输入不一致"};
             return {};
         }
         auto check = validateStart(input);
         if (check.code != Error::Ok) return check;
-        if (std::exchange(failNext_, false)) return {Error::BadResult, "模拟开战暂时失败，请重试"};
+        if (std::exchange(failNext_, false)) return {Error::BadResult, u8"模拟开战暂时失败，请重试"};
         Battle next(input);
         next.prepareDeck(fixture_ && fixture_->presentationHand);
         if (fixture_) next.applyCase(*fixture_);
@@ -200,9 +200,9 @@ public:
         auto& view = state.view;
         const auto slot = std::find_if(view.hand.begin(), view.hand.end(),
                                       [&](const HandCard& h) { return h.instance == instance; });
-        if (slot == view.hand.end()) return {Error::BadCard, "当前手牌中没有这张牌"};
+        if (slot == view.hand.end()) return {Error::BadCard, u8"当前手牌中没有这张牌"};
         const auto& c = *findCard(slot->card); // validated on begin, or supplied by the fixture
-        if (view.energy < c.cost) return {Error::LowEnergy, "能量不足"};
+        if (view.energy < c.cost) return {Error::LowEnergy, u8"能量不足"};
         check = checkTarget(c.target, target, view);
         if (check.code != Error::Ok) return check;
 
@@ -243,7 +243,7 @@ public:
     void failNextBegin() override { failNext_ = true; }
 
     Result simulateWin() override {
-        if (!battle_) return {Error::WrongPhase, "尚未开始战斗"};
+        if (!battle_) return {Error::WrongPhase, u8"尚未开始战斗"};
         if (result_) return {};
         auto& view = battle_->view;
         completed_.insert(view.battleId);
@@ -256,11 +256,11 @@ public:
 
 private:
     Result checkAction(std::uint64_t id, std::uint64_t revision) const {
-        if (!battle_) return {Error::Stale, "当前没有可接收操作的战斗"};
+        if (!battle_) return {Error::Stale, u8"当前没有可接收操作的战斗"};
         const auto& view = battle_->view;
         if (result_ || id != view.battleId || revision != view.revision)
-            return {Error::Stale, "操作已过期，请刷新战斗状态"};
-        if (!view.playerTurn) return {Error::WrongActor, "当前不是玩家回合"};
+            return {Error::Stale, u8"操作已过期，请刷新战斗状态"};
+        if (!view.playerTurn) return {Error::WrongActor, u8"当前不是玩家回合"};
         return {};
     }
 
