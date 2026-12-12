@@ -21,7 +21,7 @@ struct AdventureSession {
         const auto status = run.restore(snapshot);
         if (status == sts::SaveStatus::Ok)
         {
-            slotOwner = {snapshot.character, snapshot.mapSeed};
+            slotOwner = std::make_pair(snapshot.character, snapshot.mapSeed);
         }
         return status;
     }
@@ -63,7 +63,7 @@ struct AdventureSession {
             {
                 return false;
             }
-            slotOwner = {pending->character, pending->mapSeed};
+            slotOwner = std::make_pair(pending->character, pending->mapSeed);
             pending.reset();
         }
         return true;
