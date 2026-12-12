@@ -1,4 +1,5 @@
 #include "SaveManager.h"
+#include "MapGenerator.h"
 
 // RapidJSON ships under external/json in the project's Cocos2d-x SDK.
 // Use its header-only parser directly; no engine initialization or linking.
@@ -15,6 +16,7 @@
 #include <json/stringbuffer.h>
 #include <json/writer.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -197,6 +199,25 @@ struct StagingFile {
 };
 } // namespace
 
+bool validCheckpoint(const RunSnapshot& s) {
+    if ((s.hp && *s.hp <= 0) || (s.maxHp && *s.maxHp <= 0)) return false;
+    for (const auto& entry : s.rewardAppearCount) {
+        if (entry.second > 2) return false;
+    }
+
+    const auto& path = s.visitedNodes;
+    if (path.empty() || path.front() != 0 || path.back() != s.currentNode) return false;
+    const auto map = MapGenerator::generate(s.mapSeed);
+    int previous = path.front();
+    for (std::size_t i = 1; i < path.size(); ++i) {
+        // Only follow an ID after finding it in the generated adjacency list.
+        const auto& next = map[previous].next;
+        if (std::find(next.begin(), next.end(), path[i]) == next.end()) return false;
+        previous = path[i];
+    }
+    return map[previous].kind != NodeKind::Boss;
+}
+
 SaveManager::SaveManager(std::filesystem::path file) : file_(std::move(file)) {}
 
 LoadResult SaveManager::load() const {
@@ -223,6 +244,7 @@ LoadResult SaveManager::load() const {
 
 SaveStatus SaveManager::save(const RunSnapshot& snapshot) const {
     if (snapshot.version != 1) return SaveStatus::Incompatible;
+    if (!validCheckpoint(snapshot)) return SaveStatus::Corrupt;
     const std::string savedAt = snapshot.savedAt.empty() ? utcTimestamp() : snapshot.savedAt;
     if (savedAt.empty()) return SaveStatus::IoError;
     json::StringBuffer buffer;
