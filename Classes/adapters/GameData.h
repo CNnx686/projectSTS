@@ -46,6 +46,27 @@ struct Unit {
     std::optional<Intent> intent;
 };
 struct HandCard { std::uint64_t instance; CardId card; };
+enum class EventKind {
+    TurnStart, TurnEnd, CardPlayed, Damage, Block, Heal, StatusApplied, StatusTick,
+    RelicTriggered, PowerTriggered, ChainCast, Death, Victory, Defeat, System
+};
+struct BattleEvent {
+    EventKind kind = EventKind::System;
+    int turn = 0, actor = -1, target = -1;
+    // Damage.value is actual HP lost. Block.value is the signed change to
+    // the affected shield; before and after measure that same shield.
+    int value = 0, before = -1, after = -1;
+    std::string text, detail;
+    std::uint64_t battleId = 0, revision = 0, sequence = 0;
+};
+struct EventBatch {
+    Error code = Error::Stale;
+    // On Ok, [firstAvailable, nextCursor] is the retained inclusive range.
+    // Use nextCursor as lastSeen on the next poll. 0 means no events yet.
+    std::uint64_t battleId = 0, revision = 0, firstAvailable = 0, nextCursor = 0;
+    bool gap = false;
+    std::vector<BattleEvent> events;
+};
 struct BattleView {
     std::uint64_t battleId = 0, revision = 0;
     int turn = 0, energy = 0;
@@ -54,6 +75,7 @@ struct BattleView {
     std::vector<Unit> enemies;
     std::vector<HandCard> hand;
     int drawCount = 0, discardCount = 0, exhaustCount = 0;
+    std::uint64_t lastEventSeq = 0;
 };
 struct BattleInput {
     std::uint64_t battleId = 0;
@@ -82,6 +104,23 @@ public:
                             std::uint64_t instance, std::optional<int> targetId) = 0;
     virtual Result endTurn(std::uint64_t battleId, std::uint64_t revision) = 0;
     virtual std::optional<BattleResult> outcome() const = 0;
+    // Only the matching encounter may be retired by its owner.
+    virtual Result abandonBattle(std::uint64_t) { return {Error::Stale, {}}; }
+    // Exclusive cursor; gap returns the entire retained window for log reload.
+    // A mismatched battleId returns Stale and no events.
+    virtual EventBatch eventsAfter(std::uint64_t id, std::uint64_t lastSeen) const {
+        const auto view = battleView();
+        EventBatch batch;
+        batch.battleId = view.battleId;
+        batch.revision = view.revision;
+        if (view.revision && view.battleId == id) {
+            batch.code = Error::Ok;
+            batch.gap = lastSeen != 0;
+        }
+        return batch;
+    }
+    // Display name for a catalog ID, or nullopt if the catalog has no entry.
+    virtual std::optional<std::string> relicName(const std::string&) const { return std::nullopt; }
 };
 
 } // namespace sts

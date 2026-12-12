@@ -2,16 +2,19 @@
 
 #include "MapGenerator.h"
 #include "Reward.h"
+#include "SaveManager.h"
 #include <optional>
 
 namespace sts {
 
 enum class Phase { Idle, MapSelect, Battle, Reward, Chest, Rest, Won, Lost };
+struct ChestOffer { std::uint64_t id; std::optional<std::string> relic; };
 
 class RunState {
 public:
     // The session owns data and must keep it alive across scene changes.
     explicit RunState(GameData& data);
+    ~RunState();
     RunState(const RunState&) = delete;
     RunState& operator=(const RunState&) = delete;
 
@@ -31,6 +34,15 @@ public:
     const Counts& appearances() const { return appearances_; }
     std::optional<Character> character() const { return character_; }
     int hp() const { return hp_; }
+    const std::vector<std::string>& relics() const { return relics_; }
+    std::optional<RunSnapshot> checkpoint() const;
+    SaveStatus restore(const RunSnapshot& saved);
+    std::uint64_t nodeActionId() const { return nodeAction_; }
+    std::optional<ChestOffer> chestOffer() const { return chest_; }
+    Result restHeal(std::uint64_t id);
+    Result removeCardAt(std::uint64_t id, std::size_t position);
+    Result takeRelic(std::uint64_t id, const std::string& relic);
+    Result skipChest(std::uint64_t id);
 
 private:
     GameData& data_;
@@ -44,7 +56,10 @@ private:
     std::optional<BattleInput> battle_;
     Counts appearances_;
     std::optional<Offer> offer_;
-    std::mt19937 rewardRng_;
+    std::vector<std::string> relics_;
+    std::uint64_t nodeAction_ = 0;
+    std::optional<ChestOffer> chest_;
+    void finishNode();
 };
 
 } // namespace sts
