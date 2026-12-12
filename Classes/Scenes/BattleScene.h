@@ -33,7 +33,7 @@ private:
     void render();
     void update(float elapsed) override;
     void consumeEvents(const sts::BattleView& battle);
-    void showHit(const sts::BattleEvent& event);
+    void showHit(const sts::BattleEvent& event, int impactIndex);
     void completeBattle();
     void redraw();
     bool isCurrent(TurnStamp stamp);

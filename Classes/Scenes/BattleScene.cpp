@@ -425,18 +425,19 @@ void BattleScene::consumeEvents(const sts::BattleView& battle)
     log_->showEvents(batch.events, newBattle || batch.gap);
     if (!newBattle && !batch.gap)
     {
+        std::unordered_map<int, int> impacts;
         for (const auto& event : batch.events)
         {
             if (event.kind == sts::EventKind::Damage && event.value > 0)
             {
-                showHit(event);
+                showHit(event, impacts[event.target]++);
             }
         }
     }
     lastSeen_ = batch.nextCursor;
 }
 
-void BattleScene::showHit(const sts::BattleEvent& event)
+void BattleScene::showHit(const sts::BattleEvent& event, int impactIndex)
 {
     const auto unit = units_.find(event.target);
     if (unit == units_.end())
@@ -452,8 +453,10 @@ void BattleScene::showHit(const sts::BattleEvent& event)
         shake->setTag(shakeTag);
         node->runAction(shake);
     }
+    const float x = static_cast<float>(impactIndex % 3) * 43.f;
+    const float y = 53.f + static_cast<float>(impactIndex / 3) * 24.f;
     auto number = MenuUI::addLabel(*effects_, "-" + std::to_string(event.value), 30.f,
-        node->getPosition() + Vec2(0.f, 53.f));
+        node->getPosition() + Vec2(x, y));
     number->setTextColor(Color4B(255, 132, 127, 255));
     number->enableOutline(Color4B(38, 15, 18, 255), 2);
     number->runAction(Sequence::create(Spawn::create(
