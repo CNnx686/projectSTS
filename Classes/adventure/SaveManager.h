@@ -1,6 +1,8 @@
 #pragma once
 
+#include "MapGenerator.h"
 #include "Reward.h"
+#include <algorithm>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -29,7 +31,24 @@ struct LoadResult {
 
 // Shared by save and restore. Version and character-specific defaults are
 // handled by the caller; a missing HP is distinct from an explicit zero.
-bool validCheckpoint(const RunSnapshot& snapshot);
+inline bool validCheckpoint(const RunSnapshot& s) {
+    if ((s.hp && *s.hp <= 0) || (s.maxHp && *s.maxHp <= 0)) return false;
+    for (const auto& entry : s.rewardAppearCount) {
+        if (entry.second > 2) return false;
+    }
+
+    const auto& path = s.visitedNodes;
+    if (path.empty() || path.front() != 0 || path.back() != s.currentNode) return false;
+    const auto map = MapGenerator::generate(s.mapSeed);
+    int previous = path.front();
+    for (std::size_t i = 1; i < path.size(); ++i) {
+        // Only follow an ID after finding it in the generated adjacency list.
+        const auto& next = map[previous].next;
+        if (std::find(next.begin(), next.end(), path[i]) == next.end()) return false;
+        previous = path[i];
+    }
+    return map[previous].kind != NodeKind::Boss;
+}
 
 // One injected slot path. RunState resolves omitted character-dependent fields
 // and validates gameplay invariants before applying a loaded snapshot.
