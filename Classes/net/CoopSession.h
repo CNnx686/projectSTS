@@ -1,0 +1,78 @@
+#pragma once
+
+#include "../adapters/GameData.h"
+#include <array>
+#include <functional>
+#include <memory>
+
+namespace sts::net {
+
+// Slots are zero-based. Unit IDs 0 and 1 identify the players; 2 is the enemy.
+enum class RoomPhase { Offline, Connecting, Lobby, Battle };
+struct RoomView {
+    RoomPhase phase = RoomPhase::Offline;
+    int localSlot = -1;
+    bool isHost = false, peerConnected = false;
+    std::uint16_t port = 0;
+    std::array<std::string, 2> characters;
+    std::array<bool, 2> ready{};
+};
+struct CoopPlayer {
+    std::string characterId;
+    Unit unit;
+    bool isDead = false;
+    int energy = 0, drawCount = 0, discardCount = 0, exhaustCount = 0;
+    std::vector<HandCard> hand;
+    std::vector<std::string> relics;
+};
+struct CoopSnapshot {
+    std::uint64_t battleId = 0, revision = 0;
+    std::uint32_t seed = 0;
+    int round = 1, activeSlot = 0; // -1 at settlement
+    std::array<CoopPlayer, 2> players;
+    Unit enemy;
+    std::optional<bool> won;
+};
+struct CoopEvent {
+    std::string kind;
+    int source = -1, target = -1, amount = 0, absorbed = 0;
+    std::string detail;
+};
+enum class Notice { RoomChanged, Started, Updated, Rejected, Ended, Timeout, Disconnected };
+struct CoopNotice {
+    Notice kind;
+    std::uint64_t battleId = 0, revision = 0;
+    Result result;
+    std::vector<CoopEvent> events;
+};
+// Configures a host-owned encounter until A/B supply the real battle engine.
+struct CoopEncounter {
+    int baseHp = 17;
+    std::string name = "Slime";
+    std::vector<Intent> pattern{{IntentKind::Attack, 3, 2, 0, 0, {}}};
+};
+class CoopSession {
+public:
+    using Clock = std::function<std::uint64_t()>; // monotonic milliseconds
+    explicit CoopSession(const GameData& catalog, Clock clock = {}, std::uint64_t timeoutMs = 5000);
+    ~CoopSession();
+    CoopSession(const CoopSession&) = delete;
+    CoopSession& operator=(const CoopSession&) = delete;
+    Result host(std::uint16_t port);
+    Result join(const std::string& ipv4, std::uint16_t port);
+    Result selectCharacter(const std::string& id);
+    Result ready(bool value);
+    Result startBattle(std::uint32_t seed, const CoopEncounter& encounter = {});
+    // Client Ok means queued; host verdict arrives via poll(). Read state after polling.
+    Result playCard(std::uint64_t battleId, std::uint64_t revision,
+                    std::uint64_t instance, std::optional<int> targetId);
+    Result endTurn(std::uint64_t battleId, std::uint64_t revision);
+    const RoomView& room() const;
+    const std::optional<CoopSnapshot>& snapshot() const;
+    std::vector<CoopNotice> poll();
+    void leave();
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+} // namespace sts::net
