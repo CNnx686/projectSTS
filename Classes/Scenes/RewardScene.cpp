@@ -88,6 +88,8 @@ void RewardScene::resolve(sts::OfferId id, const std::optional<sts::CardId>& car
         return;
     }
 
+    const auto before = session_->run.deck().size();
+    const auto chosen = card ? session_->data->card(*card) : std::nullopt;
     resolving_ = true;
     const auto result = card ? session_->run.chooseReward(id, *card) : session_->run.skipReward(id);
     if (result.code != sts::Error::Ok)
@@ -97,7 +99,12 @@ void RewardScene::resolve(sts::OfferId id, const std::optional<sts::CardId>& car
         return;
     }
 
-    if (auto map = MapScene::createScene(session_))
+    const auto after = std::to_string(session_->run.deck().size());
+    const auto message = card
+        ? u8"已获得「" + (chosen ? chosen->name : *card) + u8"」，牌组 "
+            + std::to_string(before) + u8" → " + after + u8" 张。"
+        : u8"已跳过奖励，牌组保持 " + after + u8" 张。";
+    if (auto map = MapScene::createScene(session_, message))
     {
         Director::getInstance()->replaceScene(map);
     }

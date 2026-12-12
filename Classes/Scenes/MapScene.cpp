@@ -43,10 +43,10 @@ const char* nodeName(sts::NodeKind type)
 
 } // namespace
 
-MapScene* MapScene::createScene(std::shared_ptr<AdventureSession> session)
+MapScene* MapScene::createScene(std::shared_ptr<AdventureSession> session, std::string message)
 {
     auto scene = new MapScene();
-    if (!scene->init(std::move(session)))
+    if (!scene->init(std::move(session), std::move(message)))
     {
         delete scene;
         return nullptr;
@@ -55,7 +55,7 @@ MapScene* MapScene::createScene(std::shared_ptr<AdventureSession> session)
     return scene;
 }
 
-bool MapScene::init(std::shared_ptr<AdventureSession> session)
+bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string message)
 {
     if (!session || !Scene::init())
     {
@@ -74,6 +74,7 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session)
         std::to_string(run.deck().size()) + u8" 张", 18.f, center + Vec2(0.f, 274.f));
 
     auto edges = DrawNode::create();
+    guide_ = DrawNode::create();
     for (const auto& node : map)
     {
         for (const int next : node.next)
@@ -81,10 +82,19 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session)
             const auto& destination = map.at(static_cast<std::size_t>(next));
             const auto color = node.id == run.currentNode() ? Color4F(0.56f, 0.77f, 0.78f, 1.f) :
                 Color4F(0.27f, 0.38f, 0.44f, 1.f);
-            edges->drawSegment(mapPosition(node, center), mapPosition(destination, center), 1.5f, color);
+            const auto source = mapPosition(node, center);
+            const auto target = mapPosition(destination, center);
+            edges->drawSegment(source, target, 1.5f, color);
+            if (node.id == run.currentNode() &&
+                std::find(reachable.begin(), reachable.end(), next) != reachable.end())
+            {
+                guide_->drawSegment(source, target, 4.f, Color4F(1.f, 0.88f, 0.59f, 1.f));
+            }
         }
     }
     addChild(edges);
+    guide_->setVisible(false);
+    addChild(guide_);
 
     for (const auto& node : map)
     {
@@ -102,20 +112,28 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session)
             name += u8" · 已访问";
         }
 
+        else if (canEnter)
+        {
+            name = u8"↓ " + name + u8" · 可前往";
+        }
+
         auto button = MenuUI::addButton(*this, name, mapPosition(node, center));
         button->setContentSize({144.f, 42.f});
         button->setTitleFontSize(17);
-        button->setEnabled(canEnter);
         button->setTitleColor(current ? Color3B(254, 214, 132) :
             (canEnter ? Color3B(220, 250, 245) : Color3B(161, 170, 179)));
-        if (canEnter)
+        if (!current && !canEnter)
         {
-            button->addClickEventListener([this, id = node.id](Ref*) { selectNode(id); });
-            nodeButtons_.push_back(button);
+            button->setColor(Color3B(132, 144, 152));
         }
+        button->addClickEventListener([this, id = node.id](Ref*) { selectNode(id); });
+        nodeButtons_.push_back(button);
     }
 
-    auto message = std::string(u8"请选择高亮的可达节点。");
+    if (message.empty())
+    {
+        message = reachable.empty() ? u8"暂无可前往的节点。" : u8"请选择标有「↓ 可前往」的节点。";
+    }
     if (run.phase() == sts::Phase::Won)
     {
         message = u8"冒险完成。";
@@ -139,10 +157,18 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session)
 void MapScene::selectNode(int id)
 {
     const auto reachable = session_->run.reachableNodes();
-    if (opening_ || overlay_ || std::find(reachable.begin(), reachable.end(), id) == reachable.end())
+    if (opening_ || overlay_ || !isRunning() || session_->run.phase() != sts::Phase::MapSelect)
     {
         return;
     }
+    if (std::find(reachable.begin(), reachable.end(), id) == reachable.end())
+    {
+        guide_->setVisible(!reachable.empty());
+        feedback_->setString(reachable.empty() ? u8"此处不可达，当前没有可前往的节点。" :
+            u8"此处不可达。请沿加粗路线选择标有「↓ 可前往」的节点。");
+        return;
+    }
+    guide_->setVisible(false);
 
     const auto type = session_->run.map().at(static_cast<std::size_t>(id)).kind;
     if (type == sts::NodeKind::Chest || type == sts::NodeKind::Rest)
