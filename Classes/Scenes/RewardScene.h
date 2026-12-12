@@ -1,0 +1,17 @@
+#pragma once
+
+#include "AdventureSession.h"
+#include "cocos2d.h"
+
+class RewardScene : public cocos2d::Scene {
+public:
+    static RewardScene* createScene(std::shared_ptr<AdventureSession> session);
+
+private:
+    bool init(std::shared_ptr<AdventureSession> session);
+    void resolve(sts::OfferId id, const std::optional<sts::CardId>& card);
+
+    std::shared_ptr<AdventureSession> session_;
+    cocos2d::Label* feedback_ = nullptr;
+    bool resolving_ = false;
+};

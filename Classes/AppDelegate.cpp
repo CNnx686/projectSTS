@@ -25,6 +25,7 @@
 #include "AppDelegate.h"
 
 #include "Audio/GameAudio.h"
+#include "Scenes/CharacterSelectScene.h"
 #include "Scenes/MainMenuScene.h"
 
 USING_NS_CC;
@@ -71,7 +72,12 @@ bool AppDelegate::applicationDidFinishLaunching()
     director->setAnimationInterval(1.0f / 60.0f);
     view->setDesignResolutionSize(designWidth, designHeight, ResolutionPolicy::SHOW_ALL);
 
-    auto menu = MainMenuScene::createScene();
+    auto menu = MainMenuScene::createScene([] {
+        if (auto select = CharacterSelectScene::create())
+        {
+            Director::getInstance()->pushScene(select);
+        }
+    });
     if (!menu)
     {
         return false;
