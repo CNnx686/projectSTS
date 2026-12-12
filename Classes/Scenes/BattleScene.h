@@ -27,7 +27,7 @@ private:
     bool init(std::shared_ptr<sts::GameData> data, Complete onComplete);
     void render();
     void consumeEvents(const sts::BattleView& battle);
-    void showHit(const sts::BattleEvent& event);
+    void showHit(const sts::BattleEvent& event, int impactIndex);
     void completeBattle();
     void redraw();
     bool isCurrent(TurnStamp stamp);
