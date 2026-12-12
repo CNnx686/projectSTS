@@ -135,6 +135,9 @@ struct Battle {
     void turnStart() {
         record(EventKind::TurnStart, u8"第 " + std::to_string(view.turn) + u8" 回合开始",
                view.player.id);
+    }
+
+    void recordDraw() {
         const auto drawn = static_cast<int>(view.hand.size());
         record(EventKind::System, u8"抽 " + std::to_string(drawn) + u8" 张牌",
                view.player.id, -1, drawn);
@@ -249,7 +252,11 @@ public:
         }
         auto check = validateStart(input);
         if (check.code != Error::Ok) return check;
-        if (std::exchange(failNext_, false)) return {Error::BadResult, u8"模拟开战暂时失败，请重试"};
+        if (std::exchange(failNext_, false)) {
+            // Direct adapter clients can also retry or cancel a valid start.
+            pendingIds_.insert(input.battleId);
+            return {Error::BadResult, u8"模拟开战暂时失败，请重试"};
+        }
         Battle next(input);
         next.prepareDeck(fixture_ && fixture_->presentationHand);
         if (fixture_) {
@@ -259,7 +266,9 @@ public:
             next.changeBlock(next.view.player.id, next.view.player, false, 6);
         }
         next.turnStart();
+        next.recordDraw();
         battle_ = std::move(next);
+        pendingIds_.erase(input.battleId);
         result_.reset();
         return {};
     }
@@ -274,6 +283,10 @@ public:
     }
 
     Result abandonBattle(std::uint64_t id) override {
+        if (pendingIds_.erase(id)) {
+            completed_.insert(id);
+            return {};
+        }
         if (!battle_ || battle_->view.battleId != id)
             return {Error::Stale, u8"战斗已切换"};
         completed_.insert(id);
@@ -345,18 +358,21 @@ public:
         if (enemy.hp > 0 && enemy.intent && enemy.intent->kind == IntentKind::Attack) {
             const int damage = std::max(0, enemy.intent->damage);
             const int hits = std::max(0, enemy.intent->hits);
-            state.hit(enemy.id, view.player, std::int64_t{damage} * hits,
-                      u8"样例攻击 " + std::to_string(damage) + u8" × " + std::to_string(hits));
+            for (int hit = 0; hit < hits && view.player.hp > 0; ++hit) {
+                state.hit(enemy.id, view.player, damage, u8"样例攻击 " + std::to_string(damage) +
+                          u8"（第 " + std::to_string(hit + 1) + "/" + std::to_string(hits) + u8" 段）");
+            }
         }
         if (!view.player.hp) {
             finish(false);
             return {};
         }
-        state.drawHand();
         ++view.turn;
-        view.energy = state.input.character.energy;
-        state.changeBlock(view.player.id, view.player, false, -view.player.block);
         state.turnStart();
+        state.changeBlock(view.player.id, view.player, false, -view.player.block);
+        view.energy = state.input.character.energy;
+        state.drawHand();
+        state.recordDraw();
         return {};
     }
 
@@ -392,6 +408,10 @@ public:
     }
 
 private:
+    void registerBattleId(std::uint64_t id) override {
+        pendingIds_.insert(id);
+    }
+
     void finish(bool won) {
         auto& view = battle_->view;
         battle_->record(won ? EventKind::Victory : EventKind::Defeat,
@@ -415,6 +435,7 @@ private:
     std::optional<Battle> battle_;
     std::optional<BattleResult> result_;
     std::unordered_set<std::uint64_t> completed_;
+    std::unordered_set<std::uint64_t> pendingIds_;
 };
 
 } // namespace
