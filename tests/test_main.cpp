@@ -22,9 +22,14 @@
 // - tests/test_save_rest.cpp: S1-S7 (SaveManager persistence & corruption
 //   guards, atomic save & retry, Rest heal/remove, Chest relics, Issue #13
 //   cross-run abandonBattle regression, BattleEvent ordered stream & cap).
+// - tests/test_net_coop.cpp: N1-N7 (LAN co-op loopback host/join/ready/start,
+//   ceil(HP*1.8), turn authority & multi-enemy 2+i IDs, independent shields,
+//   death/revive/wipe, injected clock 4999/5000ms timeout, save isolation,
+//   NetProtocol framing/fragmentation/sticky/corrupt guards).
 void registerMapGeneratorTests();
 void registerRunStateRewardTests();
 void registerSaveRestTests();
+void registerNetCoopTests();
 
 namespace {
 
@@ -207,6 +212,7 @@ void registerAllSuites() {
     registerMapGeneratorTests();
     registerRunStateRewardTests();
     registerSaveRestTests();
+    registerNetCoopTests();
 }
 
 }  // namespace

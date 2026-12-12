@@ -82,6 +82,12 @@ void writeRawFile(const fs::path& file, const std::string& content) {
     out.close();
 }
 
+std::string readRawFile(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(in)),
+                       std::istreambuf_iterator<char>());
+}
+
 // Find a path: Row1(Chest) -> Row2(Battle) -> Row3(Battle) -> Row4(Battle) -> Row5(Rest)
 bool findChestThreeBattlesRestPath(std::uint32_t& outSeed, std::vector<int>& outPath) {
     outPath.clear();
@@ -358,13 +364,13 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         }
     }
 
-    // 5. Invalid card IDs skipped; invalid character ID falls back to default;
-    //    hp=81 with maxHp=80 clamped to 80
+    // 5. Invalid card IDs skipped when >=5 valid cards remain; invalid character ID
+    //    falls back to default; hp=81 with maxHp=80 clamped to 80
     {
         writeRawFile(slotPath,
                      "{\"version\":1,\"character\":\"invalid_hero_id\","
                      "\"hp\":81,\"maxHp\":80,"
-                     "\"deck\":[\"strike\",\"ghost_card_999\",\"defend\"],"
+                     "\"deck\":[\"strike\",\"strike\",\"defend\",\"defend\",\"heavy_slash\",\"ghost_card_999\"],"
                      "\"mapSeed\":7,\"currentNode\":1,\"visitedNodes\":[0,1]}");
         const auto loaded = slot.load();
         CHECK_EQ(loaded.status, sts::SaveStatus::Ok);
@@ -375,12 +381,16 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
             CHECK_EQ(run.character()->id, defaultChar.id);
             CHECK_EQ(run.character()->maxHp, 80);
             CHECK_EQ(run.hp(), 80);
-            CHECK_TRUE(run.deck() == std::vector<sts::CardId>({"strike", "defend"}));
+            CHECK_TRUE(run.deck() == std::vector<sts::CardId>(
+                {"strike", "strike", "defend", "defend", "heavy_slash"}));
         }
     }
 
     // 6. Establish an active valid RunState + valid slot file on disk, then test
-    //    rejection of hp=0, hp=-1, currentNode=27, and non-edge visitedNodes.
+    //    rejection of hp=0, hp=-1, currentNode=27, non-edge visitedNodes, and
+    //    explicit deck with <5 valid cards after unknown-card filtering; also verify
+    //    SaveManager::save() rejects invalid checkpoints with Corrupt while keeping
+    //    the previous valid slot file byte-for-byte identical (PR #22 e67e179).
     sts::RunState liveRun(*mock);
     sts::RunSnapshot validSnap;
     validSnap.version = 1;
@@ -393,6 +403,8 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
     validSnap.currentNode = 1;
     validSnap.visitedNodes = {0, 1};
     CHECK_EQ(slot.save(validSnap), sts::SaveStatus::Ok);
+    const std::string savedSlotBytes = readRawFile(slotPath);
+    CHECK_FALSE(savedSlotBytes.empty());
     CHECK_EQ(liveRun.restore(validSnap), sts::SaveStatus::Ok);
     CHECK_EQ(liveRun.hp(), 60);
     CHECK_EQ(liveRun.currentNode(), 1);
@@ -402,40 +414,46 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         CHECK_EQ(liveRun.hp(), 60);
         CHECK_EQ(liveRun.currentNode(), 1);
         CHECK_TRUE(liveRun.visitedNodes() == std::vector<int>({0, 1}));
-        // Slot on disk must remain untouched and loadable
+        CHECK_TRUE(liveRun.deck() == defaultChar.deck);
+        // Slot on disk must remain byte-for-byte untouched and loadable
+        CHECK_EQ(readRawFile(slotPath), savedSlotBytes);
         const auto diskCheck = slot.load();
         CHECK_EQ(diskCheck.status, sts::SaveStatus::Ok);
         CHECK_TRUE(diskCheck.snapshot.has_value() && diskCheck.snapshot->hp == 60);
     };
 
-    // hp = 0 -> Corrupt
+    // hp = 0 -> restore & save both return Corrupt and preserve live state + slot bytes
     {
         auto bad = validSnap;
         bad.hp = 0;
         CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
 
-    // hp = -1 -> Corrupt
+    // hp = -1 -> restore & save both return Corrupt and preserve live state + slot bytes
     {
         auto bad = validSnap;
         bad.hp = -1;
         CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
 
-    // currentNode = 27 (out of map range) -> Corrupt
+    // currentNode = 27 (out of map range) -> restore & save both return Corrupt
     {
         auto bad = validSnap;
         bad.currentNode = 27;
         bad.visitedNodes = {0, 27};
         CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
     {
         auto bad = validSnap;
         bad.currentNode = 27;
         CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
 
@@ -445,12 +463,25 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         bad.currentNode = 6;
         bad.visitedNodes = {0, 6};
         CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
     {
         auto bad = validSnap;
         bad.currentNode = 10;
         bad.visitedNodes = {0, 1, 10};
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+
+    // Explicit deck with 5 IDs including 1 unknown ID (filtered to 4 < 5):
+    // must return Corrupt and preserve existing RunState & disk slot without auto-filling.
+    {
+        auto bad = validSnap;
+        bad.deck = std::vector<sts::CardId>{
+            "strike", "strike", "defend", "defend", "unknown_card_id"
+        };
         CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
@@ -1084,6 +1115,65 @@ void testS6_Issue13AbandonBattleAndCrossRunIsolation() {
         CHECK_EQ(runC.enterNode(fightC).code, sts::Error::Ok);
         CHECK_EQ(sharedMock->beginBattle(*runC.battleInput()).code, sts::Error::Ok);
     }
+
+    // 6. Cross-run failed beginBattle replay boundary:
+    //    - Same-run retry control: failNextBegin() fails once, same-run retry returns Ok.
+    //    - Cross-run boundary: Battle A fails beginBattle, Run A is destroyed, Run B is
+    //      created on the same GameData; replaying A's failed BattleInput before B starts
+    //      MUST return Stale, then B's own beginBattle returns Ok.
+    {
+        auto retryMock = sts::makeMock();
+
+        // Same-run retry control
+        {
+            sts::RunState sameRun(*retryMock);
+            CHECK_EQ(sameRun.startRun("hayek", 25).code, sts::Error::Ok);
+            const int fSame = firstFightOf(sameRun);
+            CHECK_NE(fSame, -1);
+            if (fSame != -1) {
+                CHECK_EQ(sameRun.enterNode(fSame).code, sts::Error::Ok);
+                const auto sameInput = sameRun.battleInput();
+                CHECK_TRUE(sameInput.has_value());
+                if (sameInput) {
+                    retryMock->failNextBegin();
+                    CHECK_EQ(retryMock->beginBattle(*sameInput).code, sts::Error::BadResult);
+                    CHECK_EQ(retryMock->beginBattle(*sameInput).code, sts::Error::Ok);
+                }
+            }
+        }
+
+        // Cross-run failed beginBattle replay must be rejected as Stale
+        std::optional<sts::BattleInput> failedInputA;
+        {
+            sts::RunState oldRun(*retryMock);
+            CHECK_EQ(oldRun.startRun("hayek", 26).code, sts::Error::Ok);
+            const int fOld = firstFightOf(oldRun);
+            CHECK_NE(fOld, -1);
+            if (fOld != -1) {
+                CHECK_EQ(oldRun.enterNode(fOld).code, sts::Error::Ok);
+                failedInputA = oldRun.battleInput();
+                CHECK_TRUE(failedInputA.has_value());
+                if (failedInputA) {
+                    retryMock->failNextBegin();
+                    CHECK_EQ(retryMock->beginBattle(*failedInputA).code, sts::Error::BadResult);
+                }
+            }
+        }  // oldRun destroyed -> abandons its battleId
+
+        sts::RunState newRunB(*retryMock);
+        CHECK_EQ(newRunB.startRun("lainly", 27).code, sts::Error::Ok);
+        const int fNewB = firstFightOf(newRunB);
+        CHECK_NE(fNewB, -1);
+        if (fNewB != -1) {
+            CHECK_EQ(newRunB.enterNode(fNewB).code, sts::Error::Ok);
+            const auto inputNewB = newRunB.battleInput();
+            CHECK_TRUE(inputNewB.has_value() && failedInputA.has_value());
+            if (inputNewB && failedInputA) {
+                CHECK_EQ(retryMock->beginBattle(*failedInputA).code, sts::Error::Stale);
+                CHECK_EQ(retryMock->beginBattle(*inputNewB).code, sts::Error::Ok);
+            }
+        }
+    }
 }
 
 // ===========================================================================
@@ -1141,13 +1231,13 @@ void testS7_BattleEventStreamCapAndCursorGap() {
     CHECK_TRUE(batchEmpty.events.empty());
     CHECK_EQ(batchEmpty.nextCursor, view1.lastEventSeq);
 
-    // 3. Shield absorption vs actual HP loss + non-empty detail
-    //    Incoming 3 * 2 = 6; temp block = 2, persistentBlock = 2 -> actual HP lost = 2.
+    // 3a. Shield absorption vs actual HP loss + non-empty detail (single hit 6)
+    //     Incoming 6 * 1 = 6; temp block = 2, persistentBlock = 2 -> actual HP lost = 2.
     sts::MockCase shieldCase;
     shieldCase.energy = 3;
     shieldCase.block = 2;
     shieldCase.persistentBlock = 2;
-    shieldCase.intent = sts::Intent{sts::IntentKind::Attack, 3, 2, 0, 0, {}};
+    shieldCase.intent = sts::Intent{sts::IntentKind::Attack, 6, 1, 0, 0, {}};
     shieldCase.playerTurn = true;
     mock->setCase(shieldCase);
 
@@ -1188,6 +1278,99 @@ void testS7_BattleEventStreamCapAndCursorGap() {
     CHECK_TRUE(sawTempShieldAbsorb);
     CHECK_TRUE(sawPersistentShieldAbsorb);
     CHECK_TRUE(sawActualDamage);
+
+    // 3b. Multi-hit 3x2 regression: 80 HP, 0 shield vs default slime (3x2) MUST emit
+    //     two separate Damage events (80->77 and 77->74), never merged into one 6-dmg hit.
+    {
+        auto multiMock = sts::makeMock();
+        sts::RunState mRun(*multiMock);
+        CHECK_EQ(mRun.startRun("hayek", 33).code, sts::Error::Ok);
+        int fId = -1;
+        for (int id : mRun.reachableNodes()) {
+            if (isBattleKind(mRun.map()[id].kind)) { fId = id; break; }
+        }
+        CHECK_NE(fId, -1);
+        if (fId != -1) {
+            CHECK_EQ(mRun.enterNode(fId).code, sts::Error::Ok);
+            const auto mIn = mRun.battleInput();
+            CHECK_TRUE(mIn.has_value());
+            if (mIn) {
+                CHECK_EQ(multiMock->beginBattle(*mIn).code, sts::Error::Ok);
+                const auto v0 = multiMock->battleView();
+                CHECK_EQ(v0.player.hp, 80);
+                CHECK_EQ(v0.player.block, 0);
+                const std::uint64_t c0 = v0.lastEventSeq;
+                CHECK_EQ(multiMock->endTurn(mIn->battleId, v0.revision).code, sts::Error::Ok);
+                const auto bMulti = multiMock->eventsAfter(mIn->battleId, c0);
+                CHECK_EQ(bMulti.code, sts::Error::Ok);
+                std::vector<sts::BattleEvent> dmgEvents;
+                for (const auto& ev : bMulti.events) {
+                    if (ev.kind == sts::EventKind::Damage && ev.target == v0.player.id) {
+                        dmgEvents.push_back(ev);
+                    }
+                }
+                CHECK_EQ(dmgEvents.size(), 2);
+                if (dmgEvents.size() == 2) {
+                    CHECK_EQ(dmgEvents[0].value, 3);
+                    CHECK_EQ(dmgEvents[0].before, 80);
+                    CHECK_EQ(dmgEvents[0].after, 77);
+                    CHECK_EQ(dmgEvents[1].value, 3);
+                    CHECK_EQ(dmgEvents[1].before, 77);
+                    CHECK_EQ(dmgEvents[1].after, 74);
+                }
+            }
+        }
+    }
+
+    // 3c. TurnStart(2) ordering regression: initial 10 temp shield vs default slime (3x2)
+    //     entering Turn 2 -> TurnStart(turn=2).sequence MUST be strictly < temp-shield
+    //     clear Block(4->0).sequence.
+    {
+        auto ordMock = sts::makeMock();
+        sts::RunState oRun(*ordMock);
+        CHECK_EQ(oRun.startRun("hayek", 34).code, sts::Error::Ok);
+        int fId = -1;
+        for (int id : oRun.reachableNodes()) {
+            if (isBattleKind(oRun.map()[id].kind)) { fId = id; break; }
+        }
+        CHECK_NE(fId, -1);
+        if (fId != -1) {
+            CHECK_EQ(oRun.enterNode(fId).code, sts::Error::Ok);
+            const auto oIn = oRun.battleInput();
+            CHECK_TRUE(oIn.has_value());
+            if (oIn) {
+                CHECK_EQ(ordMock->beginBattle(*oIn).code, sts::Error::Ok);
+                sts::MockCase c10;
+                c10.energy = 3;
+                c10.block = 10;
+                c10.persistentBlock = 0;
+                c10.intent = sts::Intent{sts::IntentKind::Attack, 3, 2, 0, 0, {}};
+                c10.playerTurn = true;
+                ordMock->setCase(c10);
+
+                const auto v0 = ordMock->battleView();
+                const std::uint64_t c0 = v0.lastEventSeq;
+                CHECK_EQ(ordMock->endTurn(oIn->battleId, v0.revision).code, sts::Error::Ok);
+                const auto bOrd = ordMock->eventsAfter(oIn->battleId, c0);
+                CHECK_EQ(bOrd.code, sts::Error::Ok);
+
+                std::uint64_t turn2StartSeq = 0;
+                std::uint64_t shieldClearSeq = 0;
+                for (const auto& ev : bOrd.events) {
+                    if (ev.kind == sts::EventKind::TurnStart && ev.turn == 2) {
+                        turn2StartSeq = ev.sequence;
+                    }
+                    if (ev.kind == sts::EventKind::Block && ev.target == v0.player.id &&
+                        ev.before == 4 && ev.after == 0 && ev.value == -4) {
+                        shieldClearSeq = ev.sequence;
+                    }
+                }
+                CHECK_TRUE(turn2StartSeq > 0u);
+                CHECK_TRUE(shieldClearSeq > 0u);
+                CHECK_TRUE(turn2StartSeq < shieldClearSeq);
+            }
+        }
+    }
 
     // 4. Cross-battle query with old battleId returns Stale (battle switched) and empty events
     CHECK_EQ(mock->abandonBattle(battleIdA).code, sts::Error::Ok);
