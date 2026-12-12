@@ -33,10 +33,16 @@
     <ClCompile Include="..\Classes\Views\CombatantView.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\Classes\Views\BattleLogView.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\Classes\Views\EnemyView.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\BattleScene.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Classes\Scenes\ResultScene.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adapters\MockGameData.cpp">
@@ -48,6 +54,9 @@
     <ClCompile Include="..\Classes\Scenes\MapScene.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\Classes\Scenes\RestScene.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\Classes\Scenes\RewardScene.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -55,6 +64,9 @@
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adventure\RunState.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Classes\adventure\SaveManager.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adventure\Reward.cpp">
@@ -92,10 +104,16 @@
     <ClInclude Include="..\Classes\Views\CombatantView.h">
       <Filter>src</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\Views\BattleLogView.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\Views\EnemyView.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\BattleScene.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\Scenes\ResultScene.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adapters\GameData.h">
@@ -113,6 +131,9 @@
     <ClInclude Include="..\Classes\Scenes\MapScene.h">
       <Filter>src</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\Scenes\RestScene.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\Scenes\RewardScene.h">
       <Filter>src</Filter>
     </ClInclude>
@@ -120,6 +141,9 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\RunState.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\adventure\SaveManager.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\Reward.h">
