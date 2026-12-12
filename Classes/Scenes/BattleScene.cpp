@@ -12,6 +12,172 @@
 
 using namespace cocos2d;
 
+class CoopBattleData final : public sts::GameData {
+public:
+    explicit CoopBattleData(std::shared_ptr<LobbyScene::Room> room)
+        : room(std::move(room)), slot(this->room->connection.room().localSlot) {}
+
+    std::vector<sts::Character> characters() const override { return room->catalog->characters(); }
+    std::optional<sts::Card> card(const sts::CardId& id) const override { return room->catalog->card(id); }
+    sts::Pools rewardPools(const std::string& id) const override { return room->catalog->rewardPools(id); }
+    sts::Result beginBattle(const sts::BattleInput&) override { return {sts::Error::WrongPhase, {}}; }
+
+    sts::BattleView battleView() const override
+    {
+        sts::BattleView view;
+        if (!state) return view;
+        const auto& player = state->players.at(slot);
+        view.battleId = state->battleId;
+        view.revision = state->revision;
+        view.turn = state->round;
+        view.energy = player.energy;
+        view.playerTurn = state->activeSlot == slot && !player.isDead && !pending;
+        view.player = player.unit;
+        view.enemies = state->enemies;
+        view.hand = player.hand;
+        view.drawCount = player.drawCount;
+        view.discardCount = player.discardCount;
+        view.exhaustCount = player.exhaustCount;
+        view.lastEventSeq = sequence;
+        return view;
+    }
+
+    sts::Result playCard(std::uint64_t battle, std::uint64_t revision, std::uint64_t instance,
+        std::optional<int> target) override
+    {
+        if (pending) return {sts::Error::WrongPhase, u8"等待房主结算。"};
+        const auto result = room->connection.playCard(battle, revision, instance, target);
+        pending = result.code == sts::Error::Ok && !room->connection.room().isHost;
+        return result;
+    }
+
+    sts::Result endTurn(std::uint64_t battle, std::uint64_t revision) override
+    {
+        if (pending) return {sts::Error::WrongPhase, u8"等待房主结算。"};
+        const auto result = room->connection.endTurn(battle, revision);
+        pending = result.code == sts::Error::Ok && !room->connection.room().isHost;
+        return result;
+    }
+
+    std::optional<sts::BattleResult> outcome() const override
+    {
+        if (!state || !state->won) return std::nullopt;
+        return sts::BattleResult{state->battleId, *state->won, state->players.at(slot).unit.hp};
+    }
+
+    sts::EventBatch eventsAfter(std::uint64_t id, std::uint64_t cursor) const override
+    {
+        sts::EventBatch batch;
+        if (!state || state->battleId != id) return batch;
+        batch.code = sts::Error::Ok;
+        batch.battleId = state->battleId;
+        batch.revision = state->revision;
+        batch.firstAvailable = events.empty() ? 0 : events.front().sequence;
+        batch.nextCursor = sequence;
+        batch.gap = batch.firstAvailable && cursor < batch.firstAvailable - 1;
+        for (const auto& event : events)
+        {
+            if (event.sequence > cursor) batch.events.push_back(event);
+        }
+        return batch;
+    }
+
+    bool accept(const std::vector<sts::net::CoopNotice>& notices)
+    {
+        using Notice = sts::net::Notice;
+        const auto& latest = room->connection.snapshot();
+        if (!latest) return false;
+        bool updated = false;
+        for (const auto& notice : notices)
+        {
+            if (notice.battleId != latest->battleId ||
+                (notice.kind != Notice::Started && notice.kind != Notice::Updated))
+            {
+                continue;
+            }
+            if (state && state->battleId == latest->battleId && notice.revision <= state->revision)
+            {
+                continue;
+            }
+            for (const auto& entry : notice.events)
+            {
+                append(entry, *latest, notice.revision);
+            }
+            updated = true;
+        }
+        if (updated)
+        {
+            state = latest;
+            pending = false;
+        }
+        return updated;
+    }
+
+    bool localDead() const { return state && state->players.at(slot).isDead; }
+    bool peerDead() const { return state && state->players.at(1 - slot).isDead; }
+    const sts::Unit& peerUnit() const { return state->players.at(1 - slot).unit; }
+    int activeSlot() const { return state ? state->activeSlot : -1; }
+
+    std::shared_ptr<LobbyScene::Room> room;
+    const int slot;
+    bool pending = false;
+
+private:
+    void append(const sts::net::CoopEvent& source, const sts::net::CoopSnapshot& snapshot,
+        std::uint64_t revision)
+    {
+        using Kind = sts::EventKind;
+        const auto name = [&](int id) {
+            if (id >= 0 && id < 2) return u8"玩家 " + std::to_string(id + 1);
+            const auto unit = std::find_if(snapshot.enemies.begin(), snapshot.enemies.end(),
+                [id](const sts::Unit& enemy) { return enemy.id == id; });
+            return unit != snapshot.enemies.end() ? unit->name : std::string(u8"未知单位");
+        };
+        const auto actor = name(source.source);
+        const auto target = name(source.target);
+        const auto amount = std::to_string(source.amount);
+        const auto add = [&](Kind kind, int value, const std::string& text, const std::string& detail = {}) {
+            events.push_back({kind, snapshot.round, source.source, source.target, value, -1, -1,
+                text, detail, snapshot.battleId, revision, ++sequence});
+            constexpr std::size_t maxEvents = 200;
+            if (events.size() > maxEvents) events.erase(events.begin());
+        };
+        if (source.absorbed > 0)
+        {
+            add(Kind::Block, -source.absorbed, target + u8" 护盾吸收 " + std::to_string(source.absorbed));
+        }
+        if (source.kind == "damage" || source.kind == "poison")
+        {
+            if (source.amount > 0)
+            {
+                add(Kind::Damage, source.amount, target +
+                    (source.kind == "poison" ? u8" 中毒失去 " : u8" 受到 ") + amount + u8" 点伤害", source.detail);
+            }
+        }
+        else if (source.kind == "block")
+            add(Kind::Block, source.amount, target + u8" 获得 " + amount + u8" 点护盾");
+        else if (source.kind == "turn")
+            add(Kind::TurnStart, 0, actor + u8" 开始行动");
+        else if (source.kind == "down")
+            add(Kind::Death, 0, target + u8" 已倒下");
+        else if (source.kind == "revive")
+            add(Kind::Heal, source.amount, target + u8" 复活，生命 " + amount);
+        else if (source.kind == "buff" || source.kind == "debuff")
+            add(Kind::StatusApplied, source.amount, target + u8" 获得状态 " + source.detail + u8" ×" + amount);
+        else if (source.kind == "card" || source.kind == "chain")
+        {
+            const auto played = card(source.detail);
+            add(source.kind == "card" ? Kind::CardPlayed : Kind::ChainCast, source.amount,
+                actor + (source.kind == "card" ? u8" 打出「" : u8" 连锁「") +
+                (played ? played->name : source.detail) + u8"」");
+        }
+    }
+
+    std::optional<sts::net::CoopSnapshot> state;
+    std::vector<sts::BattleEvent> events;
+    std::uint64_t sequence = 0;
+};
+
 BattleScene* BattleScene::createScene(std::shared_ptr<sts::GameData> data, Complete onComplete)
 {
     auto scene = new BattleScene();
@@ -21,6 +187,36 @@ BattleScene* BattleScene::createScene(std::shared_ptr<sts::GameData> data, Compl
         return nullptr;
     }
     scene->autorelease();
+    return scene;
+}
+
+BattleScene* BattleScene::createCoopScene(std::shared_ptr<LobbyScene::Room> room,
+    const std::vector<sts::net::CoopNotice>& initialNotices)
+{
+    if (!room || !room->connection.snapshot() || room->connection.room().localSlot < 0)
+    {
+        return nullptr;
+    }
+    auto data = std::make_shared<CoopBattleData>(room);
+    if (!data->accept(initialNotices))
+    {
+        return nullptr;
+    }
+    auto scene = createScene(data, [room](const sts::BattleResult& result) {
+        if (auto lobby = LobbyScene::createScene(room))
+        {
+            lobby->showResult(result.won);
+            Director::getInstance()->replaceScene(lobby);
+            return sts::Result{};
+        }
+        return sts::Result{sts::Error::BadResult, u8"无法返回联机大厅。"};
+    });
+    if (scene)
+    {
+        scene->coop_ = std::move(data);
+        scene->render();
+        scene->scheduleUpdate();
+    }
     return scene;
 }
 
@@ -69,12 +265,44 @@ void BattleScene::render()
     }
 
     const auto center = MenuUI::center();
-    const auto turn = u8"回合 " + std::to_string(battle.turn) + (battle.playerTurn ? u8" · 玩家" : u8" · 敌方");
-    MenuUI::addLabel(*panel_, turn, 28.f, center + Vec2(0.f, 309.f));
+    auto turn = u8"回合 " + std::to_string(battle.turn);
+    if (coop_)
+    {
+        turn += coop_->activeSlot() < 0 ? u8" · 战斗结束" :
+            u8" · 玩家 " + std::to_string(coop_->activeSlot() + 1) + u8" 行动";
+        MenuUI::addLabel(*panel_, u8"你是玩家 " + std::to_string(coop_->slot + 1), 18.f,
+            center + Vec2(-489.f, 270.f));
+        if (coop_->peerDead())
+        {
+            MenuUI::addLabel(*panel_, u8"队友已倒下", 20.f, center + Vec2(-23.f, 199.f));
+        }
+        if (coop_->localDead())
+        {
+            const auto director = Director::getInstance();
+            const auto size = director->getVisibleSize();
+            auto shade = LayerColor::create(Color4B(130, 130, 130, 110), size.width, size.height);
+            shade->setPosition(director->getVisibleOrigin());
+            panel_->addChild(shade, 2);
+            auto status = MenuUI::addLabel(*panel_, u8"你已倒下，等待队友", 25.f, center + Vec2(0.f, 233.f));
+            status->setLocalZOrder(3);
+        }
+    }
+    else
+    {
+        turn += battle.playerTurn ? u8" · 玩家" : u8" · 敌方";
+    }
+    MenuUI::addLabel(*panel_, turn, 28.f, center + Vec2(0.f, 309.f))->setLocalZOrder(3);
     auto player = CombatantView::create(battle.player);
-    player->setPosition(center + Vec2(-500.f, 119.f));
+    player->setPosition(center + Vec2(-500.f, coop_ ? 162.f : 119.f));
     panel_->addChild(player);
     units_.emplace(battle.player.id, player);
+    if (coop_)
+    {
+        auto peer = CombatantView::create(coop_->peerUnit());
+        peer->setPosition(center + Vec2(-500.f, 49.f));
+        panel_->addChild(peer);
+        units_.emplace(coop_->peerUnit().id, peer);
+    }
 
     const auto enemyCount = static_cast<float>(battle.enemies.size());
     for (std::size_t index = 0; index < battle.enemies.size(); ++index)
@@ -82,9 +310,13 @@ void BattleScene::render()
         const auto& enemy = battle.enemies[index];
         const bool canTarget = target_ && enemy.hp > 0;
         auto view = EnemyView::create(enemy, canTarget);
-        const float span = enemyCount > 1.f ? std::min(186.f, 384.f / (enemyCount - 1.f)) : 0.f;
+        const float span = enemyCount > 1.f ? std::min(225.f, 432.f / (enemyCount - 1.f)) : 0.f;
         view->setPosition(center + Vec2(-23.f + (static_cast<float>(index) - (enemyCount - 1.f) / 2.f) * span,
             133.f));
+        if (enemyCount > 3.f)
+        {
+            view->setScale(span / 222.f);
+        }
         if (canTarget)
         {
             view->addClickEventListener([this, generation = target_->generation, id = enemy.id](Ref*) {
@@ -137,6 +369,42 @@ void BattleScene::render()
     consumeEvents(battle);
 }
 
+void BattleScene::update(float)
+{
+    if (!coop_ || disconnected_ || finished_)
+    {
+        return;
+    }
+    const auto notices = coop_->room->connection.poll();
+    using Notice = sts::net::Notice;
+    bool rejected = false;
+    for (const auto& notice : notices)
+    {
+        if (notice.kind == Notice::Timeout || notice.kind == Notice::Disconnected)
+        {
+            disconnected_ = true;
+            unschedule("battle-complete");
+            LobbyScene::leaveWithMessage(*this, coop_->room,
+                notice.kind == Notice::Timeout ? u8"对方连接超时。" : u8"与队友的连接已断开。");
+            return;
+        }
+        if (notice.kind == Notice::Rejected)
+        {
+            rejected = true;
+            coop_->pending = false;
+            message_ = notice.result.message.empty() ? u8"房主拒绝了当前操作。" : notice.result.message;
+        }
+    }
+    if (coop_->accept(notices))
+    {
+        handleResult({});
+    }
+    else if (rejected)
+    {
+        redraw();
+    }
+}
+
 void BattleScene::consumeEvents(const sts::BattleView& battle)
 {
     const bool newBattle = logBattle_ != battle.battleId;
@@ -146,7 +414,7 @@ void BattleScene::consumeEvents(const sts::BattleView& battle)
         lastSeen_ = 0;
     }
     const auto batch = data_->eventsAfter(battle.battleId, lastSeen_);
-    if (batch.code != sts::Error::Ok || batch.battleId != battle.battleId)
+    if (batch.code != sts::Error::Ok || batch.battleId != battle.battleId || batch.revision != battle.revision)
     {
         if (newBattle)
         {
@@ -200,7 +468,7 @@ void BattleScene::redraw()
 
 bool BattleScene::isCurrent(TurnStamp stamp)
 {
-    if (finished_ || settling_ || !isRunning() || Director::getInstance()->getRunningScene() != this)
+    if (finished_ || settling_ || disconnected_ || !isRunning() || Director::getInstance()->getRunningScene() != this)
     {
         return false;
     }
@@ -226,9 +494,17 @@ void BattleScene::pickCard(TurnStamp stamp, const sts::HandCard& handCard)
     if (!now.playerTurn || !card || card->cost > now.energy)
     {
         target_.reset();
-        if (!now.playerTurn)
+        if (coop_ && coop_->localDead())
         {
-            message_ = u8"当前不是玩家回合。";
+            message_ = u8"你已倒下，等待队友。";
+        }
+        else if (coop_ && coop_->pending)
+        {
+            message_ = u8"等待房主结算。";
+        }
+        else if (!now.playerTurn)
+        {
+            message_ = coop_ ? u8"当前是队友回合。" : u8"当前不是玩家回合。";
         }
         else if (!card)
         {
@@ -278,7 +554,7 @@ void BattleScene::handleResult(const sts::Result& result)
         return;
     }
 
-    message_.clear();
+    message_ = coop_ && coop_->pending ? u8"等待房主结算。" : "";
     if (data_->outcome() && !settling_)
     {
         settling_ = true;

@@ -2,16 +2,21 @@
 
 #include "adapters/GameData.h"
 #include "Views/BattleLogView.h"
+#include "LobbyScene.h"
 #include "cocos2d.h"
 
 #include <functional>
 #include <memory>
+
+class CoopBattleData;
 
 class BattleScene : public cocos2d::Scene {
 public:
     using Complete = std::function<sts::Result(const sts::BattleResult&)>;
 
     static BattleScene* createScene(std::shared_ptr<sts::GameData> data, Complete onComplete);
+    static BattleScene* createCoopScene(std::shared_ptr<LobbyScene::Room> room,
+        const std::vector<sts::net::CoopNotice>& initialNotices);
 
 private:
     struct TurnStamp {
@@ -26,6 +31,7 @@ private:
 
     bool init(std::shared_ptr<sts::GameData> data, Complete onComplete);
     void render();
+    void update(float elapsed) override;
     void consumeEvents(const sts::BattleView& battle);
     void showHit(const sts::BattleEvent& event);
     void completeBattle();
@@ -39,6 +45,8 @@ private:
 
     std::shared_ptr<sts::GameData> data_;
     Complete onComplete_;
+    std::shared_ptr<CoopBattleData> coop_;
+    bool disconnected_ = false;
     cocos2d::Node* panel_ = nullptr;
     cocos2d::Node* effects_ = nullptr;
     BattleLogView* log_ = nullptr;
