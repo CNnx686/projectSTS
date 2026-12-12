@@ -3,6 +3,7 @@
 #include "BattleScene.h"
 #include "MenuUI.h"
 #include "RewardScene.h"
+#include "ResultScene.h"
 
 #include <algorithm>
 #include <utility>
@@ -205,7 +206,32 @@ void MapScene::openBattle()
         {
         case sts::Phase::Reward: next = RewardScene::createScene(session); break;
         case sts::Phase::Won:
-        case sts::Phase::Lost: next = MapScene::createScene(session); break;
+        case sts::Phase::Lost:
+        {
+            const auto& run = session->run;
+            const auto won = run.phase() == sts::Phase::Won;
+            const auto character = run.character();
+            ResultScene::Summary summary{won, character ? character->name : u8"未知角色",
+                run.currentNode(), 0, run.deck().size(), {}};
+            for (const auto nodeId : run.visitedNodes())
+            {
+                const auto kind = run.map().at(static_cast<std::size_t>(nodeId)).kind;
+                if ((kind == sts::NodeKind::Fight || kind == sts::NodeKind::Elite || kind == sts::NodeKind::Boss) &&
+                    (won || nodeId != run.currentNode()))
+                {
+                    ++summary.wins;
+                }
+            }
+            for (const auto& relic : run.relics())
+            {
+                summary.relics.push_back(session->data->relicName(relic).value_or(relic));
+            }
+            next = ResultScene::createScene(summary, [] {
+                return AdventureSession::saveSlot().clearSlot() == sts::SaveStatus::Ok ?
+                    std::string{} : std::string(u8"无法清除已结束对局的存档，请重试。");
+            });
+            break;
+        }
         default: break;
         }
         if (!next)
