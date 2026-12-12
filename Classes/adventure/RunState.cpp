@@ -181,6 +181,7 @@ std::optional<RunSnapshot> RunState::checkpoint() const {
 
 SaveStatus RunState::restore(const RunSnapshot& saved) {
     if (saved.version != 1) return SaveStatus::Incompatible;
+    if (!validCheckpoint(saved)) return SaveStatus::Corrupt;
     const auto characters = data_.characters();
     if (characters.empty()) return SaveStatus::Corrupt;
     auto chosen = std::find_if(characters.begin(), characters.end(),
@@ -190,23 +191,12 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     const int hp = saved.hp.value_or(character.maxHp);
     if (character.maxHp <= 0 || hp <= 0) return SaveStatus::Corrupt;
 
-    const auto map = MapGenerator::generate(saved.mapSeed);
-    const auto& path = saved.visitedNodes;
-    if (path.empty() || path.front() != 0 || path.back() != saved.currentNode ||
-        saved.currentNode == map.back().id) return SaveStatus::Corrupt;
-    for (std::size_t i = 1; i < path.size(); ++i) {
-        // The preceding node was already validated as a member of the map.
-        const auto& edges = map[path[i - 1]].next;
-        if (std::find(edges.begin(), edges.end(), path[i]) == edges.end())
-            return SaveStatus::Corrupt;
-    }
     auto deck = saved.deck.value_or(character.deck);
     deck.erase(std::remove_if(deck.begin(), deck.end(),
         [&](const CardId& id) { return !data_.card(id); }), deck.end());
     if (deck.empty()) deck = character.deck;
     Counts counts;
     for (const auto& entry : saved.rewardAppearCount) {
-        if (entry.second > 2) return SaveStatus::Corrupt;
         if (data_.card(entry.first)) counts.insert(entry);
     }
     if (battle_) data_.abandonBattle(battle_->battleId);
@@ -214,8 +204,8 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     offer_.reset();
     seed_ = saved.mapSeed;
     current_ = saved.currentNode;
-    map_ = map;
-    visited_ = path;
+    map_ = MapGenerator::generate(seed_);
+    visited_ = saved.visitedNodes;
     relics_ = saved.relics.value_or(character.relics);
     character_ = std::move(character);
     hp_ = std::min(character_->maxHp, hp);
