@@ -90,6 +90,36 @@ private:
     fs::path dir_;
 };
 
+// RAII guard switching process current working directory and unconditionally
+// restoring the original working directory on scope exit.
+class ScopedCurrentPath {
+public:
+    explicit ScopedCurrentPath(const fs::path& targetDir) {
+        std::error_code ec;
+        original_ = fs::current_path(ec);
+        if (!ec) {
+            fs::current_path(targetDir, ec);
+            switched_ = !ec;
+        }
+    }
+
+    ~ScopedCurrentPath() {
+        if (switched_) {
+            std::error_code ec;
+            fs::current_path(original_, ec);
+        }
+    }
+
+    ScopedCurrentPath(const ScopedCurrentPath&) = delete;
+    ScopedCurrentPath& operator=(const ScopedCurrentPath&) = delete;
+
+    bool ok() const { return switched_; }
+
+private:
+    fs::path original_;
+    bool switched_ = false;
+};
+
 std::string readRawFile(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     return std::string((std::istreambuf_iterator<char>(in)),
@@ -805,11 +835,18 @@ void testN5_InjectedClockTimeoutBoundaryAndHeartbeatReset() {
 // N6 (Active disconnect, leave() idempotency & zero impact on single-player save)
 // ===========================================================================
 void testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation() {
+    // Declare ScopedCurrentPath AFTER TempDirGuard so cwd is restored BEFORE dir removal.
     TempDirGuard temp("n6");
+    ScopedCurrentPath cwdGuard(temp.path());
+    CHECK_TRUE(cwdGuard.ok());
+    if (!cwdGuard.ok()) return;
+
     const fs::path slotPath = temp.path() / "save_slot1.json";
+    const fs::path relativeSlot("save_slot1.json");
     const sts::SaveManager saveSlot(slotPath);
 
-    // 1. Write a valid single-player save_slot1.json and record its exact raw bytes
+    // 1. Write a valid single-player save_slot1.json in the isolated cwd and verify
+    //    that relative "save_slot1.json" and slotPath refer to the exact same file.
     auto spMock = sts::makeMock();
     const auto hayek = spMock->characters().front();
     sts::RunSnapshot spSnap;
@@ -824,15 +861,76 @@ void testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation() {
     spSnap.visitedNodes = {0, 1};
     spSnap.rewardAppearCount["heavy_slash"] = 1u;
     CHECK_EQ(saveSlot.save(spSnap), sts::SaveStatus::Ok);
-    const std::string originalBytes = readRawFile(slotPath);
-    CHECK_FALSE(originalBytes.empty());
 
-    // 2. Co-op battle start + active disconnect + repeated idempotent leave()
+    std::error_code eqEc;
+    CHECK_TRUE(fs::equivalent(relativeSlot, slotPath, eqEc) && !eqEc);
+
+    const std::string expectedBytes = readRawFile(relativeSlot);
+    CHECK_FALSE(expectedBytes.empty());
+    CHECK_EQ(readRawFile(slotPath), expectedBytes);
+
+    auto assertSaveUntouched = [&](const char* stage) {
+        CHECK_MSG(readRawFile(relativeSlot) == expectedBytes,
+                  std::string("relative save_slot1.json modified at stage: ") + stage);
+        CHECK_MSG(readRawFile(slotPath) == expectedBytes,
+                  std::string("slotPath save_slot1.json modified at stage: ") + stage);
+        const sts::SaveManager relSlot(relativeSlot);
+        const auto loaded = relSlot.load();
+        CHECK_EQ(loaded.status, sts::SaveStatus::Ok);
+        CHECK_TRUE(loaded.snapshot.has_value());
+        if (loaded.snapshot) {
+            sts::RunState spRun(*spMock);
+            CHECK_EQ(spRun.restore(*loaded.snapshot), sts::SaveStatus::Ok);
+            CHECK_EQ(spRun.hp(), 63);
+            CHECK_EQ(spRun.currentNode(), 1);
+            CHECK_TRUE(spRun.deck() == hayek.deck);
+            CHECK_TRUE(spRun.visitedNodes() == std::vector<int>({0, 1}));
+            CHECK_EQ(spRun.appearances().at("heavy_slash"), 1u);
+        }
+    };
+
+    // 2. Stage 1 (after co-op startBattle) + Stage 2a (after normal victory & leave)
+    {
+        CoopCatalog cat;
+        cat.setCharacters({
+            {"hayek", "Hayek", "Test", 80, 3,
+             {"strike", "strike", "strike", "strike", "strike"}, {}}
+        });
+        CoopPair pair(&cat);
+        CHECK_TRUE(pair.connectAndReady("hayek", "hayek"));
+        net::CoopEncounter quickEnc;
+        quickEnc.baseHp = 3;  // ceil(3 * 1.8) = 6 HP (1 Strike wins)
+        quickEnc.name = "Slime";
+        quickEnc.pattern = {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}};
+
+        CHECK_EQ(pair.host.startBattle(600u, quickEnc).code, sts::Error::Ok);
+        CHECK_TRUE(pair.syncSnapshots());
+        assertSaveUntouched("after startBattle");
+
+        // Win battle cleanly -> return to lobby -> idempotent leave()
+        const auto battleId = pair.host.snapshot()->battleId;
+        const auto strikeInst = pair.host.snapshot()->players[0].hand.front().instance;
+        CHECK_EQ(pair.host.playCard(battleId, 1u, strikeInst, 2).code, sts::Error::Ok);
+        CHECK_TRUE(pair.pumpUntil([&]() {
+            return pair.host.snapshot()->won == std::optional<bool>(true) &&
+                   pair.guest.snapshot()->won == std::optional<bool>(true) &&
+                   pair.host.room().phase == net::RoomPhase::Lobby &&
+                   pair.guest.room().phase == net::RoomPhase::Lobby;
+        }));
+        for (int i = 0; i < 3; ++i) {
+            pair.guest.leave();
+            pair.host.leave();
+        }
+        assertSaveUntouched("after victory settlement and leave()");
+    }
+
+    // 3. Stage 2b (active disconnect during battle + repeated idempotent leave())
     {
         CoopPair pair;
         CHECK_TRUE(pair.connectAndReady("hayek", "lainly"));
         CHECK_EQ(pair.host.startBattle(601u).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncSnapshots());
+        assertSaveUntouched("after second startBattle");
 
         // Guest actively leaves -> Host receives Disconnected
         pair.guest.leave();
@@ -859,35 +957,26 @@ void testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation() {
         CHECK_FALSE(pair.guest.snapshot().has_value());
         CHECK_TRUE(pair.host.poll().empty());
         CHECK_TRUE(pair.guest.poll().empty());
+        assertSaveUntouched("after active disconnect and leave()");
     }
 
-    // 3. Co-op timeout + leave()
+    // 4. Stage 3 (5000ms timeout + disconnect + leave())
     {
         CoopPair pair(/*customCatalog=*/nullptr, /*timeoutMs=*/5000);
         pair.nowMs = 1000;
         CHECK_TRUE(pair.connectAndReady("hayek", "hayek"));
         pair.nowMs = 6000;
         const auto notices = pair.host.poll();
-        CHECK_FALSE(notices.empty());
+        bool sawTimeout = false;
+        for (const auto& n : notices) {
+            if (n.kind == net::Notice::Timeout) sawTimeout = true;
+        }
+        CHECK_TRUE(sawTimeout);
         pair.host.leave();
         pair.host.leave();
         pair.guest.leave();
         pair.guest.leave();
-    }
-
-    // 4. Single-player save_slot1.json MUST remain byte-for-byte identical and restorable
-    CHECK_EQ(readRawFile(slotPath), originalBytes);
-    const auto loaded = saveSlot.load();
-    CHECK_EQ(loaded.status, sts::SaveStatus::Ok);
-    CHECK_TRUE(loaded.snapshot.has_value());
-    if (loaded.snapshot) {
-        sts::RunState spRun(*spMock);
-        CHECK_EQ(spRun.restore(*loaded.snapshot), sts::SaveStatus::Ok);
-        CHECK_EQ(spRun.hp(), 63);
-        CHECK_EQ(spRun.currentNode(), 1);
-        CHECK_TRUE(spRun.deck() == hayek.deck);
-        CHECK_TRUE(spRun.visitedNodes() == std::vector<int>({0, 1}));
-        CHECK_EQ(spRun.appearances().at("heavy_slash"), 1u);
+        assertSaveUntouched("after 5000ms timeout and leave()");
     }
 }
 
