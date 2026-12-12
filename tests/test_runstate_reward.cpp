@@ -242,7 +242,8 @@ void testR2_RewardCompositionAndLainlyStrikeToggle() {
 
 void testR3_OfferDeduplication() {
     auto mock = sts::makeMock();
-    for (const std::string& role : {"hayek", "lainly"}) {
+    for (const char* roleCstr : {"hayek", "lainly"}) {
+        const std::string role(roleCstr);
         const sts::Pools pools = mock->rewardPools(role);
         for (std::uint32_t seed = 1; seed <= 100; ++seed) {
             std::mt19937 rng(seed);

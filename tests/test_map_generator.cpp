@@ -276,12 +276,12 @@ void testM6_SeedDeterminismAndDiversity() {
     CHECK_TRUE(differingMaps > 0);
 }
 
-void testM7_RunStateMovementGuardsAndPlaceholderRule() {
+void testM7_RunStateMovementGuardsAndNodeTransitions() {
     auto mock = sts::makeMock();
     sts::RunState run(*mock);
 
     // Find a deterministic seed with a 4-battle path (rows 1..4) so we can also
-    // reach row 4 and test clicking a reachable Rest placeholder node on row 5.
+    // reach row 4 and test entering a reachable Rest node on row 5.
     std::uint32_t chosenSeed = 0;
     std::vector<int> battlePath;
     for (std::uint32_t seed = 1; seed <= 500; ++seed) {
@@ -315,7 +315,9 @@ void testM7_RunStateMovementGuardsAndPlaceholderRule() {
         CHECK_EQ(run.reachableNodes().size(), 5);
     }
 
-    // M1-W2 placeholder Chest check: row 1 always has 1 reachable Chest node.
+    // M2-W3 formal Chest entry: row 1 always has 1 reachable Chest node.
+    // Verify entering it on an independent RunState transitions into Phase::Chest
+    // and rejects double-click enterNode during Phase::Chest.
     int row1ChestId = -1;
     for (int id = 1; id <= 5; ++id) {
         if (run.map()[id].kind == sts::NodeKind::Chest) {
@@ -324,16 +326,25 @@ void testM7_RunStateMovementGuardsAndPlaceholderRule() {
         }
     }
     CHECK_NE(row1ChestId, -1);
-    {
-        const auto reachableBefore = run.reachableNodes();
-        const auto visitedBefore = run.visitedNodes();
-        const sts::Result chestRes = run.enterNode(row1ChestId);
-        CHECK_EQ(chestRes.code, sts::Error::WrongPhase);
-        CHECK_FALSE(chestRes.message.empty());
-        CHECK_EQ(run.phase(), sts::Phase::MapSelect);
-        CHECK_EQ(run.currentNode(), kStartId);
-        CHECK_TRUE(run.visitedNodes() == visitedBefore);
-        CHECK_TRUE(run.reachableNodes() == reachableBefore);
+    if (row1ChestId != -1) {
+        auto chestMock = sts::makeMock();
+        sts::RunState chestRun(*chestMock);
+        CHECK_EQ(chestRun.startRun("hayek", chosenSeed).code, sts::Error::Ok);
+        const sts::Result chestRes = chestRun.enterNode(row1ChestId);
+        CHECK_EQ(chestRes.code, sts::Error::Ok);
+        CHECK_EQ(chestRun.phase(), sts::Phase::Chest);
+        CHECK_EQ(chestRun.currentNode(), row1ChestId);
+        CHECK_TRUE(chestRun.visitedNodes() == std::vector<int>({0, row1ChestId}));
+        CHECK_TRUE(chestRun.reachableNodes().empty());
+        CHECK_NE(chestRun.nodeActionId(), 0u);
+        CHECK_TRUE(chestRun.chestOffer().has_value());
+
+        // Anti-double-click guard while already inside Chest
+        const sts::Result dupChestClick = chestRun.enterNode(row1ChestId);
+        CHECK_EQ(dupChestClick.code, sts::Error::WrongPhase);
+        CHECK_EQ(chestRun.phase(), sts::Phase::Chest);
+        CHECK_EQ(chestRun.currentNode(), row1ChestId);
+        CHECK_TRUE(chestRun.visitedNodes() == std::vector<int>({0, row1ChestId}));
     }
 
     // Legal move to row 1 Fight node + double-click guard
@@ -398,7 +409,8 @@ void testM7_RunStateMovementGuardsAndPlaceholderRule() {
         winAndSkip();
     }
 
-    // At row 4, all reachable next nodes are on row 5 (Rest placeholders).
+    // At row 4, all reachable next nodes are on row 5 (Rest nodes).
+    // M2-W3 formal Rest entry: transitions into Phase::Rest and blocks double-click.
     const auto reachableAtRow4 = run.reachableNodes();
     const auto visitedAtRow4 = run.visitedNodes();
     CHECK_FALSE(reachableAtRow4.empty());
@@ -406,12 +418,21 @@ void testM7_RunStateMovementGuardsAndPlaceholderRule() {
         const int restId = reachableAtRow4.front();
         CHECK_EQ(run.map()[restId].kind, sts::NodeKind::Rest);
         const sts::Result restRes = run.enterNode(restId);
-        CHECK_EQ(restRes.code, sts::Error::WrongPhase);
-        CHECK_FALSE(restRes.message.empty());
-        CHECK_EQ(run.phase(), sts::Phase::MapSelect);
-        CHECK_EQ(run.currentNode(), battlePath[3]);
-        CHECK_TRUE(run.visitedNodes() == visitedAtRow4);
-        CHECK_TRUE(run.reachableNodes() == reachableAtRow4);
+        CHECK_EQ(restRes.code, sts::Error::Ok);
+        CHECK_EQ(run.phase(), sts::Phase::Rest);
+        CHECK_EQ(run.currentNode(), restId);
+        auto expectedVisited = visitedAtRow4;
+        expectedVisited.push_back(restId);
+        CHECK_TRUE(run.visitedNodes() == expectedVisited);
+        CHECK_TRUE(run.reachableNodes().empty());
+        CHECK_NE(run.nodeActionId(), 0u);
+
+        // Anti-double-click guard while already inside Rest
+        const sts::Result dupRestClick = run.enterNode(restId);
+        CHECK_EQ(dupRestClick.code, sts::Error::WrongPhase);
+        CHECK_EQ(run.phase(), sts::Phase::Rest);
+        CHECK_EQ(run.currentNode(), restId);
+        CHECK_TRUE(run.visitedNodes() == expectedVisited);
     }
 }
 
@@ -424,5 +445,5 @@ void registerMapGeneratorTests() {
     sts_test::registerTest("M4", "1000 seeds: vertical edges mandatory and lateral edges in-bounds", &testM4_VerticalAndLateralEdgeIntegrity, "M");
     sts_test::registerTest("M5", "1000 seeds (32000 candidates): lateral fork ratio in [37%, 43%]", &testM5_LateralForkProbability40Percent, "M");
     sts_test::registerTest("M6", "same-seed determinism and cross-seed diversity", &testM6_SeedDeterminismAndDiversity, "M");
-    sts_test::registerTest("M7", "RunState legal/illegal moves, anti-double-click, M1-W2 Chest/Rest placeholder rule", &testM7_RunStateMovementGuardsAndPlaceholderRule, "M");
+    sts_test::registerTest("M7", "RunState legal/illegal moves, anti-double-click, M2-W3 Chest/Rest transitions", &testM7_RunStateMovementGuardsAndNodeTransitions, "M");
 }

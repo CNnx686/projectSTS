@@ -11,16 +11,20 @@
 #include <vector>
 
 // ---------------------------------------------------------------------------
-// Suite registration hooks for C+D pure C++ unit tests (Issues #2/#3/#7)
+// Suite registration hooks for C+D pure C++ unit tests (Issues #2/#3/#7/#15/#21)
 // ---------------------------------------------------------------------------
 // - tests/test_map_generator.cpp: M1-M7 (27-node topology, 4 constraints over
 //   1000 seeds, 40% lateral fork ratio, determinism, RunState movement guards,
-//   and M1-W2 placeholder Chest/Rest non-advancing rule).
+//   and M2-W3 Chest/Rest formal transitions).
 // - tests/test_runstate_reward.cpp: R1-R8 + R6b + R8b + R8c (characters,
 //   reward composition/cap/backfill/exhaustion, offer guards, MockGameData
 //   contract, cross-battle Stale guard, beginBattle failure retry/idempotency).
+// - tests/test_save_rest.cpp: S1-S7 (SaveManager persistence & corruption
+//   guards, atomic save & retry, Rest heal/remove, Chest relics, Issue #13
+//   cross-run abandonBattle regression, BattleEvent ordered stream & cap).
 void registerMapGeneratorTests();
 void registerRunStateRewardTests();
+void registerSaveRestTests();
 
 namespace {
 
@@ -202,6 +206,7 @@ void registerAllSuites() {
     registerSelfTests();
     registerMapGeneratorTests();
     registerRunStateRewardTests();
+    registerSaveRestTests();
 }
 
 }  // namespace

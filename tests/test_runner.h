@@ -93,8 +93,10 @@ std::string formatValue(const T& value) {
         return "\"" + std::string(value) + "\"";
     } else if constexpr (std::is_same_v<Decayed, const char*> ||
                          std::is_same_v<Decayed, char*>) {
-        if (value == nullptr) {
-            return "nullptr";
+        if constexpr (!std::is_array_v<T>) {
+            if (value == nullptr) {
+                return "nullptr";
+            }
         }
         return "\"" + std::string(value) + "\"";
     } else if constexpr (HasOstreamInsert<Decayed>::value) {
@@ -121,10 +123,23 @@ bool valuesEqual(const A& a, const B& b) {
 
     if constexpr ((std::is_same_v<DA, const char*> || std::is_same_v<DA, char*>) &&
                   (std::is_same_v<DB, const char*> || std::is_same_v<DB, char*>)) {
-        if (a == nullptr || b == nullptr) {
-            return a == b;
+        const char* pa = a;
+        const char* pb = b;
+        if constexpr (!std::is_array_v<A>) {
+            if (pa == nullptr) {
+                if constexpr (!std::is_array_v<B>) {
+                    return pb == nullptr;
+                } else {
+                    return false;
+                }
+            }
         }
-        return std::strcmp(a, b) == 0;
+        if constexpr (!std::is_array_v<B>) {
+            if (pb == nullptr) {
+                return false;
+            }
+        }
+        return std::strcmp(pa, pb) == 0;
     } else if constexpr (std::is_integral_v<DA> && std::is_integral_v<DB> &&
                          !std::is_same_v<DA, bool> && !std::is_same_v<DB, bool> &&
                          (std::is_signed_v<DA> != std::is_signed_v<DB>)) {
