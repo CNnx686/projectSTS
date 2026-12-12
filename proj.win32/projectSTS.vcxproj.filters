@@ -54,6 +54,9 @@
     <ClCompile Include="..\Classes\Scenes\MapScene.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\Classes\Scenes\RestScene.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\Classes\Scenes\RewardScene.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -61,6 +64,9 @@
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adventure\RunState.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Classes\adventure\SaveManager.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adventure\Reward.cpp">
@@ -125,6 +131,9 @@
     <ClInclude Include="..\Classes\Scenes\MapScene.h">
       <Filter>src</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\Scenes\RestScene.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\Scenes\RewardScene.h">
       <Filter>src</Filter>
     </ClInclude>
@@ -132,6 +141,9 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\RunState.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\adventure\SaveManager.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\Reward.h">
