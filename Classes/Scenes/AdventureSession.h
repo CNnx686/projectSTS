@@ -12,7 +12,7 @@ struct AdventureSession {
     static sts::SaveManager saveSlot()
     {
         return sts::SaveManager(std::filesystem::u8path(cocos2d::FileUtils::getInstance()->getWritablePath())
-            / "run-save.json");
+            / "save_slot1.json");
     }
 
     bool saveCheckpoint()
