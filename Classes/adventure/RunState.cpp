@@ -13,6 +13,9 @@ std::uint64_t nextActionId() {
 } // namespace
 
 RunState::RunState(GameData& data) : data_(data) {}
+RunState::~RunState() {
+    if (battle_) data_.abandonBattle(battle_->battleId);
+}
 
 Result RunState::startRun(const std::string& characterId, std::uint32_t seed) {
     const auto characters = data_.characters();
@@ -21,12 +24,15 @@ Result RunState::startRun(const std::string& characterId, std::uint32_t seed) {
     if (it == characters.end() || it->maxHp <= 0 || it->deck.empty())
         return {Error::BadCharacter, u8"角色或初始牌组无效"};
 
+    if (battle_) data_.abandonBattle(battle_->battleId);
     character_ = *it;
+    relics_ = it->relics;
     deck_ = it->deck;
     hp_ = it->maxHp;
     seed_ = seed;
     map_ = MapGenerator::generate(seed);
-    rewardRng_.seed(seed);
+    chest_.reset();
+    nodeAction_ = 0;
     current_ = 0;
     visited_ = {0};
     battle_.reset();
@@ -48,15 +54,34 @@ Result RunState::enterNode(int id) {
         return {Error::Unreachable, u8"只能前往连线指向的下一节点"};
 
     const NodeKind kind = map_[id].kind;
-    if (kind == NodeKind::Rest) return {Error::WrongPhase, u8"篝火将在后续版本开放"};
-    if (kind == NodeKind::Chest) return {Error::WrongPhase, u8"宝箱将在后续版本开放"};
+    if (kind == NodeKind::Rest || kind == NodeKind::Chest) {
+        nodeAction_ = nextActionId();
+        phase_ = kind == NodeKind::Rest ? Phase::Rest : Phase::Chest;
+        if (kind == NodeKind::Chest) {
+            std::vector<std::string> pool;
+            for (const char* relic : {"iron_wall", "poison_coating", "embers"}) {
+                if (std::find(relics_.begin(), relics_.end(), relic) == relics_.end())
+                    pool.emplace_back(relic);
+            }
+            chest_ = ChestOffer{nodeAction_, std::nullopt};
+            if (!pool.empty()) {
+                std::seed_seq source{seed_, static_cast<std::uint32_t>(id), 1u};
+                std::mt19937 rng(source);
+                std::uniform_int_distribution<std::size_t> pick(0, pool.size() - 1);
+                chest_->relic = pool[pick(rng)];
+            }
+        }
+        current_ = id;
+        visited_.push_back(id);
+        return {};
+    }
 
     // Same run seed and node reproduce the encounter independently of reward draws.
     std::seed_seq source{seed_, static_cast<std::uint32_t>(id)};
     std::uint32_t battleSeed;
     source.generate(&battleSeed, &battleSeed + 1);
     battle_ = BattleInput{nextActionId(), id, kind, *character_, hp_,
-                          deck_, character_->relics, battleSeed};
+                          deck_, relics_, battleSeed};
     phase_ = Phase::Battle;
     current_ = id;
     visited_.push_back(id);
@@ -74,7 +99,10 @@ Result RunState::finishBattle(BattleResult result) {
     } else if (battle_->kind == NodeKind::Boss) {
         phase_ = Phase::Won;
     } else {
-        auto cards = drawReward(data_.rewardPools(character_->id), appearances_, rewardRng_);
+        // Derive a node-local stream so a checkpoint resumes the same reward sequence.
+        std::seed_seq source{seed_, static_cast<std::uint32_t>(current_), 2u};
+        std::mt19937 rng(source);
+        auto cards = drawReward(data_.rewardPools(character_->id), appearances_, rng);
         for (const auto& id : cards) ++appearances_[id];
         offer_ = Offer{nextActionId(), std::move(cards)};
         phase_ = Phase::Reward;
@@ -98,5 +126,102 @@ Result RunState::skipReward(OfferId id) {
     offer_.reset();
     phase_ = Phase::MapSelect;
     return {Error::Ok, {}};
+}
+void RunState::finishNode() {
+    phase_ = Phase::MapSelect;
+    nodeAction_ = 0;
+    chest_.reset();
+}
+
+Result RunState::restHeal(std::uint64_t id) {
+    if (phase_ != Phase::Rest || id != nodeAction_) return {Error::Stale, u8"休息操作已过期"};
+    const int maxHp = character_->maxHp;
+    hp_ += std::min(maxHp - hp_, static_cast<int>(3LL * maxHp / 10));
+    finishNode();
+    return {};
+}
+
+Result RunState::removeCardAt(std::uint64_t id, std::size_t position) {
+    if (phase_ != Phase::Rest || id != nodeAction_) return {Error::Stale, u8"休息操作已过期"};
+    if (position >= deck_.size()) return {Error::BadCard, u8"请选择牌组中的一张牌"};
+    if (deck_.size() <= 5) return {Error::BadCard, u8"牌组太薄"};
+    deck_.erase(deck_.begin() + static_cast<std::ptrdiff_t>(position));
+    finishNode();
+    return {};
+}
+
+Result RunState::takeRelic(std::uint64_t id, const std::string& relic) {
+    if (!chest_ || id != chest_->id) return {Error::Stale, u8"宝箱操作已过期"};
+    if (chest_->relic != relic) return {Error::NotOffered, u8"请选择当前宝箱中的遗物"};
+    relics_.push_back(relic);
+    finishNode();
+    return {};
+}
+
+Result RunState::skipChest(std::uint64_t id) {
+    if (!chest_ || id != chest_->id) return {Error::Stale, u8"宝箱操作已过期"};
+    finishNode();
+    return {};
+}
+
+std::optional<RunSnapshot> RunState::checkpoint() const {
+    if (phase_ != Phase::MapSelect || current_ == 0) return std::nullopt;
+    RunSnapshot saved;
+    saved.character = character_->id;
+    saved.hp = hp_;
+    saved.maxHp = character_->maxHp;
+    saved.deck = deck_;
+    saved.relics = relics_;
+    saved.mapSeed = seed_;
+    saved.currentNode = current_;
+    saved.visitedNodes = visited_;
+    saved.rewardAppearCount = appearances_;
+    return saved;
+}
+
+SaveStatus RunState::restore(const RunSnapshot& saved) {
+    if (saved.version != 1) return SaveStatus::Incompatible;
+    const auto characters = data_.characters();
+    if (characters.empty()) return SaveStatus::Corrupt;
+    auto chosen = std::find_if(characters.begin(), characters.end(),
+        [&](const Character& c) { return c.id == saved.character; });
+    Character character = chosen == characters.end() ? characters.front() : *chosen;
+    character.maxHp = saved.maxHp.value_or(character.maxHp);
+    const int hp = saved.hp.value_or(character.maxHp);
+    if (character.maxHp <= 0 || hp <= 0) return SaveStatus::Corrupt;
+
+    const auto map = MapGenerator::generate(saved.mapSeed);
+    const auto& path = saved.visitedNodes;
+    if (path.empty() || path.front() != 0 || path.back() != saved.currentNode ||
+        saved.currentNode == map.back().id) return SaveStatus::Corrupt;
+    for (std::size_t i = 1; i < path.size(); ++i) {
+        // The preceding node was already validated as a member of the map.
+        const auto& edges = map[path[i - 1]].next;
+        if (std::find(edges.begin(), edges.end(), path[i]) == edges.end())
+            return SaveStatus::Corrupt;
+    }
+    auto deck = saved.deck.value_or(character.deck);
+    deck.erase(std::remove_if(deck.begin(), deck.end(),
+        [&](const CardId& id) { return !data_.card(id); }), deck.end());
+    if (deck.empty()) deck = character.deck;
+    Counts counts;
+    for (const auto& entry : saved.rewardAppearCount) {
+        if (entry.second > 2) return SaveStatus::Corrupt;
+        if (data_.card(entry.first)) counts.insert(entry);
+    }
+    if (battle_) data_.abandonBattle(battle_->battleId);
+    battle_.reset();
+    offer_.reset();
+    seed_ = saved.mapSeed;
+    current_ = saved.currentNode;
+    map_ = map;
+    visited_ = path;
+    relics_ = saved.relics.value_or(character.relics);
+    character_ = std::move(character);
+    hp_ = std::min(character_->maxHp, hp);
+    deck_ = std::move(deck);
+    appearances_ = std::move(counts);
+    finishNode();
+    return SaveStatus::Ok;
 }
 } // namespace sts
