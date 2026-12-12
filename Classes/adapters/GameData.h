@@ -104,7 +104,8 @@ public:
                             std::uint64_t instance, std::optional<int> targetId) = 0;
     virtual Result endTurn(std::uint64_t battleId, std::uint64_t revision) = 0;
     virtual std::optional<BattleResult> outcome() const = 0;
-    // Only the matching encounter may be retired by its owner.
+    // Retire an issued encounter even before its first successful start.
+    // An unknown or already abandoned ID is stale; other battles are untouched.
     virtual Result abandonBattle(std::uint64_t) { return {Error::Stale, {}}; }
     // Exclusive cursor; gap returns the entire retained window for log reload.
     // A mismatched battleId returns Stale and no events.
@@ -121,6 +122,10 @@ public:
     }
     // Display name for a catalog ID, or nullopt if the catalog has no entry.
     virtual std::optional<std::string> relicName(const std::string&) const { return std::nullopt; }
+private:
+    friend class RunState;
+    // Called when the owner allocates an ID, before publishing BattleInput.
+    virtual void registerBattleId(std::uint64_t) {}
 };
 
 } // namespace sts

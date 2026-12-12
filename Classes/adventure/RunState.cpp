@@ -82,6 +82,7 @@ Result RunState::enterNode(int id) {
     source.generate(&battleSeed, &battleSeed + 1);
     battle_ = BattleInput{nextActionId(), id, kind, *character_, hp_,
                           deck_, relics_, battleSeed};
+    data_.registerBattleId(battle_->battleId);
     phase_ = Phase::Battle;
     current_ = id;
     visited_.push_back(id);
@@ -194,7 +195,7 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     auto deck = saved.deck.value_or(character.deck);
     deck.erase(std::remove_if(deck.begin(), deck.end(),
         [&](const CardId& id) { return !data_.card(id); }), deck.end());
-    if (deck.empty()) deck = character.deck;
+    if (saved.deck && deck.size() < 5) return SaveStatus::Corrupt;
     Counts counts;
     for (const auto& entry : saved.rewardAppearCount) {
         if (data_.card(entry.first)) counts.insert(entry);
