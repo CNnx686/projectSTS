@@ -1,0 +1,66 @@
+#pragma once
+
+#include "MapGenerator.h"
+#include "Reward.h"
+#include <algorithm>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace sts {
+
+enum class SaveStatus { Ok, Missing, Corrupt, Incompatible, IoError };
+
+struct RunSnapshot {
+    int version = 1;
+    std::string savedAt, character;
+    std::optional<int> hp, maxHp;
+    std::optional<std::vector<CardId>> deck;
+    std::optional<std::vector<std::string>> relics;
+    std::uint32_t mapSeed = 0;
+    int currentNode = 0;
+    std::vector<int> visitedNodes{0};
+    Counts rewardAppearCount;
+};
+
+struct LoadResult {
+    SaveStatus status;
+    std::optional<RunSnapshot> snapshot;
+};
+
+// Shared by save and restore. Version and character-specific defaults are
+// handled by the caller; a missing HP is distinct from an explicit zero.
+inline bool validCheckpoint(const RunSnapshot& s) {
+    if ((s.hp && *s.hp <= 0) || (s.maxHp && *s.maxHp <= 0)) return false;
+    for (const auto& entry : s.rewardAppearCount) {
+        if (entry.second > 2) return false;
+    }
+
+    const auto& path = s.visitedNodes;
+    if (path.empty() || path.front() != 0 || path.back() != s.currentNode) return false;
+    const auto map = MapGenerator::generate(s.mapSeed);
+    int previous = path.front();
+    for (std::size_t i = 1; i < path.size(); ++i) {
+        // Only follow an ID after finding it in the generated adjacency list.
+        const auto& next = map[previous].next;
+        if (std::find(next.begin(), next.end(), path[i]) == next.end()) return false;
+        previous = path[i];
+    }
+    return map[previous].kind != NodeKind::Boss;
+}
+
+// One injected slot path. RunState resolves omitted character-dependent fields
+// and validates gameplay invariants before applying a loaded snapshot.
+class SaveManager {
+public:
+    explicit SaveManager(std::filesystem::path file);
+    LoadResult load() const;
+    SaveStatus save(const RunSnapshot& snapshot) const;
+    SaveStatus clearSlot() const;
+
+private:
+    std::filesystem::path file_;
+};
+
+} // namespace sts

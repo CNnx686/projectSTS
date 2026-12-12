@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <deque>
+#include <limits>
 #include <random>
 #include <unordered_set>
 #include <utility>
@@ -71,8 +73,8 @@ Result validateStart(const BattleInput& input) {
     return {};
 }
 
-// This fixture drives hand/pile transitions. Damage, powers, relics and enemy
-// turns belong to A's battle engine; simulateWin supplies the outcome for D.
+// Deliberately small presentation fixture. Only the effects below are
+// simulated; the production rule engine supplies its own event stream.
 struct Battle {
     explicit Battle(const BattleInput& request) : input(request), rng(request.seed) {
         view.battleId = input.battleId;
@@ -111,14 +113,79 @@ struct Battle {
         drawHand();
     }
 
-    void applyCase(const MockCase& fixture) {
+    void applyCase(const MockCase& fixture, bool reviveFixtureEnemy = false) {
         view.energy = fixture.energy;
-        view.player.block = fixture.block;
-        view.player.persistentBlock = fixture.persistentBlock;
+        view.player.block = std::max(0, fixture.block);
+        view.player.persistentBlock = std::max(0, fixture.persistentBlock);
         view.playerTurn = fixture.playerTurn;
         auto& enemy = view.enemies.front();
-        enemy.hp = fixture.deadTarget ? 0 : enemy.maxHp;
+        if (fixture.deadTarget) enemy.hp = 0;
+        else if (reviveFixtureEnemy) enemy.hp = enemy.maxHp;
         enemy.intent = fixture.intent;
+    }
+
+    void record(EventKind kind, std::string text, int actor = -1, int target = -1,
+                int value = 0, int before = -1, int after = -1, std::string detail = {}) {
+        if (log.size() == 200) log.pop_front();
+        log.push_back({kind, view.turn, actor, target, value, before, after,
+                       std::move(text), std::move(detail), view.battleId,
+                       view.revision, ++view.lastEventSeq});
+    }
+
+    void turnStart() {
+        record(EventKind::TurnStart, u8"第 " + std::to_string(view.turn) + u8" 回合开始",
+               view.player.id);
+    }
+
+    void recordDraw() {
+        const auto drawn = static_cast<int>(view.hand.size());
+        record(EventKind::System, u8"抽 " + std::to_string(drawn) + u8" 张牌",
+               view.player.id, -1, drawn);
+    }
+
+    void changeBlock(int actor, Unit& unit, bool persistent, int delta) {
+        int& shield = persistent ? unit.persistentBlock : unit.block;
+        const int before = shield;
+        shield += std::clamp(delta, -shield, std::numeric_limits<int>::max() - shield);
+        if (shield == before) return;
+        record(EventKind::Block, unit.name + (persistent ? u8" 持久盾 " : u8" 临时盾 ") +
+               std::to_string(before) + u8" → " + std::to_string(shield),
+               actor, unit.id, shield - before, before, shield);
+    }
+
+    void hit(int actor, Unit& unit, std::int64_t incoming, std::string formula) {
+        const auto temp = static_cast<int>(std::min<std::int64_t>(incoming, unit.block));
+        const auto durable = static_cast<int>(std::min<std::int64_t>(incoming - temp, unit.persistentBlock));
+        changeBlock(actor, unit, false, -temp);
+        changeBlock(actor, unit, true, -durable);
+        const int before = unit.hp;
+        const int lost = static_cast<int>(std::min<std::int64_t>(before, incoming - temp - durable));
+        unit.hp -= lost;
+        record(EventKind::Damage, unit.name + u8" 实际掉血 " + std::to_string(lost),
+               actor, unit.id, lost, before, unit.hp, std::move(formula) +
+               u8"；临时盾吸收 " + std::to_string(temp) + u8"，持久盾吸收 " +
+               std::to_string(durable) + u8"，生命 " + std::to_string(before) +
+               u8" → " + std::to_string(unit.hp));
+        if (before > 0 && !unit.hp) record(EventKind::Death, unit.name + u8" 倒下", actor, unit.id);
+    }
+
+    void sampleCard(const Card& card) {
+        auto& p = view.player;
+        if (card.id == "defend" || card.id == "iron_wall") {
+            changeBlock(p.id, p, false, card.id == "defend" ? 5 : 12);
+        } else if (card.id == "strike" || card.id == "heavy_slash" || card.id == "light_strike") {
+            const int base = card.id == "strike" ? 6 : card.id == "heavy_slash" ? 12 : 2;
+            const int strength = p.statuses.count("Strength") ? p.statuses.at("Strength") : 0;
+            hit(p.id, view.enemies.front(), std::int64_t{base} + strength,
+                u8"样例：基础 " + std::to_string(base) + u8" + 力量 " + std::to_string(strength));
+        } else if (card.id == "metallicize") {
+            ++metallicize;
+        } else if (card.id == "battle_spirit") {
+            int& strength = p.statuses["Strength"];
+            const int before = strength++;
+            record(EventKind::StatusApplied, p.name + u8" 获得 1 点力量", p.id, p.id,
+                   1, before, strength);
+        }
     }
 
     BattleInput input;
@@ -126,6 +193,8 @@ struct Battle {
     BattleView view;
     std::vector<CardId> draw, discard, exhaust;
     std::uint64_t nextInstance = 1;
+    int metallicize = 0;
+    std::deque<BattleEvent> log;
 };
 
 Result checkTarget(Target target, std::optional<int> id, const BattleView& view) {
@@ -145,6 +214,15 @@ public:
     explicit FixtureData(bool excludeStrike) : excludeStrike_(excludeStrike) {}
 
     std::vector<Character> characters() const override { return {roster.begin(), roster.end()}; }
+
+    std::optional<std::string> relicName(const std::string& id) const override {
+        static const std::unordered_map<std::string, std::string> names{
+            {"veteran_gloves", u8"老练手套"}, {"star_poker", u8"星空扑克牌"},
+            {"iron_wall", u8"铁壁"}, {"poison_coating", u8"淬毒"}, {"embers", u8"余烬"}};
+        const auto it = names.find(id);
+        if (it == names.end()) return std::nullopt;
+        return it->second;
+    }
 
     std::optional<Card> card(const CardId& id) const override {
         const auto it = findCard(id);
@@ -174,11 +252,23 @@ public:
         }
         auto check = validateStart(input);
         if (check.code != Error::Ok) return check;
-        if (std::exchange(failNext_, false)) return {Error::BadResult, u8"模拟开战暂时失败，请重试"};
+        if (std::exchange(failNext_, false)) {
+            // Direct adapter clients can also retry or cancel a valid start.
+            pendingIds_.insert(input.battleId);
+            return {Error::BadResult, u8"模拟开战暂时失败，请重试"};
+        }
         Battle next(input);
         next.prepareDeck(fixture_ && fixture_->presentationHand);
-        if (fixture_) next.applyCase(*fixture_);
+        if (fixture_) {
+            next.applyCase(*fixture_); // test cases specify the exact initial shields
+        } else if (std::find(input.relics.begin(), input.relics.end(), "iron_wall") != input.relics.end()) {
+            next.record(EventKind::RelicTriggered, u8"铁壁触发：获得 6 点临时盾", next.view.player.id);
+            next.changeBlock(next.view.player.id, next.view.player, false, 6);
+        }
+        next.turnStart();
+        next.recordDraw();
         battle_ = std::move(next);
+        pendingIds_.erase(input.battleId);
         result_.reset();
         return {};
     }
@@ -190,6 +280,36 @@ public:
         snapshot.discardCount = static_cast<int>(battle_->discard.size());
         snapshot.exhaustCount = static_cast<int>(battle_->exhaust.size());
         return snapshot;
+    }
+
+    Result abandonBattle(std::uint64_t id) override {
+        if (pendingIds_.erase(id)) {
+            completed_.insert(id);
+            return {};
+        }
+        if (!battle_ || battle_->view.battleId != id)
+            return {Error::Stale, u8"战斗已切换"};
+        completed_.insert(id);
+        result_.reset();
+        battle_.reset();
+        return {};
+    }
+
+    EventBatch eventsAfter(std::uint64_t id, std::uint64_t lastSeen) const override {
+        EventBatch batch;
+        if (!battle_) return batch;
+        const auto& view = battle_->view;
+        batch.battleId = view.battleId;
+        batch.revision = view.revision;
+        if (id != view.battleId) return batch;
+        batch.code = Error::Ok;
+        batch.firstAvailable = battle_->log.front().sequence;
+        batch.nextCursor = view.lastEventSeq;
+        batch.gap = lastSeen < batch.firstAvailable - 1 || lastSeen > batch.nextCursor;
+        for (const auto& event : battle_->log) {
+            if (batch.gap || event.sequence > lastSeen) batch.events.push_back(event);
+        }
+        return batch;
     }
 
     Result playCard(std::uint64_t id, std::uint64_t revision, std::uint64_t instance,
@@ -211,6 +331,13 @@ public:
         view.hand.erase(slot);
         view.energy -= c.cost;
         ++view.revision;
+        const int actor = view.player.id;
+        state.record(EventKind::CardPlayed, u8"打出「" + c.name + u8"」，消耗 " +
+                     std::to_string(c.cost) + u8" 能量", actor,
+                     target.value_or(c.target == Target::Self ? actor : -1),
+                     c.cost, view.energy + c.cost, view.energy);
+        state.sampleCard(c);
+        if (view.enemies.front().hp == 0 && c.target == Target::Enemy) finish(true);
         return {};
     }
 
@@ -219,13 +346,33 @@ public:
         if (check.code != Error::Ok) return check;
         auto& state = *battle_;
         auto& view = state.view;
+        ++view.revision;
+        state.record(EventKind::TurnEnd, u8"玩家回合结束", view.player.id);
+        if (state.metallicize) {
+            state.record(EventKind::PowerTriggered, u8"金属化触发", view.player.id);
+            state.changeBlock(view.player.id, view.player, false, 3 * state.metallicize);
+        }
         for (const auto& slot : view.hand) state.discard.push_back(slot.card);
         view.hand.clear();
-        state.drawHand();
+        const auto& enemy = view.enemies.front();
+        if (enemy.hp > 0 && enemy.intent && enemy.intent->kind == IntentKind::Attack) {
+            const int damage = std::max(0, enemy.intent->damage);
+            const int hits = std::max(0, enemy.intent->hits);
+            for (int hit = 0; hit < hits && view.player.hp > 0; ++hit) {
+                state.hit(enemy.id, view.player, damage, u8"样例攻击 " + std::to_string(damage) +
+                          u8"（第 " + std::to_string(hit + 1) + "/" + std::to_string(hits) + u8" 段）");
+            }
+        }
+        if (!view.player.hp) {
+            finish(false);
+            return {};
+        }
         ++view.turn;
+        state.turnStart();
+        state.changeBlock(view.player.id, view.player, false, -view.player.block);
         view.energy = state.input.character.energy;
-        view.player.block = 0;
-        ++view.revision;
+        state.drawHand();
+        state.recordDraw();
         return {};
     }
 
@@ -233,11 +380,13 @@ public:
 
     void setCase(const MockCase& fixture) override {
         const bool wasPresentation = fixture_ && fixture_->presentationHand;
+        const bool reviveEnemy = fixture_ && fixture_->deadTarget && !fixture.deadTarget;
         fixture_ = fixture;
         if (!battle_ || result_) return;
         if (wasPresentation != fixture.presentationHand) battle_->prepareDeck(fixture.presentationHand);
-        battle_->applyCase(fixture);
+        battle_->applyCase(fixture, reviveEnemy);
         ++battle_->view.revision;
+        battle_->record(EventKind::System, u8"已切换战斗演示状态");
     }
 
     void failNextBegin() override { failNext_ = true; }
@@ -246,15 +395,32 @@ public:
         if (!battle_) return {Error::WrongPhase, u8"尚未开始战斗"};
         if (result_) return {};
         auto& view = battle_->view;
-        completed_.insert(view.battleId);
-        for (auto& enemy : view.enemies) enemy.hp = 0;
-        view.playerTurn = false;
         ++view.revision;
-        result_ = BattleResult{view.battleId, true, view.player.hp};
+        for (auto& enemy : view.enemies) {
+            if (!enemy.hp) continue;
+            const int before = enemy.hp;
+            enemy.hp = 0;
+            battle_->record(EventKind::System, u8"演示：结束战斗", -1, enemy.id);
+            battle_->record(EventKind::Death, enemy.name + u8" 倒下", -1, enemy.id, 0, before, 0);
+        }
+        finish(true);
         return {};
     }
 
 private:
+    void registerBattleId(std::uint64_t id) override {
+        pendingIds_.insert(id);
+    }
+
+    void finish(bool won) {
+        auto& view = battle_->view;
+        battle_->record(won ? EventKind::Victory : EventKind::Defeat,
+                        won ? u8"战斗胜利" : u8"战斗失败");
+        completed_.insert(view.battleId);
+        view.playerTurn = false;
+        result_ = BattleResult{view.battleId, won, view.player.hp};
+    }
+
     Result checkAction(std::uint64_t id, std::uint64_t revision) const {
         if (!battle_) return {Error::Stale, u8"当前没有可接收操作的战斗"};
         const auto& view = battle_->view;
@@ -269,6 +435,7 @@ private:
     std::optional<Battle> battle_;
     std::optional<BattleResult> result_;
     std::unordered_set<std::uint64_t> completed_;
+    std::unordered_set<std::uint64_t> pendingIds_;
 };
 
 } // namespace
