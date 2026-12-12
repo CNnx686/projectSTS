@@ -27,6 +27,10 @@ struct LoadResult {
     std::optional<RunSnapshot> snapshot;
 };
 
+// Shared by save and restore. Version and character-specific defaults are
+// handled by the caller; a missing HP is distinct from an explicit zero.
+bool validCheckpoint(const RunSnapshot& snapshot);
+
 // One injected slot path. RunState resolves omitted character-dependent fields
 // and validates gameplay invariants before applying a loaded snapshot.
 class SaveManager {
