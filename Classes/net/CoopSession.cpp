@@ -15,7 +15,11 @@ using Fields = std::vector<std::string>;
 using U64 = std::uint64_t;
 using std::to_string;
 constexpr int cap = 1000000;
-constexpr int enemyId = 2;
+constexpr int firstEnemyId = 2;
+constexpr int maxEnemies = 4;
+bool signedStrength(const Intent& i) {
+    return i.kind == IntentKind::Debuff && i.status == "strength";
+}
 struct BadMessage {};
 
 struct Reader {
@@ -58,11 +62,27 @@ Unit readUnit(Reader& r, int id) {
     u.hp = r.integer(0, u.maxHp);
     u.block = r.integer();
     u.persistentBlock = r.integer();
-    for (int n = r.integer(0, 128); n > 0; --n) {
+    for (int n = r.integer(0, 512); n > 0; --n) {
         auto key = r.str();
-        require(u.statuses.emplace(key, r.integer()).second);
+        require(u.statuses.emplace(key, r.integer(key == "strength" ? -3 : 0, cap)).second);
     }
     return u;
+}
+void putEnemy(Fields& f, const Unit& enemy) {
+    putUnit(f,enemy);
+    const auto& i = enemy.intent.value();
+    f.insert(f.end(), {to_string(static_cast<int>(i.kind)), to_string(i.damage),
+             to_string(i.hits), to_string(i.block), to_string(i.stacks), i.status});
+}
+Unit readEnemy(Reader& r, int id) {
+    auto enemy = readUnit(r,id);
+    Intent i;
+    i.kind = static_cast<IntentKind>(r.integer(0, static_cast<int>(IntentKind::Unknown)));
+    i.damage = r.integer(); i.hits = r.integer(0,16);
+    i.block = r.integer(); i.stacks = r.integer(-cap,cap); i.status = r.str(true);
+    require(i.stacks >= 0 || signedStrength(i));
+    enemy.intent = std::move(i);
+    return enemy;
 }
 Fields pack(const CoopSnapshot& s) {
     Fields f{to_string(s.battleId), to_string(s.revision), to_string(s.seed),
@@ -76,10 +96,11 @@ Fields pack(const CoopSnapshot& s) {
         f.push_back(to_string(p.relics.size()));
         f.insert(f.end(), p.relics.begin(), p.relics.end());
     }
-    putUnit(f,s.enemy);
-    const auto& i = s.enemy.intent.value();
-    f.insert(f.end(), {to_string(static_cast<int>(i.kind)), to_string(i.damage),
-             to_string(i.hits), to_string(i.block), to_string(i.stacks), i.status});
+    putEnemy(f,s.enemies.front());
+    if (s.enemies.size() > 1) {
+        f.push_back(to_string(s.enemies.size()-1));
+        for (std::size_t i=1; i<s.enemies.size(); ++i) putEnemy(f,s.enemies[i]);
+    }
     return f;
 }
 CoopSnapshot unpack(Reader& r) {
@@ -104,12 +125,12 @@ CoopSnapshot unpack(Reader& r) {
         for (int n = r.integer(0,10); n > 0; --n) p.hand.push_back({r.id(), r.str()});
         for (int n = r.integer(0,16); n > 0; --n) p.relics.push_back(r.str());
     }
-    s.enemy = readUnit(r, enemyId);
-    Intent i;
-    i.kind = static_cast<IntentKind>(r.integer(0, static_cast<int>(IntentKind::Unknown)));
-    i.damage = r.integer(); i.hits = r.integer(0,16);
-    i.block = r.integer(); i.stacks = r.integer(); i.status = r.str(true);
-    s.enemy.intent = i;
+    s.enemy = readEnemy(r,firstEnemyId);
+    s.enemies.push_back(s.enemy);
+    if (r.pos < r.fields.size()) {
+        const int extra = r.integer(1,maxEnemies-1);
+        for (int i=1; i<=extra; ++i) s.enemies.push_back(readEnemy(r,firstEnemyId+i));
+    }
     r.done();
     return s;
 }
@@ -125,7 +146,7 @@ void decay(Unit& u, const char* id) {
     if (it != u.statuses.end() && --it->second <= 0) u.statuses.erase(it);
 }
 void addStacks(Unit& u, const std::string& key, int n) {
-    u.statuses[key] = std::min(cap, stacks(u,key) + n);
+    u.statuses[key] = std::clamp(stacks(u,key) + n, key == "strength" ? -3 : 0, cap);
 }
 // Shared by every host instance. A randomized process epoch also separates restarts.
 U64 newBattleId() {
@@ -148,7 +169,7 @@ struct CoopSession::Impl {
     Clock clock;
     const U64 timeout;
     RoomView room;
-    std::optional<CoopSnapshot> state, pending;
+    std::optional<CoopSnapshot> state, pending, published;
     bool pendingStart = false, connected = false;
     TcpServer server;
     TcpClient client;
@@ -157,7 +178,7 @@ struct CoopSession::Impl {
     std::vector<CoopEvent> events;
     struct Piles { std::vector<HandCard> draw, discarded, exhausted; int energy = 0; bool glove = false; };
     std::array<Piles,2> piles;
-    CoopEncounter encounter;
+    std::vector<CoopEnemy> encounter;
     std::mt19937 rng;
 
     void notice(Notice kind, Result result = {}, std::vector<CoopEvent> ev = {}) {
@@ -169,6 +190,10 @@ struct CoopSession::Impl {
         room = {}; pending.reset(); connected = false;
     }
     void lost(Notice kind, const char* why) {
+        // A disconnected host may be halfway through staging a revision. Keep only
+        // the last complete outbound batch. Piles and RNG are rebuilt on the next start.
+        if (room.isHost) state = published;
+        events.clear();
         close(); notice(kind, fail(Error::BadResult,why));
     }
     bool send(Msg type, Fields fields = {}) {
@@ -181,11 +206,14 @@ struct CoopSession::Impl {
         for (const auto& ch : data.characters()) if (ch.id == id) return ch;
         return {};
     }
-    void syncRoom() {
-        notice(Notice::RoomChanged);
-        if (room.peerConnected)
-            send(Msg::Room, {room.characters[0],room.characters[1],
+    bool sendRoom() {
+        return !room.peerConnected || send(Msg::Room, {room.characters[0],room.characters[1],
                             to_string(room.ready[0]),to_string(room.ready[1])});
+    }
+    Result syncRoom() {
+        if (!sendRoom()) return fail(Error::BadResult,"Connection closed");
+        notice(Notice::RoomChanged);
+        return {};
     }
     Result lobbyAction(int slot, Msg type, const std::string& value) {
         if (room.phase != RoomPhase::Lobby) return fail(Error::WrongPhase,"Not in lobby");
@@ -197,11 +225,11 @@ struct CoopSession::Impl {
             if (room.characters[slot].empty()) return fail(Error::BadCharacter,"Select a character first");
             room.ready[slot] = value == "1";
         }
-        syncRoom(); return {};
+        return syncRoom();
     }
     Result queue(Msg m, Fields f) {
-        if (room.peerConnected && send(m,std::move(f))) return {};
-        return fail(Error::WrongPhase,"Peer unavailable");
+        if (!room.peerConnected) return fail(Error::WrongPhase,"Peer unavailable");
+        return send(m,std::move(f)) ? Result{} : fail(Error::BadResult,"Connection closed");
     }
     void event(const char* kind, int source, int target, int amount = 0,
                int absorbed = 0, std::string detail = {}) {
@@ -227,7 +255,7 @@ struct CoopSession::Impl {
         const int vulnerable = stacks(target,"vulnerable") ? 3 : 2;
         const auto numerator = static_cast<std::int64_t>(base + stacks(source,"strength")) *
                                multiplier * weak * vulnerable;
-        applyHit(source.id,target,static_cast<int>(numerator / 8),"damage");
+        applyHit(source.id,target,std::max(0,static_cast<int>(numerator / 8)),"damage");
     }
     void applyHit(int source, Unit& target, int n, const char* kind) {
         const int tmp = std::min(target.block,n);
@@ -251,7 +279,8 @@ struct CoopSession::Impl {
             p.isDead = !p.unit.hp;
         }
         if (s.players[0].isDead && s.players[1].isDead) s.won = false;
-        else if (!s.enemy.hp) s.won = true;
+        else if (std::none_of(s.enemies.begin(),s.enemies.end(),[](const Unit& e){return e.hp > 0;}))
+            s.won = true;
         if (!s.won.has_value()) return false;
         s.activeSlot = -1;
         if (*s.won) for (auto& p : s.players) if (p.isDead) {
@@ -264,7 +293,8 @@ struct CoopSession::Impl {
         auto& p = state->players[slot];
         if (p.isDead) return false;
         state->activeSlot = slot;
-        p.unit.block = state->round == 1 && hasRelic(p,"iron_wall") ? 6 : 0;
+        // Initial iron_wall shield was granted once, at battle start.
+        if (state->round > 1) p.unit.block = 0;
         poison(p.unit);
         if (settle() || p.isDead) return false;
         p.energy = piles[slot].energy + (hasRelic(p,"star_poker") ? random(2) : 0);
@@ -272,31 +302,48 @@ struct CoopSession::Impl {
         draw(slot,5); event("turn",slot,slot);
         return true;
     }
-    void enemyTurn() {
-        auto& s = *state;
-        Unit& e = s.enemy;
-        e.block = 0; poison(e);
-        if (settle()) return;
+    void enemyAction(Unit& e) {
         const auto& intent = *e.intent;
         if (intent.kind == IntentKind::Attack) {
-            for (int hit=0; hit<intent.hits; ++hit) for (auto& p : s.players)
+            for (int hit=0; hit<intent.hits; ++hit) for (auto& p : state->players)
                 if (p.unit.hp) damage(e,p.unit,intent.damage);
         } else if (intent.kind == IntentKind::Debuff) {
-            for (auto& p : s.players) if (!p.isDead) {
-                addStacks(p.unit,intent.status,intent.stacks);
-                event("debuff",enemyId,p.unit.id,intent.stacks,0,intent.status);
+            for (auto& p : state->players) if (p.unit.hp) {
+                int delta = intent.stacks;
+                if (intent.status == "corrosion") {
+                    delta = std::min(p.unit.block,delta);
+                    p.unit.block -= delta;
+                } else {
+                    const int before = stacks(p.unit,intent.status);
+                    addStacks(p.unit,intent.status,delta);
+                    delta = stacks(p.unit,intent.status)-before;
+                }
+                event("debuff",e.id,p.unit.id,delta,0,intent.status);
             }
         } else if (intent.kind == IntentKind::Buff) {
-            addStacks(e,intent.status,intent.stacks); event("buff",enemyId,enemyId,intent.stacks,0,intent.status);
+            addStacks(e,intent.status,intent.stacks); event("buff",e.id,e.id,intent.stacks,0,intent.status);
         } else if (intent.kind == IntentKind::Defend || intent.kind == IntentKind::Burrow) {
             int& shield = intent.kind == IntentKind::Defend ? e.block : e.persistentBlock;
-            shield = std::min(cap,shield+intent.block); event("block",enemyId,enemyId,intent.block);
+            shield = std::min(cap,shield+intent.block); event("block",e.id,e.id,intent.block);
         }
-        if (settle()) return;
-        for (auto* u : {&s.players[0].unit, &s.players[1].unit, &e}) {
-            if (u->hp) { decay(*u,"weak"); decay(*u,"vulnerable"); }
+    }
+    void enemyTurn() {
+        auto& s = *state;
+        for (std::size_t i=0; i<s.enemies.size(); ++i) {
+            Unit& e = s.enemies[i];
+            if (!e.hp) continue;
+            e.block = 0; poison(e);
+            if (e.hp) enemyAction(e);
+            if (settle()) return;
+            if (e.hp) {
+                decay(e,"weak"); decay(e,"vulnerable");
+                const auto& pattern = encounter[i].pattern;
+                e.intent = pattern[static_cast<std::size_t>(s.round) % pattern.size()];
+            }
         }
-        e.intent = encounter.pattern[static_cast<std::size_t>(s.round) % encounter.pattern.size()];
+        for (auto& p : s.players) if (p.unit.hp) {
+            decay(p.unit,"weak"); decay(p.unit,"vulnerable");
+        }
         ++s.round;
     }
     void end(int slot) {
@@ -305,7 +352,7 @@ struct CoopSession::Impl {
         pile.insert(pile.end(),p.hand.begin(),p.hand.end()); p.hand.clear();
         p.unit.block = std::min(cap,p.unit.block+3*stacks(p.unit,"metallicize"));
         if (hasRelic(p,"embers")) {
-            applyHit(slot,state->enemy,2,"embers");
+            for (auto& e : state->enemies) if (e.hp) applyHit(slot,e,2,"embers");
         }
         if (settle()) return;
         if (slot == 0 && beginTurn(1)) return;
@@ -314,9 +361,8 @@ struct CoopSession::Impl {
         if (!state->won.has_value() && !beginTurn(0) && !state->won.has_value()) beginTurn(1);
     }
 
-    void resolveCard(int slot,const Card& c,int multiplier) {
+    void resolveCard(int slot,const Card& c,int multiplier,Unit& e) {
         auto& p = state->players[slot];
-        auto& e = state->enemy;
         const auto& id = c.id;
         if (id == "insight") { draw(slot,2); return; }
         if (id == "battle_spirit") { addStacks(p.unit,"strength",1); return; }
@@ -349,8 +395,16 @@ struct CoopSession::Impl {
         const auto def = data.card(it->card);
         if (!def || def->cost < 0) return fail(Error::BadCard,"Unknown card");
         if (p.energy < def->cost) return fail(Error::LowEnergy,"Insufficient energy");
-        if ((def->target == Target::Enemy && target != enemyId) ||
-            (def->target == Target::Self && target && *target != slot) ||
+        Unit* selected = nullptr;
+        auto& enemies = state->enemies;
+        if (def->target == Target::Enemy) {
+            const auto found = std::find_if(enemies.begin(),enemies.end(),[&](const Unit& e){
+                return target == e.id && e.hp > 0;
+            });
+            if (found == enemies.end()) return fail(Error::BadTarget,"Select a living enemy");
+            selected = &*found;
+        }
+        if ((def->target == Target::Self && target && *target != slot) ||
             ((def->target == Target::None || def->target == Target::AllEnemies) && target))
             return fail(Error::BadTarget,"Invalid target");
         const auto played = *it;
@@ -361,13 +415,26 @@ struct CoopSession::Impl {
         if (doubleDamage) pile.glove = false;
         for (int cast=0; cast<4; ++cast) {
             if (cast) event("chain",slot,target.value_or(slot),0,0,played.card);
-            resolveCard(slot,*def,doubleDamage ? 2 : 1);
-            if (hasRelic(p,"poison_coating") && (def->id=="corrode" || def->id=="poison_blade"))
-                addStacks(state->enemy,"poison",1);
-            if (state->enemy.hp && stacks(p.unit,"thousand_blades")) {
-                applyHit(slot,state->enemy,stacks(p.unit,"thousand_blades"),"blades");
+            const int multiplier = doubleDamage ? 2 : 1;
+            auto resolveOn = [&](Unit& e) {
+                resolveCard(slot,*def,multiplier,e);
+                if (hasRelic(p,"poison_coating") && (def->id=="corrode" || def->id=="poison_blade")) {
+                    addStacks(e,"poison",1); event("poison_coating",slot,e.id,1);
+                }
+            };
+            if (selected) resolveOn(*selected);
+            else if (def->target == Target::AllEnemies) {
+                for (auto& e : enemies) if (e.hp) resolveOn(e);
+            } else resolveCard(slot,*def,multiplier,enemies.front());
+            std::vector<Unit*> living;
+            for (auto& e : enemies) if (e.hp) living.push_back(&e);
+            const int blades = stacks(p.unit,"thousand_blades");
+            if (!living.empty() && blades) {
+                Unit& victim = *living[random(static_cast<int>(living.size())-1)];
+                applyHit(slot,victim,blades,"blades");
+                if (!victim.hp && living.size() == 1) break;
             }
-            if (cast == 3 || !state->enemy.hp || p.characterId != "lainly" ||
+            if (cast == 3 || living.empty() || (selected && !selected->hp) || p.characterId != "lainly" ||
                 def->type != Type::Skill || random(99) >= (stacks(p.unit,"chain_boost") ? 80 : 60)) break;
         }
         (def->type == Type::Power ? pile.exhausted : pile.discarded).push_back(played);
@@ -383,33 +450,44 @@ struct CoopSession::Impl {
             p.discardCount = static_cast<int>(deck.discarded.size());
             p.exhaustCount = static_cast<int>(deck.exhausted.size());
         }
+        s.enemy = s.enemies.front();
         if (!send(start ? Msg::StartBattle : Msg::Snapshot,pack(s))) return;
         Fields batch{to_string(s.battleId),to_string(s.revision),to_string(events.size())};
         for (const auto& e : events)
             batch.insert(batch.end(),{e.kind,to_string(e.source),to_string(e.target),
                          to_string(e.amount),to_string(e.absorbed),e.detail});
         if (!send(Msg::EventList,std::move(batch))) return;
-        notice(start ? Notice::Started : Notice::Updated,{},std::move(events));
-        events.clear();
         if (s.won.has_value()) {
             if (!send(Msg::BattleEnd,{to_string(s.battleId),to_string(s.revision),to_string(*s.won)})) return;
             room.phase = RoomPhase::Lobby;
-            room.ready = {}; notice(Notice::Ended); syncRoom();
+            room.ready = {};
+            if (!sendRoom()) return;
+        }
+        published = s;
+        notice(start ? Notice::Started : Notice::Updated,{},std::move(events));
+        events.clear();
+        if (s.won.has_value()) {
+            notice(Notice::Ended); notice(Notice::RoomChanged);
         }
     }
     Result start(std::uint32_t seed,const CoopEncounter& config) {
         if (!room.isHost) return fail(Error::WrongActor,"Host only");
         if (room.phase != RoomPhase::Lobby || !room.peerConnected || !room.ready[0] || !room.ready[1])
             return fail(Error::WrongPhase,"Both players must be ready");
-        if (config.baseHp < 1 || config.baseHp > cap/2 || config.name.empty() || config.name.size()>256 ||
-            config.pattern.empty() || config.pattern.size()>64) return fail(Error::BadResult,"Invalid encounter");
-        for (const auto& i : config.pattern) {
-            if (static_cast<unsigned>(i.kind)>static_cast<unsigned>(IntentKind::Unknown) ||
-                i.damage<0 || i.damage>cap || i.hits<0 || i.hits>16 || i.block<0 || i.block>cap ||
-                i.stacks<0 || i.stacks>cap || i.status.size()>256 ||
-                (i.kind==IntentKind::Attack && !i.hits) ||
-                ((i.kind==IntentKind::Buff || i.kind==IntentKind::Debuff) && i.status.empty()))
-                return fail(Error::BadResult,"Invalid enemy intent");
+        auto specs = config.enemies;
+        if (specs.empty()) specs.push_back({config.baseHp,config.name,config.pattern});
+        if (specs.size() > maxEnemies) return fail(Error::BadResult,"Too many encounter enemies");
+        for (const auto& spec : specs) {
+            if (spec.baseHp < 1 || spec.baseHp > cap/2 || spec.name.empty() || spec.name.size()>256 ||
+                spec.pattern.empty() || spec.pattern.size()>64) return fail(Error::BadResult,"Invalid encounter");
+            for (const auto& i : spec.pattern) {
+                if (static_cast<unsigned>(i.kind)>static_cast<unsigned>(IntentKind::Unknown) ||
+                    i.damage<0 || i.damage>cap || i.hits<0 || i.hits>16 || i.block<0 || i.block>cap ||
+                    i.stacks < (signedStrength(i) ? -cap : 0) || i.stacks>cap || i.status.size()>256 ||
+                    (i.kind==IntentKind::Attack && !i.hits) ||
+                    ((i.kind==IntentKind::Buff || i.kind==IntentKind::Debuff) && i.status.empty()))
+                    return fail(Error::BadResult,"Invalid enemy intent");
+            }
         }
         std::array<Character,2> roster;
         for (int slot=0;slot<2;++slot) {
@@ -424,13 +502,18 @@ struct CoopSession::Impl {
                 return fail(Error::BadCard,"Invalid starting deck");
             roster[slot] = *ch;
         }
-        encounter = config; rng.seed(seed);
+        encounter = std::move(specs); rng.seed(seed);
         state.emplace(); auto& s = *state;
         s.battleId = newBattleId(); s.revision = 1; s.seed = seed;
-        s.enemy.id = enemyId; s.enemy.name = config.name;
-        // Positive ceil(baseHp * 1.8), evaluated with integer arithmetic.
-        s.enemy.hp = s.enemy.maxHp = (config.baseHp*9+4)/5;
-        s.enemy.intent = config.pattern.front();
+        for (const auto& spec : encounter) {
+            Unit enemy;
+            enemy.id = firstEnemyId + static_cast<int>(s.enemies.size());
+            enemy.name = spec.name;
+            // Positive ceil(baseHp * 1.8) for each enemy independently.
+            enemy.hp = enemy.maxHp = (spec.baseHp*9+4)/5;
+            enemy.intent = spec.pattern.front();
+            s.enemies.push_back(std::move(enemy));
+        }
         piles = {}; events.clear();
         U64 instance = 1;
         for (int slot=0; slot<2; ++slot) {
@@ -464,7 +547,7 @@ struct CoopSession::Impl {
         if (target && *target < 0) return fail(Error::BadTarget,"Invalid target");
         if (room.isHost) {
             auto result = act(0,kind,id,rev,instance,target);
-            if (result.code != Error::Ok) notice(Notice::Rejected,result);
+            if (result.code != Error::Ok && room.phase != RoomPhase::Offline) notice(Notice::Rejected,result);
             return result;
         }
         Fields f{to_string(id),to_string(rev)};
@@ -521,9 +604,12 @@ struct CoopSession::Impl {
         if (type == Msg::EventList) {
             require(pending && r.id() == pending->battleId && r.id() == pending->revision);
             std::vector<CoopEvent> batch;
-            for (int n=r.integer(0,128); n>0; --n) {
-                batch.push_back({r.str(),r.integer(-1,2),r.integer(-1,2),
-                                 r.integer(),r.integer(0,2*cap),r.str(true)});
+            const int maxId = pending->enemies.back().id;
+            for (int n=r.integer(0,256); n>0; --n) {
+                CoopEvent e{r.str(),r.integer(-1,maxId),r.integer(-1,maxId),
+                            r.integer(-cap,cap),r.integer(0,2*cap),r.str(true)};
+                require(e.amount >= 0 || (e.kind == "debuff" && e.detail == "strength"));
+                batch.push_back(std::move(e));
             }
             r.done(); state = std::move(pending); pending.reset();
             room.phase = RoomPhase::Battle;
@@ -617,6 +703,6 @@ std::vector<CoopNotice> CoopSession::poll() {
     std::vector<CoopNotice> out; out.swap(impl_->notices); return out;
 }
 void CoopSession::leave() {
-    impl_->close(); impl_->state.reset(); impl_->events.clear(); impl_->notices.clear();
+    impl_->close(); impl_->state.reset(); impl_->published.reset(); impl_->events.clear(); impl_->notices.clear();
 }
 } // namespace sts::net

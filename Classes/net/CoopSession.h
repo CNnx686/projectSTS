@@ -7,7 +7,7 @@
 
 namespace sts::net {
 
-// Slots are zero-based. Unit IDs 0 and 1 identify the players; 2 is the enemy.
+// Slots are zero-based. Player IDs are 0/1, encounter enemies have stable IDs 2+i.
 enum class RoomPhase { Offline, Connecting, Lobby, Battle };
 struct RoomView {
     RoomPhase phase = RoomPhase::Offline;
@@ -30,8 +30,9 @@ struct CoopSnapshot {
     std::uint32_t seed = 0;
     int round = 1, activeSlot = 0; // -1 at settlement
     std::array<CoopPlayer, 2> players;
-    Unit enemy;
+    Unit enemy; // first enemy, kept for existing callers
     std::optional<bool> won;
+    std::vector<Unit> enemies{}; // encounter order, includes defeated enemies
 };
 struct CoopEvent {
     std::string kind;
@@ -46,10 +47,18 @@ struct CoopNotice {
     std::vector<CoopEvent> events;
 };
 // Configures a host-owned encounter until A/B supply the real battle engine.
+struct CoopEnemy {
+    int baseHp = 17;
+    std::string name = "Slime";
+    // Debuff: status="strength" with signed stacks; "corrosion" with shield loss in stacks.
+    std::vector<Intent> pattern{{IntentKind::Attack, 3, 2, 0, 0, {}}};
+};
 struct CoopEncounter {
     int baseHp = 17;
     std::string name = "Slime";
     std::vector<Intent> pattern{{IntentKind::Attack, 3, 2, 0, 0, {}}};
+    // Nonempty overrides the legacy single-enemy fields above. Supports 1..4 enemies.
+    std::vector<CoopEnemy> enemies{};
 };
 class CoopSession {
 public:
