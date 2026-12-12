@@ -3,6 +3,7 @@
 #include "BattleScene.h"
 #include "MenuUI.h"
 #include "RewardScene.h"
+#include "RestScene.h"
 
 #include <algorithm>
 #include <utility>
@@ -148,9 +149,26 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string messa
     back->setTitleFontSize(18);
     back->addClickEventListener([](Ref*) { Director::getInstance()->popScene(); });
 
-    retry_ = MenuUI::addButton(*this, u8"重试进入战斗", center + Vec2(0.f, -304.f));
-    retry_->setVisible(run.phase() == sts::Phase::Battle);
-    retry_->addClickEventListener([this](Ref*) { openBattle(); });
+    retry_ = MenuUI::addButton(*this, u8"重试进入节点", center + Vec2(0.f, -304.f));
+    retry_->setVisible(run.phase() == sts::Phase::Battle || run.phase() == sts::Phase::Rest
+        || run.phase() == sts::Phase::Chest);
+    retry_->addClickEventListener([this](Ref*) { openNode(); });
+
+    retrySave_ = MenuUI::addButton(*this, u8"存档失败 · 重试写档", center + Vec2(405.f, -304.f));
+    retrySave_->setContentSize({230.f, 44.f});
+    retrySave_->setTitleFontSize(18);
+    retrySave_->setVisible(session_->savePending());
+    retrySave_->addClickEventListener([this](Ref*) {
+        if (session_->retrySave())
+        {
+            retrySave_->setVisible(false);
+            feedback_->setString(u8"进度已保存。");
+        }
+        else
+        {
+            feedback_->setString(u8"写档失败，原存档仍保留。");
+        }
+    });
     return true;
 }
 
@@ -171,9 +189,10 @@ void MapScene::selectNode(int id)
     guide_->setVisible(false);
 
     const auto type = session_->run.map().at(static_cast<std::size_t>(id)).kind;
-    if (type == sts::NodeKind::Chest || type == sts::NodeKind::Rest)
+    if (type == sts::NodeKind::Boss && !session_->saveCheckpoint())
     {
-        showPlaceholder(type);
+        retrySave_->setVisible(session_->savePending());
+        feedback_->setString(u8"未能保存首领战前的进度，请重试。");
         return;
     }
 
@@ -187,7 +206,38 @@ void MapScene::selectNode(int id)
     {
         button->setEnabled(false);
     }
-    openBattle();
+    openNode();
+}
+
+void MapScene::openNode()
+{
+    if (opening_ || overlay_ || !isRunning())
+    {
+        return;
+    }
+    switch (session_->run.phase())
+    {
+    case sts::Phase::Battle:
+        openBattle();
+        break;
+    case sts::Phase::Rest:
+        if (auto rest = RestScene::createScene(session_))
+        {
+            opening_ = true;
+            Director::getInstance()->replaceScene(rest);
+        }
+        else
+        {
+            feedback_->setString(u8"无法打开篝火。");
+            retry_->setVisible(true);
+        }
+        break;
+    case sts::Phase::Chest:
+        showChest();
+        break;
+    default:
+        break;
+    }
 }
 
 void MapScene::openBattle()
@@ -253,8 +303,17 @@ void MapScene::openBattle()
     }
 }
 
-void MapScene::showPlaceholder(sts::NodeKind type)
+void MapScene::showChest()
 {
+    const auto offer = session_->run.chestOffer();
+    if (!offer)
+    {
+        feedback_->setString(u8"无法加载宝箱。");
+        retry_->setVisible(true);
+        return;
+    }
+
+    retry_->setVisible(false);
     const auto director = Director::getInstance();
     const auto area = director->getVisibleSize();
     const auto center = Vec2(area.width / 2.f, area.height / 2.f);
@@ -267,16 +326,46 @@ void MapScene::showPlaceholder(sts::NodeKind type)
     overlay_->setBackGroundColor(Color3B(20, 29, 40));
     overlay_->setBackGroundColorOpacity(238);
     addChild(overlay_, 10);
-    const char* message = type == sts::NodeKind::Chest ? u8"宝箱暂未开放。" : u8"休息点暂未开放。";
-    MenuUI::addLabel(*overlay_, message, 25.f, center + Vec2(0.f, 43.f));
-    auto close = MenuUI::addButton(*overlay_, u8"返回地图", center + Vec2(0.f, -41.f));
-    close->addClickEventListener([this](Ref*) {
-        scheduleOnce([this](float) {
-            if (overlay_)
-            {
-                overlay_->removeFromParent();
-                overlay_ = nullptr;
-            }
-        }, 0.f, "close-placeholder");
-    });
+    MenuUI::addLabel(*overlay_, u8"宝箱", 34.f, center + Vec2(0.f, 110.f));
+    const auto name = offer->relic ? session_->data->relicName(*offer->relic).value_or(*offer->relic)
+        : std::string(u8"没有可领取的新遗物。");
+    MenuUI::addLabel(*overlay_, name, 23.f, center + Vec2(0.f, 47.f));
+    if (offer->relic)
+    {
+        auto claim = MenuUI::addButton(*overlay_, u8"领取遗物", center + Vec2(0.f, -15.f));
+        claim->addClickEventListener([this, offer = *offer](Ref*) { resolveChest(offer, true); });
+    }
+    auto close = MenuUI::addButton(*overlay_, offer->relic ? u8"跳过" : u8"返回地图",
+        center + Vec2(0.f, -78.f));
+    close->addClickEventListener([this, offer = *offer](Ref*) { resolveChest(offer, false); });
+    chestFeedback_ = MenuUI::addLabel(*overlay_, "", 18.f, center + Vec2(0.f, -134.f));
+}
+
+void MapScene::resolveChest(const sts::ChestOffer& offer, bool claim)
+{
+    if (opening_ || !isRunning() || Director::getInstance()->getRunningScene() != this)
+    {
+        return;
+    }
+    if (chestResult_.empty())
+    {
+        const auto result = claim && offer.relic ? session_->run.takeRelic(offer.id, *offer.relic)
+            : session_->run.skipChest(offer.id);
+        if (result.code != sts::Error::Ok)
+        {
+            chestFeedback_->setString(result.message);
+            return;
+        }
+        chestResult_ = claim && offer.relic ?
+            u8"已领取遗物「" + session_->data->relicName(*offer.relic).value_or(*offer.relic) + u8"」。" :
+            std::string(u8"已离开宝箱。");
+        session_->saveCheckpoint();
+    }
+    if (auto map = MapScene::createScene(session_, chestResult_))
+    {
+        opening_ = true;
+        Director::getInstance()->replaceScene(map);
+        return;
+    }
+    chestFeedback_->setString(u8"节点已结算，无法打开地图。可点击重试。");
 }

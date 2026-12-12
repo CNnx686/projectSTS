@@ -22,13 +22,6 @@ constexpr Matchup hayek{u8"先铺垫，再放重击", {"battle_spirit", "break_g
 constexpr Matchup lainly{u8"低费试探，靠技能连锁", {"light_strike", "spark", nullptr},
     {u8"先打伤害，留能量", u8"打出技能牌", u8"60% 概率再结算"}};
 
-std::string relicName(const std::string& id)
-{
-    if (id == "veteran_gloves") return u8"老练手套";
-    if (id == "star_poker") return u8"星空扑克牌";
-    return id;
-}
-
 void addExample(Node& panel, const sts::Character& character, const sts::GameData& data,
     const Matchup& matchup, const Color4F& accent)
 {
@@ -108,7 +101,7 @@ bool CharacterSelectScene::init()
         }
         for (const auto& id : character.relics)
         {
-            relics += u8" · " + relicName(id);
+            relics += u8" · " + session_->data->relicName(id).value_or(id);
         }
         MenuUI::addLabel(*button, relics, 18.f, {242.f, 166.f});
         if (matchup)

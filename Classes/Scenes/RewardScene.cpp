@@ -99,6 +99,7 @@ void RewardScene::resolve(sts::OfferId id, const std::optional<sts::CardId>& car
         return;
     }
 
+    session_->saveCheckpoint();
     const auto after = std::to_string(session_->run.deck().size());
     const auto message = card
         ? u8"已获得「" + (chosen ? chosen->name : *card) + u8"」，牌组 "
