@@ -33,10 +33,16 @@
     <ClCompile Include="..\Classes\Views\CombatantView.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\Classes\Views\BattleLogView.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\Classes\Views\EnemyView.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\BattleScene.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Classes\Scenes\ResultScene.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adapters\MockGameData.cpp">
@@ -98,10 +104,16 @@
     <ClInclude Include="..\Classes\Views\CombatantView.h">
       <Filter>src</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\Views\BattleLogView.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\Views\EnemyView.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\BattleScene.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\Scenes\ResultScene.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adapters\GameData.h">

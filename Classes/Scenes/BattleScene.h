@@ -1,6 +1,7 @@
 #pragma once
 
 #include "adapters/GameData.h"
+#include "Views/BattleLogView.h"
 #include "cocos2d.h"
 
 #include <functional>
@@ -25,6 +26,9 @@ private:
 
     bool init(std::shared_ptr<sts::GameData> data, Complete onComplete);
     void render();
+    void consumeEvents(const sts::BattleView& battle);
+    void showHit(const sts::BattleEvent& event, int impactIndex);
+    void completeBattle();
     void redraw();
     bool isCurrent(TurnStamp stamp);
     void pickCard(TurnStamp stamp, const sts::HandCard& handCard);
@@ -36,6 +40,11 @@ private:
     std::shared_ptr<sts::GameData> data_;
     Complete onComplete_;
     cocos2d::Node* panel_ = nullptr;
+    cocos2d::Node* effects_ = nullptr;
+    BattleLogView* log_ = nullptr;
+    std::unordered_map<int, cocos2d::Node*> units_;
+    std::uint64_t logBattle_ = 0;
+    std::uint64_t lastSeen_ = 0;
     std::optional<TargetSelection> target_;
     std::uint64_t selectionGeneration_ = 0;
     std::string message_;
@@ -43,4 +52,5 @@ private:
     int mockEnergy_ = 1;
     int mockShield_ = 0;
     bool finished_ = false;
+    bool settling_ = false;
 };
