@@ -41,6 +41,12 @@ public:
         } else if (id == "metallicize") {
             c.type = CardType::Power; c.target = TargetType::Self;
             e.kind = EffectKind::AddPower; e.powerId = "metallicize"; e.value = 3;
+        } else if (id == "execute") {
+            c.cost=3; c.type=CardType::Attack; c.target=TargetType::Enemy;
+            e.kind=EffectKind::ExecuteDamage; e.value=24; e.lowHpDamage=36;
+        } else if (id == "chain_enhance") {
+            c.type=CardType::Power; c.target=TargetType::Self;
+            e.kind=EffectKind::AddPower; e.powerId="chain_enhance"; e.value=80;
         } else if (id == "power") {
             c.type = CardType::Power; c.target = TargetType::Self;
             e.kind = EffectKind::AddPower; e.powerId = "demo_power";
@@ -264,5 +270,24 @@ void testChainAdapter() {
     assert(sawChain);
     std::cout << "Character chain and single revision PASS\n";
 }
-int main(){testChainAdapter();testRelicAdapter();
+void testSpecialAdapter() {
+    auto s=std::make_shared<TestContent>(); sts::BattleGameData g(s);
+    auto in=input(*s); in.deck={"execute"};
+    assert(g.beginBattle(in).code==Error::Ok);
+    auto v=g.battleView();
+    assert(g.playCard(101,v.revision,find(v,"execute"),1).code==Error::Ok);
+    assert(g.outcome()->won && g.battleView().revision==2);
+    s->gambler=true;
+    in=input(*s,102); in.deck={"chain_enhance","guard"};
+    assert(g.beginBattle(in).code==Error::Ok);
+    v=g.battleView();
+    assert(g.playCard(102,v.revision,find(v,"chain_enhance"),std::nullopt).code==Error::Ok);
+    v=g.battleView(); assert(v.exhaustCount==1 && v.energy==2 && v.revision==2);
+    std::mt19937 rng(in.seed ^ 0x85ebca6bu); std::bernoulli_distribution roll(0.8);
+    int count=1; for(int i=0;i<3 && roll(rng);++i) ++count;
+    assert(g.playCard(102,v.revision,find(v,"guard"),std::nullopt).code==Error::Ok);
+    v=g.battleView(); assert(v.player.block==5*count && v.energy==1 && v.revision==3);
+    std::cout<<"Special cards through adapter PASS\n";
+}
+int main(){testSpecialAdapter();testChainAdapter();testRelicAdapter();
     testPowerAdapter();testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}

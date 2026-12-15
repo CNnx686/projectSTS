@@ -84,6 +84,16 @@ struct BattlePlayer
     double chainCastChance = 0.0;
     int maxChain = 0;
 
+    // 不为未开启连锁的角色凭空增加连锁。
+    double effectiveChainChance() const
+    {
+        if (maxChain == 0 || chainCastChance <= 0.0) return 0.0;
+        double chance = chainCastChance;
+        for (const auto& power : powers)
+            chance = (std::max)(chance, power->chainChanceFloor());
+        return chance;
+    }
+
     BattlePlayer(const BattlePlayer&) = delete;
     BattlePlayer& operator=(const BattlePlayer&) = delete;
     BattlePlayer(BattlePlayer&&) = default;
@@ -484,7 +494,7 @@ public:
 
         // 首次结算一定发生；仅技能牌可额外结算，始终只扣一次能量。
         resolveOnce(player, card, targetIndex);
-        if (card.type == CardType::Skill && player.chainCastChance > 0.0)
+        if (card.type == CardType::Skill && player.effectiveChainChance() > 0.0)
         {
             for (int chain = 0; chain < player.maxChain; ++chain)
             {
@@ -492,7 +502,7 @@ public:
                 if (!player.unit.isAlive() || !hasLivingEnemy() ||
                     !isValidTarget(card, targetIndex))
                     break;
-                std::bernoulli_distribution roll(player.chainCastChance);
+                std::bernoulli_distribution roll(player.effectiveChainChance());
                 if (!roll(chainRng_)) break;
                 // TODO: 记录每一次 ChainCast 事件（第40步）。
                 resolveOnce(player, card, targetIndex);
@@ -777,6 +787,11 @@ public:
                 if (!enemyTarget || effect.value < 0 || effect.times <= 0)
                     return false;
                 break;
+            case EffectKind::ExecuteDamage:
+                if (card.type != CardType::Attack || card.target != TargetType::Enemy ||
+                    effect.value <= 0 || effect.lowHpDamage < effect.value || effect.times != 1)
+                    return false;
+                break;
             case EffectKind::DamageRandom:
                 // 随机伤害是单段，value 为随机基础伤害上限。
                 if (!enemyTarget || effect.value < 0 || effect.times != 1)
@@ -878,6 +893,14 @@ private:
                 target.takeDamage(damage);
             }
             break;
+        case EffectKind::ExecuteDamage:
+        {
+            // 整数比较避免浮点误差和 int 乘法溢出；恰好30%不强化。
+            const bool lowHp = 10LL * target.getHp() < 3LL * target.getMaxHp();
+            const int base = lowHp ? effect.lowHpDamage : effect.value;
+            target.takeDamage(calculateDamage(base, attacker, target, multiplier));
+            break;
+        }
         case EffectKind::DamageRandom:
         {
             // 暂定：随机基础伤害使用普通伤害公式，每次结算独立抽取。
@@ -916,6 +939,7 @@ private:
             player.powers.push_back(makePower(effect.powerId, effect.value));
             return;
         case EffectKind::Damage:
+        case EffectKind::ExecuteDamage:
         case EffectKind::DamageRandom:
         case EffectKind::Poison:
         case EffectKind::ApplyStatus:

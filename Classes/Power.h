@@ -5,7 +5,7 @@
 
 class Battle;
 
-// èƒ½åŠ›å¯¹è±¡å±žäºŽå½“å‰æˆ˜æ–—ï¼›é€šè¿‡è™šå‡½æ•°æä¾›ä¸åŒè§¦å‘è¡Œä¸ºã€‚
+// ÄÜÁ¦¶ÔÏóÊôÓÚµ±Ç°Õ½¶·£»Í¨¹ýÐéº¯ÊýÌá¹©²»Í¬´¥·¢ÐÐÎª¡£
 class Power {
 public:
     virtual ~Power() = default;
@@ -13,6 +13,8 @@ public:
     virtual void onTurnStart(Battle&, Combatant&) {}
     virtual void onCardPlayed(Battle&, Combatant&, const Card&) {}
     virtual void onTurnEnd(Battle&, Combatant&) {}
+    // Ä¬ÈÏ²»¸Ä±äÁ¬Ëø¸ÅÂÊ£»ÅÉÉúÀà¿ÉÌá¹©¸ÅÂÊÏÂÏÞ¡£
+    virtual double chainChanceFloor() const { return 0.0; }
     virtual std::string describe() const = 0;
 };
 
@@ -22,7 +24,7 @@ public:
     void onTurnEnd(Battle&, Combatant& owner) override {
         owner.addBlock(amount_);
     }
-    std::string describe() const override { return "é‡‘å±žåŒ–"; }
+    std::string describe() const override { return "½ðÊô»¯"; }
 private:
     int amount_;
 };
@@ -33,7 +35,7 @@ public:
     void onTurnStart(Battle&, Combatant& owner) override {
         owner.addStatus(StatusType::Strength, amount_);
     }
-    std::string describe() const override { return "è¡€æ€’"; }
+    std::string describe() const override { return "ÑªÅ­"; }
 private:
     int amount_;
 };
@@ -41,19 +43,27 @@ private:
 class ThousandBlades final : public Power {
 public:
     explicit ThousandBlades(int amount) : amount_(amount) {}
-    // Battle å°šæœªå®Œæ•´å®šä¹‰ï¼Œå‡½æ•°ä½“æ”¾åœ¨ Battle.h æœ«å°¾ã€‚
+    // Battle ÉÐÎ´ÍêÕû¶¨Òå£¬º¯ÊýÌå·ÅÔÚ Battle.h Ä©Î²¡£
     void onCardPlayed(Battle&, Combatant&, const Card&) override;
-    std::string describe() const override { return "åƒåˆƒ"; }
+    std::string describe() const override { return "Ç§ÈÐ"; }
 private:
     int amount_;
 };
 
-// æš‚å®š IDï¼›é™¤ metallicize å¤–ï¼Œéœ€ä¸Ž B çš„æ•°æ®å­—å…¸ç¡®è®¤ã€‚
+class ChainEnhance final : public Power {
+public:
+    double chainChanceFloor() const override { return 0.8; }
+    std::string describe() const override { return "Á¬ËøÇ¿»¯"; }
+};
+
+// ÔÝ¶¨ ID£»³ý metallicize Íâ£¬ÐèÓë B µÄÊý¾Ý×ÖµäÈ·ÈÏ¡£
 inline bool isSupportedPower(const std::string& id, int amount) {
+    if (id == "chain_enhance") return amount == 80;
     return amount > 0 && (id == "metallicize" || id == "blood_rage" || id == "thousand_blades");
 }
 inline std::unique_ptr<Power> makePower(const std::string& id, int amount) {
     if (!isSupportedPower(id, amount)) return nullptr;
+    if (id == "chain_enhance") return std::make_unique<ChainEnhance>();
     if (id == "metallicize") return std::make_unique<Metallicize>(amount);
     if (id == "blood_rage") return std::make_unique<BloodRage>(amount);
     return std::make_unique<ThousandBlades>(amount);
