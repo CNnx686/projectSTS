@@ -145,7 +145,7 @@ void testUnsupportedCard()
 {
     Battle battle(42);
     Card card = makeCard(TargetType::Enemy,
-        {makeEffect(EffectKind::Damage, 6), makeEffect(EffectKind::DamageRandom, 3)});
+        {makeEffect(EffectKind::Damage, 6), makeEffect(EffectKind::DamageRandom, -1)});
     assert(battle.addPlayer(80, {card}));
     assert(battle.addEnemy(std::make_unique<Combatant>(40)));
     assert(battle.startBattle());

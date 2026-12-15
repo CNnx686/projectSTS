@@ -14,9 +14,10 @@ public:
 class TestContent final : public sts::BattleContentSource {
 public:
     bool validEncounter = true;
+    bool gambler = false;
     std::vector<sts::Character> characters() const override {
         sts::Character c;
-        c.id = "demo"; c.name = "Demo"; c.maxHp = 80; c.energy = 3;
+        c.id = gambler ? "lyanli" : "demo"; c.name = "Demo"; c.maxHp = 80; c.energy = 3;
         c.deck = {"strike", "guard"};
         return {c};
     }
@@ -29,6 +30,11 @@ public:
             e.kind = id == "poison" ? EffectKind::Poison : EffectKind::Damage;
             e.value = id == "heavy" ? 30 : id == "poison" ? 3 : 6;
             if (id == "heavy") c.cost = 2;
+        } else if (id == "spark") {
+            c.type = CardType::Skill; c.target = TargetType::Enemy;
+            e.kind = EffectKind::DamageRandom; e.value = 3;
+            CardEffect base; base.kind = EffectKind::Damage; base.value = 2;
+            c.effects.push_back(base);
         } else if (id == "guard") {
             c.type = CardType::Skill; c.target = TargetType::Self;
             e.kind = EffectKind::Block; e.value = 5;
@@ -237,5 +243,26 @@ void testRelicAdapter() {
     std::cout<<"Relic adapter and new battle reset PASS\n";
 }
 
-int main(){testRelicAdapter();
+void testChainAdapter() {
+    auto s = std::make_shared<TestContent>(); s->gambler = true;
+    bool sawChain = false;
+    for (unsigned seed = 0; seed < 32; ++seed) {
+        sts::BattleGameData g(s); auto in = input(*s);
+        in.deck = {"guard", "spark"}; in.seed = seed;
+        assert(g.beginBattle(in).code == Error::Ok);
+        auto v = g.battleView();
+        assert(g.playCard(101, v.revision, find(v,"guard"), std::nullopt).code == Error::Ok);
+        v = g.battleView();
+        assert(v.revision == 2 && v.energy == 2 && v.discardCount == 1);
+        assert(v.player.block >= 5 && v.player.block <= 20 && v.player.block % 5 == 0);
+        sawChain |= v.player.block > 5;
+        assert(g.playCard(101, v.revision, find(v,"spark"), 1).code == Error::Ok);
+        v = g.battleView();
+        assert(v.revision == 3 && v.energy == 1 && v.discardCount == 2);
+        assert(v.enemies[0].hp >= 4 && v.enemies[0].hp <= 22);
+    }
+    assert(sawChain);
+    std::cout << "Character chain and single revision PASS\n";
+}
+int main(){testChainAdapter();testRelicAdapter();
     testPowerAdapter();testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}

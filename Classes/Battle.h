@@ -81,6 +81,9 @@ struct BattlePlayer
     std::vector<std::unique_ptr<Power>> powers;
     std::vector<std::unique_ptr<Relic>> relics;
 
+    double chainCastChance = 0.0;
+    int maxChain = 0;
+
     BattlePlayer(const BattlePlayer&) = delete;
     BattlePlayer& operator=(const BattlePlayer&) = delete;
     BattlePlayer(BattlePlayer&&) = default;
@@ -165,7 +168,8 @@ public:
 
     // 创建战斗并保存随机种子
     explicit Battle(unsigned int seed = 0)
-        : battleSeed_(seed), powerRng_(seed), relicRng_(seed ^ 0x9e3779b9u)
+        : battleSeed_(seed), powerRng_(seed), relicRng_(seed ^ 0x9e3779b9u),
+        chainRng_(seed ^ 0x85ebca6bu), damageRng_(seed ^ 0xc2b2ae35u)
     {
     }
 
@@ -285,6 +289,18 @@ public:
         nextInstanceId_ +=
             static_cast<CardInstanceId>(initialDeck.size());
 
+        return true;
+    }
+
+    // 每名玩家独立配置。正式莱恩利使用 0.6、3；默认不连锁。
+    bool configureChainCast(int playerIndex, double chance, int maxChain)
+    {
+        if (phase_ != BattlePhase::NotStarted || playerIndex < 0 ||
+            playerIndex >= getPlayerCount() || !std::isfinite(chance) ||
+            chance < 0.0 || chance > 1.0 || maxChain < 0 || maxChain > 3)
+            return false;
+        players_[playerIndex].chainCastChance = chance;
+        players_[playerIndex].maxChain = maxChain;
         return true;
     }
 
@@ -466,30 +482,25 @@ public:
         // 9. 扣除能量
         player.spendEnergy(card.cost);
 
-        // 10. 全部校验通过后才读取倍率，整张牌共用同一倍率。
-        double multiplier = 1.0;
-        for (const auto& relic : player.relics)
-            multiplier *= relic->cardDamageMultiplier(card);
-
-        // 结算卡牌效果
-        for (const CardEffect& effect : card.effects)
+        // 首次结算一定发生；仅技能牌可额外结算，始终只扣一次能量。
+        resolveOnce(player, card, targetIndex);
+        if (card.type == CardType::Skill && player.chainCastChance > 0.0)
         {
-            resolveEffect(player, card.target, targetIndex, effect, multiplier);
+            for (int chain = 0; chain < player.maxChain; ++chain)
+            {
+                // 先检查存活与目标，再掷连锁概率；死亡不再消耗随机数。
+                if (!player.unit.isAlive() || !hasLivingEnemy() ||
+                    !isValidTarget(card, targetIndex))
+                    break;
+                std::bernoulli_distribution roll(player.chainCastChance);
+                if (!roll(chainRng_)) break;
+                // TODO: 记录每一次 ChainCast 事件（第40步）。
+                resolveOnce(player, card, targetIndex);
+            }
         }
 
-        // 11. 结算结束，转移卡牌
+        // 整个连锁期间保留暂存卡，防止抽牌效果抽回自身。
         player.deck.finishPlay();
-
-        // 先按获得顺序触发遗物（包括消耗手套），再触发能力。
-        if (player.unit.isAlive())
-            for (auto& relic : player.relics)
-                relic->onCardPlayed(*this, player, card, targetIndex);
-        // 按获得顺序触发能力；新获得的千刃也参与本次出牌。
-        if (player.unit.isAlive())
-            for (auto& power : player.powers)
-                power->onCardPlayed(*this, player.unit, card);
-        // TODO：记录战斗日志
-        // 基础胜负检查：完成本张牌全部结算后判定
         checkBattleOutcome();
         return PlayCardResult::Success;
     }
@@ -766,6 +777,11 @@ public:
                 if (!enemyTarget || effect.value < 0 || effect.times <= 0)
                     return false;
                 break;
+            case EffectKind::DamageRandom:
+                // 随机伤害是单段，value 为随机基础伤害上限。
+                if (!enemyTarget || effect.value < 0 || effect.times != 1)
+                    return false;
+                break;
             case EffectKind::Poison:
                 if (!enemyTarget || effect.value < 0)
                     return false;
@@ -799,7 +815,7 @@ public:
                 hasPower = true;
                 break;
             default:
-                // DamageRandom 等暂未支持
+                // 未知效果暂不支持
                 return false;
             }
         }
@@ -822,6 +838,30 @@ private:
         enemies_[alive[pick(powerRng_)]].unit->takeDamage(amount);
     }
 
+    bool hasLivingEnemy() const
+    {
+        for (const auto& enemy : enemies_)
+            if (enemy.unit->isAlive()) return true;
+        return false;
+    }
+
+    // 一次完整结算：卡面顺序 + 遗物 + 能力。不得在这里扣费或移动牌堆。
+    void resolveOnce(BattlePlayer& player, const Card& card, int targetIndex)
+    {
+        double multiplier = 1.0;
+        for (const auto& relic : player.relics)
+            multiplier *= relic->cardDamageMultiplier(card);
+        for (const auto& effect : card.effects)
+            resolveEffect(player, card.target, targetIndex, effect, multiplier);
+        if (player.unit.isAlive())
+            for (auto& relic : player.relics)
+                relic->onCardPlayed(*this, player, card, targetIndex);
+        if (player.unit.isAlive())
+            for (auto& power : player.powers)
+                power->onCardPlayed(*this, player.unit, card);
+        // TODO: 记录本次独立出牌事件（第40步）。
+    }
+
     // 对一个存活目标结算伤害或状态效果
     void resolveTargetEffect(const Combatant& attacker,
         Combatant& target,
@@ -838,6 +878,14 @@ private:
                 target.takeDamage(damage);
             }
             break;
+        case EffectKind::DamageRandom:
+        {
+            // 暂定：随机基础伤害使用普通伤害公式，每次结算独立抽取。
+            std::uniform_int_distribution<int> roll(0, effect.value);
+            int base = roll(damageRng_);
+            target.takeDamage(calculateDamage(base, attacker, target, multiplier));
+            break;
+        }
         case EffectKind::Poison:
             target.addStatus(StatusType::Poison, effect.value);
             break;
@@ -868,6 +916,7 @@ private:
             player.powers.push_back(makePower(effect.powerId, effect.value));
             return;
         case EffectKind::Damage:
+        case EffectKind::DamageRandom:
         case EffectKind::Poison:
         case EffectKind::ApplyStatus:
             break; // 继续处理目标
@@ -988,6 +1037,8 @@ private:
     unsigned int battleSeed_ = 0;
     std::mt19937 powerRng_;
     std::mt19937 relicRng_;
+    std::mt19937 chainRng_;
+    std::mt19937 damageRng_;
 
     // 下一张卡牌的实例编号
     CardInstanceId nextInstanceId_ = 1;

@@ -31,7 +31,7 @@ namespace sts {
         }
     };
 
-    // 单机基础战斗联调版。支持基础能力和五种遗物；不实现连锁及正式战斗日志。
+    // 单机基础战斗联调版。支持基础能力、五种遗物和莱恩利连锁；尚无正式战斗日志。
     class BattleGameData final : public GameData {
     public:
         explicit BattleGameData(std::shared_ptr<const BattleContentSource> source)
@@ -87,6 +87,9 @@ namespace sts {
                 auto candidate = std::make_unique<::Battle>(in.seed);
                 if (!candidate->addPlayer(it->maxHp, in.hp, cards))
                     return { Error::BadCharacter, "无法创建玩家" };
+                // GameData::Character 尚无概率字段；暂按交接文档的角色 ID 配置。
+                if (it->id == "lyanli" && !candidate->configureChainCast(0, 0.6, 3))
+                    return { Error::BadCharacter, "无法配置连锁施法" };
                 // 以冒险传入的当前遗物列表为准，不重复添加角色初始遗物。
                 for (const auto& id : in.relics)
                     if (!candidate->addRelic(0, id))
