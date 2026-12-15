@@ -217,5 +217,25 @@ void testPowerAdapter() {
     std::cout << "Power adapter PASS\n";
 }
 
-int main(){
+void testRelicAdapter() {
+    auto s = std::make_shared<TestContent>(); sts::BattleGameData g(s);
+    auto in = input(*s); in.deck = {"strike", "strike", "guard"};
+    in.relics = {"veteran_gloves", "veteran_gloves"};
+    assert(g.beginBattle(in).code == Error::BadResult);
+    assert(g.battleView().revision == 0);
+    in.relics = {"veteran_gloves"};
+    assert(g.beginBattle(in).code == Error::Ok);
+    auto v = g.battleView();
+    assert(g.playCard(101,v.revision,find(v,"strike"),1).code==Error::Ok);
+    v=g.battleView(); assert(v.enemies[0].hp==12);
+    assert(g.playCard(101,v.revision,find(v,"strike"),1).code==Error::Ok);
+    v=g.battleView(); assert(v.enemies[0].hp==6);
+    assert(g.abandonBattle(101).code==Error::Ok);
+    in.battleId=102; assert(g.beginBattle(in).code==Error::Ok);
+    v=g.battleView(); assert(g.playCard(102,v.revision,find(v,"strike"),1).code==Error::Ok);
+    assert(g.battleView().enemies[0].hp==12);
+    std::cout<<"Relic adapter and new battle reset PASS\n";
+}
+
+int main(){testRelicAdapter();
     testPowerAdapter();testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}

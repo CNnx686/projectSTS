@@ -31,7 +31,7 @@ namespace sts {
         }
     };
 
-    // 单机基础战斗联调版。支持三种基础能力；不实现遗物、连锁及正式战斗日志。
+    // 单机基础战斗联调版。支持基础能力和五种遗物；不实现连锁及正式战斗日志。
     class BattleGameData final : public GameData {
     public:
         explicit BattleGameData(std::shared_ptr<const BattleContentSource> source)
@@ -69,9 +69,6 @@ namespace sts {
                     it->energy != in.character.energy || it->energy != 3 ||
                     in.hp <= 0 || in.hp > it->maxHp)
                     return { Error::BadCharacter, "角色、生命或能量配置不合法（当前仅支持3点基础能量）" };
-                // 不假装支持正式遗物；仅允许不带遗物的联调战斗。
-                if (!in.relics.empty())
-                    return { Error::BadResult, "当前联调版尚未实现遗物" };
                 std::vector<::Card> cards;
                 for (const auto& id : in.deck) {
                     const auto c = source_->coreCard(id);
@@ -90,6 +87,10 @@ namespace sts {
                 auto candidate = std::make_unique<::Battle>(in.seed);
                 if (!candidate->addPlayer(it->maxHp, in.hp, cards))
                     return { Error::BadCharacter, "无法创建玩家" };
+                // 以冒险传入的当前遗物列表为准，不重复添加角色初始遗物。
+                for (const auto& id : in.relics)
+                    if (!candidate->addRelic(0, id))
+                        return { Error::BadResult, "未知或重复遗物：" + id };
                 std::vector<std::string> names;
                 for (const auto& e : *enemies) {
                     if (e.maxHp <= 0 || e.pattern.empty() ||

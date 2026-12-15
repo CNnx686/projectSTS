@@ -5,6 +5,7 @@
 #include "Combatant.h"
 #include "Deck.h"
 #include "Power.h"
+#include "Relic.h"
 #include <random>
 #include <cmath>
 #include <vector>
@@ -78,6 +79,7 @@ struct BattlePlayer
     Deck deck;
 
     std::vector<std::unique_ptr<Power>> powers;
+    std::vector<std::unique_ptr<Relic>> relics;
 
     BattlePlayer(const BattlePlayer&) = delete;
     BattlePlayer& operator=(const BattlePlayer&) = delete;
@@ -163,7 +165,7 @@ public:
 
     // 创建战斗并保存随机种子
     explicit Battle(unsigned int seed = 0)
-        : battleSeed_(seed), powerRng_(seed)
+        : battleSeed_(seed), powerRng_(seed), relicRng_(seed ^ 0x9e3779b9u)
     {
     }
 
@@ -286,6 +288,20 @@ public:
         return true;
     }
 
+    // 只能在开战前装备遗物，同一玩家不得重复持有同一遗物。
+    bool addRelic(int playerIndex, const std::string& id)
+    {
+        if (phase_ != BattlePhase::NotStarted || playerIndex < 0 ||
+            playerIndex >= getPlayerCount()) return false;
+        auto& relics = players_[playerIndex].relics;
+        for (const auto& relic : relics)
+            if (relic->id() == id) return false;
+        auto relic = makeRelic(id);
+        if (!relic) return false;
+        relics.push_back(std::move(relic));
+        return true;
+    }
+
     // 兼容原有测试：未配置意图的敌人不主动行动
     bool addEnemy(std::unique_ptr<Combatant> enemy)
     {
@@ -362,6 +378,12 @@ public:
         {
             return false;
         }
+
+        // 遗物按获得顺序触发，然后触发已有能力。
+        for (auto& player : players_)
+            if (player.unit.isAlive())
+                for (auto& relic : player.relics)
+                    relic->onBattleStart(*this, player);
 
         // 触发战斗开始钩子（目前能力均由出牌获得）
         for (auto& player : players_)
@@ -444,15 +466,24 @@ public:
         // 9. 扣除能量
         player.spendEnergy(card.cost);
 
-        // 10. 结算卡牌效果
+        // 10. 全部校验通过后才读取倍率，整张牌共用同一倍率。
+        double multiplier = 1.0;
+        for (const auto& relic : player.relics)
+            multiplier *= relic->cardDamageMultiplier(card);
+
+        // 结算卡牌效果
         for (const CardEffect& effect : card.effects)
         {
-            resolveEffect(player, card.target, targetIndex, effect);
+            resolveEffect(player, card.target, targetIndex, effect, multiplier);
         }
 
         // 11. 结算结束，转移卡牌
         player.deck.finishPlay();
 
+        // 先按获得顺序触发遗物（包括消耗手套），再触发能力。
+        if (player.unit.isAlive())
+            for (auto& relic : player.relics)
+                relic->onCardPlayed(*this, player, card, targetIndex);
         // 按获得顺序触发能力；新获得的千刃也参与本次出牌。
         if (player.unit.isAlive())
             for (auto& power : player.powers)
@@ -501,6 +532,9 @@ public:
         // 剩余手牌全部弃掉，包括未使用的能力牌
         player.deck.discardHand();
 
+        // 每个存活玩家结束自己的子回合时触发其遗物一次。
+        for (auto& relic : player.relics)
+            relic->onTurnEnd(*this, player);
         // 结束子回合时触发能力，护盾保留至敌人行动。
         for (auto& power : player.powers)
             power->onTurnEnd(*this, player.unit);
@@ -774,6 +808,9 @@ public:
 
 private:
     friend class ThousandBlades;
+    friend class VenomRelic;
+    friend class EmberRelic;
+    friend class StarPoker;
     // 固定附加伤害：仍经过护盾，不重复套用攻击牌倍率。
     void dealPowerDamage(int amount)
     {
@@ -788,7 +825,7 @@ private:
     // 对一个存活目标结算伤害或状态效果
     void resolveTargetEffect(const Combatant& attacker,
         Combatant& target,
-        const CardEffect& effect)
+        const CardEffect& effect, double multiplier)
     {
         if (!target.isAlive()) return;
 
@@ -797,7 +834,7 @@ private:
         case EffectKind::Damage:
             for (int i = 0; i < effect.times && target.isAlive(); ++i)
             {
-                int damage = calculateDamage(effect.value, attacker, target);
+                int damage = calculateDamage(effect.value, attacker, target, multiplier);
                 target.takeDamage(damage);
             }
             break;
@@ -814,7 +851,7 @@ private:
 
     // 结算单个效果：自身资源与目标效果分开处理
     void resolveEffect(BattlePlayer& player, TargetType targetType,
-        int targetIndex, const CardEffect& effect)
+        int targetIndex, const CardEffect& effect, double multiplier)
     {
         switch (effect.kind)
         {
@@ -841,15 +878,15 @@ private:
         switch (targetType)
         {
         case TargetType::Self:
-            resolveTargetEffect(player.unit, player.unit, effect);
+            resolveTargetEffect(player.unit, player.unit, effect, multiplier);
             break;
         case TargetType::Enemy:
-            resolveTargetEffect(player.unit, *enemies_[targetIndex].unit, effect);
+            resolveTargetEffect(player.unit, *enemies_[targetIndex].unit, effect, multiplier);
             break;
         case TargetType::AllEnemies:
             for (auto& enemy : enemies_)
             {
-                resolveTargetEffect(player.unit, *enemy.unit, effect);
+                resolveTargetEffect(player.unit, *enemy.unit, effect, multiplier);
             }
             break;
         default:
@@ -915,6 +952,8 @@ private:
         player.resetEnergy();
 
         // 5. 触发 onTurnStart 钩子
+        for (auto& relic : player.relics)
+            relic->onTurnStart(*this, player);
         for (auto& power : player.powers)
             power->onTurnStart(*this, player.unit);
 
@@ -948,6 +987,7 @@ private:
     // 本场战斗的随机种子
     unsigned int battleSeed_ = 0;
     std::mt19937 powerRng_;
+    std::mt19937 relicRng_;
 
     // 下一张卡牌的实例编号
     CardInstanceId nextInstanceId_ = 1;
@@ -956,6 +996,44 @@ private:
 inline void ThousandBlades::onCardPlayed(Battle& battle, Combatant& owner, const Card&)
 {
     if (owner.isAlive()) battle.dealPowerDamage(amount_);
+}
+
+// 依赖 BattlePlayer/Battle 完整定义的遗物函数放在此处。
+inline void IronWallRelic::onBattleStart(Battle&, BattlePlayer& owner)
+{
+    if (owner.unit.isAlive()) owner.unit.addBlock(6);
+}
+inline void StarPoker::onTurnStart(Battle& battle, BattlePlayer& owner)
+{
+    if (!owner.unit.isAlive()) return;
+    std::uniform_int_distribution<int> roll(0, 2);
+    owner.gainEnergy(roll(battle.relicRng_));
+}
+inline void VenomRelic::onCardPlayed(Battle& battle, BattlePlayer& owner,
+    const Card& card, int targetIndex)
+{
+    if (!owner.unit.isAlive()) return;
+    bool hasPoison = false;
+    for (const auto& effect : card.effects)
+        if (effect.kind == EffectKind::Poison) hasPoison = true;
+    if (!hasPoison) return;
+    // 每次出牌结算只加一次；群体中毒给每个存活目标加一层。
+    if (card.target == TargetType::Enemy && targetIndex >= 0 &&
+        targetIndex < battle.getEnemyCount()) {
+        auto& unit = *battle.enemies_[targetIndex].unit;
+        if (unit.isAlive()) unit.addStatus(StatusType::Poison, 1);
+    }
+    else if (card.target == TargetType::AllEnemies) {
+        for (auto& enemy : battle.enemies_)
+            if (enemy.unit->isAlive()) enemy.unit->addStatus(StatusType::Poison, 1);
+    }
+}
+inline void EmberRelic::onTurnEnd(Battle& battle, BattlePlayer& owner)
+{
+    if (!owner.unit.isAlive()) return;
+    // 固定伤害经过两类护盾，不受力量/虚弱/脆弱或手套倍率影响。
+    for (auto& enemy : battle.enemies_)
+        if (enemy.unit->isAlive()) enemy.unit->takeDamage(2);
 }
 
 #endif  // PROJECTSTS_BATTLE_H_
