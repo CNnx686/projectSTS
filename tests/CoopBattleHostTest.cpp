@@ -7,6 +7,7 @@ using sts::CoopBattleHost;
 class CoopContent final : public sts::BattleContentSource {
 public:
     bool valid=true;
+    int enemyCount=1;
     CoreEnemyKind enemyKind=CoreEnemyKind::Generic;
     std::vector<sts::Character> characters() const override {
         sts::Character a; a.id="hayek"; a.name="Warrior"; a.maxHp=80; a.energy=3;
@@ -36,7 +37,7 @@ public:
         if(!valid) return std::nullopt;
         if(enemyKind!=CoreEnemyKind::Generic) return std::vector<sts::CoreEncounterEnemy>{{"rule",0,{},enemyKind}};
         CoreEnemyIntent attack; attack.kind=CoreIntentKind::Attack;attack.damage=8;
-        return std::vector<sts::CoreEncounterEnemy>{{"enemy",24,{attack}}};
+        return std::vector<sts::CoreEncounterEnemy>(enemyCount, {"enemy",24,{attack}});
     }
 };
 static sts::CoopBattleInput input(std::uint64_t id=1, std::string a="hayek", std::string b="hayek") {
@@ -52,10 +53,13 @@ int main() {
         CoopBattleHost host(source);assert(host.beginBattle(input()).code==Error::Ok);
         auto s=host.snapshot();assert(s.revision==1 && s.activeSlot==0 && s.players[0].energy==3 && s.players[1].hand.empty());
         assert(s.enemies[0].hp==43 && s.enemies[0].intent->damage==8);
+        assert(s.seed==42 && !s.won && s.players[0].unit.id==0 && s.players[1].unit.id==1 && s.enemies[0].id==2);
+        assert(s.players[0].characterId=="hayek" && s.players[0].relics==std::vector<std::string>{"veteran_gloves"});
+        assert(host.playCard(0,1,1,find(s.players[0],"strike"),1).code==Error::BadTarget);
         assert(host.beginBattle(input()).code==Error::Ok);assert(host.snapshot().lastEventSeq==s.lastEventSeq);
         auto changed=input();changed.seed++;assert(host.beginBattle(changed).code==Error::Stale);
-        assert(host.playCard(1,1,1,find(s.players[0],"strike"),1).code==Error::WrongActor);
-        assert(host.playCard(0,1,0,find(s.players[0],"strike"),1).code==Error::Stale);
+        assert(host.playCard(1,1,1,find(s.players[0],"strike"),2).code==Error::WrongActor);
+        assert(host.playCard(0,1,0,find(s.players[0],"strike"),2).code==Error::Stale);
         assert(host.playCard(0,1,1,find(s.players[0],"strike"),99).code==Error::BadTarget);
         assert(host.snapshot().revision==1 && host.snapshot().lastEventSeq==s.lastEventSeq && host.snapshot().players[0].energy==3);
         assert(host.playCard(0,1,1,find(s.players[0],"guard"),std::nullopt).code==Error::Ok);
@@ -63,16 +67,16 @@ int main() {
         assert(host.endTurn(0,1,1).code==Error::Stale);
         assert(host.endTurn(0,1,2).code==Error::Ok);
         auto p2=host.snapshot();assert(p2.activeSlot==1 && p2.turn==1 && p2.players[1].energy==3);
-        assert(host.playCard(1,1,3,find(s.players[0],"strike"),1).code==Error::BadCard);
-        assert(host.playCard(1,1,3,find(p2.players[1],"strike"),1).code==Error::Ok);
+        assert(host.playCard(1,1,3,find(s.players[0],"strike"),2).code==Error::BadCard);
+        assert(host.playCard(1,1,3,find(p2.players[1],"strike"),2).code==Error::Ok);
         assert(host.snapshot().enemies[0].hp==31);
         assert(host.endTurn(1,1,4).code==Error::Ok);
         auto next=host.snapshot();assert(next.revision==5 && next.turn==2 && next.activeSlot==0);
         assert(next.players[0].unit.hp==77 && next.players[1].unit.hp==72);
-        assert(host.playCard(0,1,5,find(next.players[0],"strike"),1).code==Error::Ok);
+        assert(host.playCard(0,1,5,find(next.players[0],"strike"),2).code==Error::Ok);
         assert(host.snapshot().enemies[0].hp==19); // each player's glove independent
         auto batch=host.eventsAfter(1,s.lastEventSeq);assert(batch.code==Error::Ok && !batch.gap && batch.nextCursor==host.snapshot().lastEventSeq);
-        bool p2actor=false;for(auto e:batch.events){assert(e.battleId==1 && e.revision>=2 && e.revision<=6);if(e.kind==sts::EventKind::CardPlayed && e.actor==2)p2actor=true;}assert(p2actor);
+        bool p2actor=false;for(auto e:batch.events){assert(e.battleId==1 && e.revision>=2 && e.revision<=6);if(e.kind==sts::EventKind::CardPlayed && e.actor==1)p2actor=true;}assert(p2actor);
         assert(host.eventsAfter(1,batch.nextCursor).events.empty());assert(host.eventsAfter(999,0).code==Error::Stale);
         std::cout<<"Ownership, replay, shared enemies, independent relics and event cursor PASS\n";
     }
@@ -81,9 +85,9 @@ int main() {
         assert(host.endTurn(0,2,1).code==Error::Ok);assert(host.endTurn(1,2,2).code==Error::Ok);
         auto s=host.snapshot();assert(s.players[0].unit.hp==0 && s.activeSlot==1 && s.turn==2);
         assert(host.endTurn(0,2,3).code==Error::WrongActor);
-        assert(host.playCard(1,2,3,find(s.players[1],"finish"),1).code==Error::Ok);
+        assert(host.playCard(1,2,3,find(s.players[1],"finish"),2).code==Error::Ok);
         auto result=host.outcome();assert(result && result->won && result->hp[0]==2 && result->hp[1]==72);
-        assert(host.snapshot().players[0].unit.hp==0);assert(host.beginBattle(input(2,"small","hayek")).code==Error::Stale);
+        assert(host.snapshot().players[0].unit.hp==0 && host.snapshot().players[0].isDead && host.snapshot().won==true);assert(host.beginBattle(input(2,"small","hayek")).code==Error::Stale);
         std::cout<<"Dead player skipped and victory revival PASS\n";
     }
     {
@@ -105,6 +109,34 @@ int main() {
         auto s=host.snapshot();assert(s.enemies[0].hp==31 || s.enemies[0].hp==32);assert(s.enemies[0].intent->damage==3 && s.enemies[0].intent->hits==2);assert(s.players[0].energy>=3 && s.players[0].energy<=5);
         assert(!Battle::coopEnemyHp(0) && !Battle::coopEnemyHp((std::numeric_limits<int>::max)()));
         std::cout<<"Rule enemy scaling and random default HP PASS\n";
+    }
+    {
+        source->enemyKind=CoreEnemyKind::Generic; source->enemyCount=2;
+        CoopBattleHost host(source); assert(host.beginBattle(input(8)).code==Error::Ok);
+        auto s=host.snapshot(); assert(s.enemies[0].id==2 && s.enemies[1].id==3);
+        assert(host.playCard(0,8,1,find(s.players[0],"strike"),3).code==Error::Ok);
+        auto next=host.snapshot(); assert(next.enemies[0].hp==43 && next.enemies[1].hp==31);
+        bool found=false;
+        for(const auto& e:host.eventsAfter(8,s.lastEventSeq).events)
+            if(e.kind==sts::EventKind::Damage && e.actor==0 && e.target==3 && e.value==12) found=true;
+        assert(found);
+        assert(host.endTurn(0,8,2).code==Error::Ok);
+        assert(host.endTurn(1,8,3).code==Error::Ok);
+        bool secondEnemy=false, secondPlayer=false;
+        for(const auto& e:host.eventsAfter(8,next.lastEventSeq).events) {
+            if(e.kind==sts::EventKind::Damage && e.actor==3 && e.target==1) secondEnemy=true;
+            if(e.kind==sts::EventKind::TurnStart && e.actor==1) secondPlayer=true;
+        }
+        assert(secondEnemy && secondPlayer);
+        std::cout<<"Network IDs, multi-enemy targets and event mapping PASS\n";
+    }
+    {
+        source->enemyCount=5; CoopBattleHost host(source);
+        assert(host.beginBattle(input(9)).code==Error::BadResult);
+        assert(host.snapshot().revision==0);
+        source->enemyCount=4; assert(host.beginBattle(input(9)).code==Error::Ok);
+        assert(host.snapshot().enemies.back().id==5);
+        std::cout<<"Network encounter limit and retry PASS\n";
     }
     std::cout<<"All coop host tests passed!\n";
 }
