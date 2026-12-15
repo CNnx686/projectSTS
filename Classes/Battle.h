@@ -17,7 +17,7 @@
 #include <limits>
 #include <algorithm>
 
-// Õ½¶·½×¶Î
+// æˆ˜æ–—é˜¶æ®µ
 enum class BattlePhase
 {
     NotStarted,
@@ -27,14 +27,14 @@ enum class BattlePhase
     Defeat
 };
 
-// Õ½ºó½á¹û£ºÉúÃüÖµÓÃÓÚÏÂÒ»³¡Ã°ÏÕÕ½¶·£¬²»ĞŞ¸ÄÕ½¶·ÏÖ³¡
+// æˆ˜åç»“æœï¼šç”Ÿå‘½å€¼ç”¨äºä¸‹ä¸€åœºå†’é™©æˆ˜æ–—ï¼Œä¸ä¿®æ”¹æˆ˜æ–—ç°åœº
 struct CoreBattleOutcome
 {
     bool won = false;
     std::vector<int> playerHp;
 };
 
-// ³öÅÆ½á¹û
+// å‡ºç‰Œç»“æœ
 enum class PlayCardResult
 {
     Success,
@@ -48,8 +48,8 @@ enum class PlayCardResult
     UnsupportedCard
 };
 
-// ÄÚºËÒâÍ¼ÀàĞÍ£¬Óë sts::IntentKind ÓÉÎ´À´ÊÊÅäÆ÷×ª»»
-// Unknown ½öÓÃ×÷¾É²âÊÔµÄÎŞĞĞ¶¯Õ¼Î»£»ÌØÊâµĞÈË»úÖÆÒÔºóÀ©Õ¹¡£
+// å†…æ ¸æ„å›¾ç±»å‹ï¼Œä¸ sts::IntentKind ç”±æœªæ¥é€‚é…å™¨è½¬æ¢
+// Unknown ä»…ç”¨ä½œæ—§æµ‹è¯•çš„æ— è¡ŒåŠ¨å ä½ï¼›ç‰¹æ®Šæ•Œäººæœºåˆ¶ä»¥åæ‰©å±•ã€‚
 enum class CoreIntentKind
 {
     Attack, Defend, Buff, Debuff, Stunned, Unknown, Burrow
@@ -65,11 +65,11 @@ struct CoreEnemyIntent
     int block = 0;
     int stacks = 0;
     StatusType status = StatusType::Strength;
-    int strengthCap = 4; // ²âÊÔÔöÒæµÄÉÏÏŞ£¬¿ÉÓÉÄÚÈİÅäÖÃÖ¸¶¨
-    int shieldLoss = 0; // Debuff: ½öÏ÷¼õÁÙÊ±»¤¶Ü£»Attack µÄ stacks ±íÊ¾¸½¼Ó´àÈõ
+    int strengthCap = 4; // æµ‹è¯•å¢ç›Šçš„ä¸Šé™ï¼Œå¯ç”±å†…å®¹é…ç½®æŒ‡å®š
+    int shieldLoss = 0; // Debuff: ä»…å‰Šå‡ä¸´æ—¶æŠ¤ç›¾ï¼›Attack çš„ stacks è¡¨ç¤ºé™„åŠ è„†å¼±
 };
 
-// ½«µĞÈË¼°ÆäÒâÍ¼Ñ­»·±£´æÔÚÒ»Æğ£¬±ÜÃâÁ½¸öÊı×éÏÂ±ê²»Ò»ÖÂ
+// å°†æ•ŒäººåŠå…¶æ„å›¾å¾ªç¯ä¿å­˜åœ¨ä¸€èµ·ï¼Œé¿å…ä¸¤ä¸ªæ•°ç»„ä¸‹æ ‡ä¸ä¸€è‡´
 struct EnemySlot
 {
     std::unique_ptr<Combatant> unit;
@@ -82,7 +82,7 @@ struct EnemySlot
     int roarCount = 0;
 };
 
-// Íæ¼ÒÔÚ±¾³¡Õ½¶·ÖĞµÄÊı¾İ
+// ç©å®¶åœ¨æœ¬åœºæˆ˜æ–—ä¸­çš„æ•°æ®
 struct BattlePlayer
 {
     Combatant unit;
@@ -95,7 +95,7 @@ struct BattlePlayer
     double chainCastChance = 0.0;
     int maxChain = 0;
 
-    // ²»ÎªÎ´¿ªÆôÁ¬ËøµÄ½ÇÉ«Æ¾¿ÕÔö¼ÓÁ¬Ëø¡£
+    // ä¸ä¸ºæœªå¼€å¯è¿é”çš„è§’è‰²å‡­ç©ºå¢åŠ è¿é”ã€‚
     double effectiveChainChance() const
     {
         if (maxChain == 0 || chainCastChance <= 0.0) return 0.0;
@@ -110,7 +110,7 @@ struct BattlePlayer
     BattlePlayer(BattlePlayer&&) = default;
     BattlePlayer& operator=(BattlePlayer&&) = default;
 
-    // Ä¬ÈÏÂúÑª³õÊ¼»¯£¬¼æÈİÔ­ÓĞ½Ó¿Ú
+    // é»˜è®¤æ»¡è¡€åˆå§‹åŒ–ï¼Œå…¼å®¹åŸæœ‰æ¥å£
     BattlePlayer(int maxHp,
         const std::vector<Card>& initialDeck,
         unsigned int seed,
@@ -119,7 +119,7 @@ struct BattlePlayer
     {
     }
 
-    // Ö¸¶¨×î´óÉúÃüºÍµ±Ç°ÉúÃü
+    // æŒ‡å®šæœ€å¤§ç”Ÿå‘½å’Œå½“å‰ç”Ÿå‘½
     BattlePlayer(int maxHp, int currentHp,
         const std::vector<Card>& initialDeck,
         unsigned int seed,
@@ -129,25 +129,25 @@ struct BattlePlayer
         deck.initialize(initialDeck, seed, firstInstance);
     }
 
-    // »ñÈ¡µ±Ç°ÄÜÁ¿
+    // è·å–å½“å‰èƒ½é‡
     int getEnergy() const
     {
         return energy_;
     }
 
-    // ÖØÖÃÃ¿»ØºÏÄÜÁ¿
+    // é‡ç½®æ¯å›åˆèƒ½é‡
     void resetEnergy()
     {
         energy_ = 3;
     }
 
-    // Çå³ı±¾»ØºÏÎ´Ê¹ÓÃµÄÄÜÁ¿
+    // æ¸…é™¤æœ¬å›åˆæœªä½¿ç”¨çš„èƒ½é‡
     void clearEnergy()
     {
         energy_ = 0;
     }
 
-    // »ñµÃ¶îÍâÄÜÁ¿
+    // è·å¾—é¢å¤–èƒ½é‡
     void gainEnergy(int amount)
     {
         if (amount <= 0)
@@ -158,13 +158,13 @@ struct BattlePlayer
         energy_ += amount;
     }
 
-    // ÅĞ¶ÏÊÇ·ñÓĞ×ã¹»µÄÄÜÁ¿
+    // åˆ¤æ–­æ˜¯å¦æœ‰è¶³å¤Ÿçš„èƒ½é‡
     bool canAfford(int cost) const
     {
         return cost >= 0 && energy_ >= cost;
     }
 
-    // ÏûºÄÄÜÁ¿
+    // æ¶ˆè€—èƒ½é‡
     bool spendEnergy(int cost)
     {
         if (!canAfford(cost))
@@ -179,7 +179,7 @@ struct BattlePlayer
 
 private:
 
-    // µ±Ç°ÄÜÁ¿
+    // å½“å‰èƒ½é‡
     int energy_ = 0;
 };
 
@@ -187,38 +187,38 @@ class Battle
 {
 public:
 
-    // ´´½¨Õ½¶·²¢±£´æËæ»úÖÖ×Ó
+    // åˆ›å»ºæˆ˜æ–—å¹¶ä¿å­˜éšæœºç§å­
     explicit Battle(unsigned int seed = 0)
         : battleSeed_(seed), powerRng_(seed), relicRng_(seed ^ 0x9e3779b9u),
-        chainRng_(seed ^ 0x85ebca6bu), damageRng_(seed ^ 0xc2b2ae35u),
-        enemyRng_(seed ^ 0x27d4eb2fu)
+          chainRng_(seed ^ 0x85ebca6bu), damageRng_(seed ^ 0xc2b2ae35u),
+          enemyRng_(seed ^ 0x27d4eb2fu)
     {
     }
 
-    // ÊÊÅäÆ÷ÎªÍ¬Ò»¸ö³É¹¦ÇëÇóÉèÖÃÍ³Ò»°æ±¾£»·Ç·¨ÇëÇó²»²úÉúÈÕÖ¾¡£
+    // é€‚é…å™¨ä¸ºåŒä¸€ä¸ªæˆåŠŸè¯·æ±‚è®¾ç½®ç»Ÿä¸€ç‰ˆæœ¬ï¼›éæ³•è¯·æ±‚ä¸äº§ç”Ÿæ—¥å¿—ã€‚
     void setEventRevision(std::uint64_t revision) { eventRevision_ = revision; }
     const BattleEventLog& getEventLog() const { return eventLog_; }
 
-    // »ñÈ¡µ±Ç°Õ½¶·½×¶Î
+    // è·å–å½“å‰æˆ˜æ–—é˜¶æ®µ
     BattlePhase getPhase() const
     {
         return phase_;
     }
 
-    // »ñÈ¡µ±Ç°»ØºÏÊı
+    // è·å–å½“å‰å›åˆæ•°
     int getTurn() const
     {
         return turn_;
     }
 
-    // ÅĞ¶ÏÕ½¶·ÊÇ·ñÒÑ¾­½áÊø
+    // åˆ¤æ–­æˆ˜æ–—æ˜¯å¦å·²ç»ç»“æŸ
     bool isFinished() const
     {
         return phase_ == BattlePhase::Victory ||
             phase_ == BattlePhase::Defeat;
     }
 
-    // ´¿ÅĞ¶¨º¯Êı£ºË«·½Í¬Ê±ËÀÍöÊ±ÓÅÏÈÅĞ¸º
+    // çº¯åˆ¤å®šå‡½æ•°ï¼šåŒæ–¹åŒæ—¶æ­»äº¡æ—¶ä¼˜å…ˆåˆ¤è´Ÿ
     static std::optional<BattlePhase> decideOutcome(
         bool anyPlayerAlive, bool anyEnemyAlive)
     {
@@ -227,7 +227,7 @@ public:
         return std::nullopt;
     }
 
-    // Ö»ÔÚÕ½¶·½áÊøºóÌá¹©½á¹û£»ÖØ¸´²éÑ¯²»»á¸Ä±äÕ½¶·×´Ì¬
+    // åªåœ¨æˆ˜æ–—ç»“æŸåæä¾›ç»“æœï¼›é‡å¤æŸ¥è¯¢ä¸ä¼šæ”¹å˜æˆ˜æ–—çŠ¶æ€
     std::optional<CoreBattleOutcome> getOutcome() const
     {
         if (!isFinished()) return std::nullopt;
@@ -239,7 +239,7 @@ public:
             int hp = player.unit.getHp();
             if (result.won && players_.size() == 2 && hp == 0)
             {
-                // Õ½ºó¸´»î£ºÕûÊı³ı·¨ÏòÏÂÈ¡Õû£¬ÖÁÉÙ 1 HP
+                // æˆ˜åå¤æ´»ï¼šæ•´æ•°é™¤æ³•å‘ä¸‹å–æ•´ï¼Œè‡³å°‘ 1 HP
                 hp = (std::max)(1, player.unit.getMaxHp() / 2);
             }
             result.playerHp.push_back(hp);
@@ -247,36 +247,36 @@ public:
         return result;
     }
 
-    // ¼ÆËã×îÖÕÉËº¦
+    // è®¡ç®—æœ€ç»ˆä¼¤å®³
     static int calculateDamage(
         int baseDamage,
         const Combatant& attacker,
         const Combatant& defender,
         double damageMultiplier = 1.0)
     {
-        // µÚÒ»½×¶Î£º»ù´¡ÉËº¦¼ÓÉÏÁ¦Á¿
+        // ç¬¬ä¸€é˜¶æ®µï¼šåŸºç¡€ä¼¤å®³åŠ ä¸ŠåŠ›é‡
         double damage = baseDamage
             + attacker.getStatus(StatusType::Strength);
 
-        // µÚ¶ş½×¶Î£º¹¥»÷·½ĞéÈõĞŞÕı
+        // ç¬¬äºŒé˜¶æ®µï¼šæ”»å‡»æ–¹è™šå¼±ä¿®æ­£
         if (attacker.getStatus(StatusType::Weak) > 0)
         {
             damage *= 0.75;
         }
 
-        // µÚÈı½×¶Î£º·ÀÊØ·½´àÈõĞŞÕı
+        // ç¬¬ä¸‰é˜¶æ®µï¼šé˜²å®ˆæ–¹è„†å¼±ä¿®æ­£
         if (defender.getStatus(StatusType::Vulnerable) > 0)
         {
             damage *= 1.5;
         }
 
-        // µÚËÄ½×¶Î£º¶îÍâÉËº¦±¶ÂÊ
+        // ç¬¬å››é˜¶æ®µï¼šé¢å¤–ä¼¤å®³å€ç‡
         damage *= damageMultiplier;
 
-        // µÚÎå½×¶Î£ºÏòÏÂÈ¡Õû
+        // ç¬¬äº”é˜¶æ®µï¼šå‘ä¸‹å–æ•´
         int result = static_cast<int>(std::floor(damage));
 
-        // ×îÖÕÉËº¦×îµÍÎª0
+        // æœ€ç»ˆä¼¤å®³æœ€ä½ä¸º0
         if (result < 0)
         {
             result = 0;
@@ -285,13 +285,13 @@ public:
         return result;
     }
 
-    // Ìí¼ÓÍæ¼Ò£ºÄ¬ÈÏÂúÑª
+    // æ·»åŠ ç©å®¶ï¼šé»˜è®¤æ»¡è¡€
     bool addPlayer(int maxHp, const std::vector<Card>& initialDeck)
     {
         return addPlayer(maxHp, maxHp, initialDeck);
     }
 
-    // Ìí¼ÓÍæ¼Ò£º¼Ì³ĞÃ°ÏÕÊ£ÓàÉúÃü
+    // æ·»åŠ ç©å®¶ï¼šç»§æ‰¿å†’é™©å‰©ä½™ç”Ÿå‘½
     bool addPlayer(int maxHp, int currentHp,
         const std::vector<Card>& initialDeck)
     {
@@ -318,7 +318,7 @@ public:
         return true;
     }
 
-    // Ã¿ÃûÍæ¼Ò¶ÀÁ¢ÅäÖÃ¡£ÕıÊ½À³¶÷ÀûÊ¹ÓÃ 0.6¡¢3£»Ä¬ÈÏ²»Á¬Ëø¡£
+    // æ¯åç©å®¶ç‹¬ç«‹é…ç½®ã€‚æ­£å¼è±æ©åˆ©ä½¿ç”¨ 0.6ã€3ï¼›é»˜è®¤ä¸è¿é”ã€‚
     bool configureChainCast(int playerIndex, double chance, int maxChain)
     {
         if (phase_ != BattlePhase::NotStarted || playerIndex < 0 ||
@@ -330,29 +330,29 @@ public:
         return true;
     }
 
-    // Ö»ÄÜÔÚ¿ªÕ½Ç°×°±¸ÒÅÎï£¬Í¬Ò»Íæ¼Ò²»µÃÖØ¸´³ÖÓĞÍ¬Ò»ÒÅÎï¡£
+    // åªèƒ½åœ¨å¼€æˆ˜å‰è£…å¤‡é—ç‰©ï¼ŒåŒä¸€ç©å®¶ä¸å¾—é‡å¤æŒæœ‰åŒä¸€é—ç‰©ã€‚
     bool addRelic(int playerIndex, const std::string& id)
     {
         if (phase_ != BattlePhase::NotStarted || playerIndex < 0 ||
             playerIndex >= getPlayerCount()) return false;
         auto& relics = players_[playerIndex].relics;
+        auto candidate = makeRelic(id);
+        if (!candidate) return false;
         for (const auto& relic : relics)
-            if (relic->id() == id) return false;
-        auto relic = makeRelic(id);
-        if (!relic) return false;
-        relics.push_back(std::move(relic));
+            if (relic->id() == candidate->id()) return false;
+        relics.push_back(std::move(candidate));
         return true;
     }
 
-    // ¼æÈİÔ­ÓĞ²âÊÔ£ºÎ´ÅäÖÃÒâÍ¼µÄµĞÈË²»Ö÷¶¯ĞĞ¶¯
+    // å…¼å®¹åŸæœ‰æµ‹è¯•ï¼šæœªé…ç½®æ„å›¾çš„æ•Œäººä¸ä¸»åŠ¨è¡ŒåŠ¨
     bool addEnemy(std::unique_ptr<Combatant> enemy)
     {
-        return addEnemy(std::move(enemy), { CoreEnemyIntent{} });
+        return addEnemy(std::move(enemy), {CoreEnemyIntent{}});
     }
 
-    // Õı³£²âÊÔÕ½¶·£º´«Èë·Ç¿Õ¡¢ÒÑÈ·¶¨ÊıÖµµÄÒâÍ¼Ñ­»·
+    // æ­£å¸¸æµ‹è¯•æˆ˜æ–—ï¼šä¼ å…¥éç©ºã€å·²ç¡®å®šæ•°å€¼çš„æ„å›¾å¾ªç¯
     bool addEnemy(std::unique_ptr<Combatant> enemy,
-        std::vector<CoreEnemyIntent> pattern)
+                  std::vector<CoreEnemyIntent> pattern)
     {
         if (phase_ != BattlePhase::NotStarted ||
             !enemy || !enemy->isAlive() || pattern.empty())
@@ -370,15 +370,15 @@ public:
         return true;
     }
 
-    // Ë«ÈËÉúÃü±¶ÂÊ 1.8£¬ËÄÉáÎåÈëµ½ÕûÊı£»²»¸Ä±ä¹¥»÷Á¦»ò»¤¶Ü¡£
+    // åŒäººç”Ÿå‘½å€ç‡ 1.8ï¼ŒæŒ‰ D å½“å‰åè®®å‘ä¸Šå–æ•´ï¼›ä¸æ”¹å˜æ”»å‡»åŠ›æˆ–æŠ¤ç›¾ã€‚
     static std::optional<int> coopEnemyHp(int hp) {
         if (hp <= 0) return std::nullopt;
-        const long long scaled = (9LL * hp + 2) / 5;
+        const long long scaled = (9LL * hp + 4) / 5;
         if (scaled > (std::numeric_limits<int>::max)()) return std::nullopt;
         return static_cast<int>(scaled);
     }
 
-    // ¹æÔò»ù×¼µĞÈË£»maxHp=0 ²ÉÓÃÄ¬ÈÏÉúÃü£¬ÕıÊıÔÊĞíÄÚÈİÄ£¿éÖ¸¶¨ÉúÃü¡£
+    // è§„åˆ™åŸºå‡†æ•Œäººï¼›maxHp=0 é‡‡ç”¨é»˜è®¤ç”Ÿå‘½ï¼Œæ­£æ•°å…è®¸å†…å®¹æ¨¡å—æŒ‡å®šç”Ÿå‘½ã€‚
     bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false)
     {
         if (phase_ != BattlePhase::NotStarted || maxHp < 0 ||
@@ -399,20 +399,20 @@ public:
         {
         case CoreEnemyKind::RockBeast:
             if (!hp) hp = 40;
-            pattern = { attackIntent(9), roar };
+            pattern = {attackIntent(9), roar};
             break;
         case CoreEnemyKind::SkeletonMage:
             if (!hp) hp = 24;
-            pattern = { curse, attackIntent(8), defendIntent(8), attackIntent(8) };
+            pattern = {curse, attackIntent(8), defendIntent(8), attackIntent(8)};
             break;
         case CoreEnemyKind::Slime:
             if (!hp) hp = rollEnemy(17, 18);
-            pattern = { attackIntent(3, 2), attackIntent(3, 2), defendIntent(6),
-                       attackIntent(3, 2), corrosion };
+            pattern = {attackIntent(3, 2), attackIntent(3, 2), defendIntent(6),
+                       attackIntent(3, 2), corrosion};
             break;
         case CoreEnemyKind::Gatekeeper:
             if (!hp) hp = 120;
-            pattern = { attackIntent(10), defendIntent(12), attackIntent(10), curse };
+            pattern = {attackIntent(10), defendIntent(12), attackIntent(10), curse};
             break;
         default: return false;
         }
@@ -426,7 +426,7 @@ public:
         return true;
     }
 
-    // ·µ»Øµ±Ç°ÒÑ¾­¾ö¶¨µÄÒâÍ¼£¬²»ÖØĞÂËæ»ú£»ËÀÍöµĞÈËÃ»ÓĞÒâÍ¼
+    // è¿”å›å½“å‰å·²ç»å†³å®šçš„æ„å›¾ï¼Œä¸é‡æ–°éšæœºï¼›æ­»äº¡æ•Œäººæ²¡æœ‰æ„å›¾
     std::optional<CoreEnemyIntent> getEnemyIntent(int index) const
     {
         const EnemySlot& enemy = enemies_.at(index);
@@ -435,71 +435,71 @@ public:
         return enemy.currentIntent;
     }
 
-    // »ñÈ¡Íæ¼ÒÊıÁ¿
+    // è·å–ç©å®¶æ•°é‡
     int getPlayerCount() const
     {
         return static_cast<int>(players_.size());
     }
 
-    // »ñÈ¡µĞÈËÊıÁ¿
+    // è·å–æ•Œäººæ•°é‡
     int getEnemyCount() const
     {
         return static_cast<int>(enemies_.size());
     }
 
-    // »ñÈ¡µ±Ç°ĞĞ¶¯Íæ¼ÒÏÂ±ê
+    // è·å–å½“å‰è¡ŒåŠ¨ç©å®¶ä¸‹æ ‡
     int getCurrentPlayerIndex() const
     {
         return currentPlayerIndex_;
     }
 
-    // »ñÈ¡Ö¸¶¨Íæ¼Ò
+    // è·å–æŒ‡å®šç©å®¶
     const BattlePlayer& getPlayer(int index) const
     {
         return players_.at(index);
     }
 
-    // »ñÈ¡Ö¸¶¨µĞÈË
+    // è·å–æŒ‡å®šæ•Œäºº
     const Combatant& getEnemy(int index) const
     {
         return *enemies_.at(index).unit;
     }
 
-    // ÕıÊ½¿ªÊ¼Õ½¶·
+    // æ­£å¼å¼€å§‹æˆ˜æ–—
     bool startBattle()
     {
-        // ·ÀÖ¹ÖØ¸´Æô¶¯Õ½¶·
+        // é˜²æ­¢é‡å¤å¯åŠ¨æˆ˜æ–—
         if (phase_ != BattlePhase::NotStarted)
         {
             return false;
         }
 
-        // ±ØĞë´æÔÚÍæ¼ÒºÍµĞÈË
+        // å¿…é¡»å­˜åœ¨ç©å®¶å’Œæ•Œäºº
         if (players_.empty() || enemies_.empty())
         {
             return false;
         }
 
         turn_ = 1;
-        // ÒÅÎï°´»ñµÃË³Ğò´¥·¢£¬È»ºó´¥·¢ÒÑÓĞÄÜÁ¦¡£
+        // é—ç‰©æŒ‰è·å¾—é¡ºåºè§¦å‘ï¼Œç„¶åè§¦å‘å·²æœ‰èƒ½åŠ›ã€‚
         for (auto& player : players_)
             if (player.unit.isAlive())
                 for (auto& relic : player.relics)
                     relic->onBattleStart(*this, player);
 
-        // ´¥·¢Õ½¶·¿ªÊ¼¹³×Ó£¨Ä¿Ç°ÄÜÁ¦¾ùÓÉ³öÅÆ»ñµÃ£©
+        // è§¦å‘æˆ˜æ–—å¼€å§‹é’©å­ï¼ˆç›®å‰èƒ½åŠ›å‡ç”±å‡ºç‰Œè·å¾—ï¼‰
         for (auto& player : players_)
             if (player.unit.isAlive())
                 for (auto& power : player.powers)
                     power->onBattleStart(*this, player.unit);
 
-        // Õ½¶·¿ªÊ¼È·¶¨ÊıÖµ£¬Ö®ºó²éÑ¯²»ÏûºÄËæ»úÊı¡£
+        // æˆ˜æ–—å¼€å§‹ç¡®å®šæ•°å€¼ï¼Œä¹‹åæŸ¥è¯¢ä¸æ¶ˆè€—éšæœºæ•°ã€‚
         for (auto& enemy : enemies_) refreshEnemyIntent(enemy);
 
-        // ½øÈëµÚÒ»¸öÍêÕû»ØºÏ
+        // è¿›å…¥ç¬¬ä¸€ä¸ªå®Œæ•´å›åˆ
         turn_ = 1;
 
-        // Ñ°ÕÒµÚÒ»ÃûÄÜ¹»ĞĞ¶¯µÄÍæ¼Ò
+        // å¯»æ‰¾ç¬¬ä¸€åèƒ½å¤Ÿè¡ŒåŠ¨çš„ç©å®¶
         for (int i = 0; i < getPlayerCount(); ++i)
         {
             if (startPlayerTurn(i))
@@ -508,20 +508,20 @@ public:
             }
         }
 
-        // Èç¹ûËùÓĞÍæ¼Ò¶¼ÎŞ·¨ĞĞ¶¯£¬ÔòÕ½¶·Ê§°Ü
+        // å¦‚æœæ‰€æœ‰ç©å®¶éƒ½æ— æ³•è¡ŒåŠ¨ï¼Œåˆ™æˆ˜æ–—å¤±è´¥
         phase_ = BattlePhase::Defeat;
         currentPlayerIndex_ = -1;
-        emit(CoreEventKind::Defeat, -1, -1, 0, -1, -1, "Õ½¶·Ê§°Ü");
+        emit(CoreEventKind::Defeat, -1, -1, 0, -1, -1, "æˆ˜æ–—å¤±è´¥");
 
         return true;
     }
 
-    // Íæ¼Ò´ò³öÒ»ÕÅ¿¨ÅÆ
+    // ç©å®¶æ‰“å‡ºä¸€å¼ å¡ç‰Œ
     PlayCardResult playCard(int playerIndex,
-        int handIndex,
-        int targetIndex = -1)
+                            int handIndex,
+                            int targetIndex = -1)
     {
-        // 1-3. ¼ì²éÕ½¶·½×¶Î¡¢Íæ¼ÒºÍ»ØºÏ¹éÊô
+        // 1-3. æ£€æŸ¥æˆ˜æ–—é˜¶æ®µã€ç©å®¶å’Œå›åˆå½’å±
         PlayCardResult result = validateActor(playerIndex);
         if (result != PlayCardResult::Success)
         {
@@ -529,74 +529,74 @@ public:
         }
         BattlePlayer& player = players_[playerIndex];
 
-        // 4. ¼ì²éÊÖÅÆÏÂ±ê²¢¸´ÖÆ¿¨ÅÆ¶¨Òå
+        // 4. æ£€æŸ¥æ‰‹ç‰Œä¸‹æ ‡å¹¶å¤åˆ¶å¡ç‰Œå®šä¹‰
         if (handIndex < 0 || handIndex >= player.deck.getHandCount())
         {
             return PlayCardResult::InvalidCard;
         }
         Card card = player.deck.getHand()[handIndex].card;
 
-        // 5. ¼ì²é·ÑÓÃÊÇ·ñºÏ·¨
+        // 5. æ£€æŸ¥è´¹ç”¨æ˜¯å¦åˆæ³•
         if (card.cost < 0)
         {
             return PlayCardResult::InvalidCost;
         }
 
-        // 6. ¼ì²éÄÜÁ¿
+        // 6. æ£€æŸ¥èƒ½é‡
         if (!player.canAfford(card.cost))
         {
             return PlayCardResult::NotEnoughEnergy;
         }
 
-        // 7. ¼ì²éÄ¿±ê
+        // 7. æ£€æŸ¥ç›®æ ‡
         if (!isValidTarget(card, targetIndex))
         {
             return PlayCardResult::InvalidTarget;
         }
 
-        // ËùÓĞ¿¨ÅÆĞ§¹û±ØĞëÔÚ¿ÛÄÜÁ¿Ç°Íê³ÉĞ£Ñé
+        // æ‰€æœ‰å¡ç‰Œæ•ˆæœå¿…é¡»åœ¨æ‰£èƒ½é‡å‰å®Œæˆæ ¡éªŒ
         if (!canResolveCard(card))
         {
             return PlayCardResult::UnsupportedCard;
         }
 
-        // ======== ËùÓĞĞ£Ñé¾ùÒÑÍ¨¹ı ========
-        // 8. ½«¿¨ÅÆ´ÓÊÖÅÆÒÆÈëÔİ´æÎ»ÖÃ
+        // ======== æ‰€æœ‰æ ¡éªŒå‡å·²é€šè¿‡ ========
+        // 8. å°†å¡ç‰Œä»æ‰‹ç‰Œç§»å…¥æš‚å­˜ä½ç½®
         if (!player.deck.beginPlay(handIndex))
         {
             return PlayCardResult::InvalidPhase;
         }
 
-        // 9. ¿Û³ıÄÜÁ¿
+        // 9. æ‰£é™¤èƒ½é‡
         player.spendEnergy(card.cost);
         emit(CoreEventKind::CardPlayed, unitId(player.unit), cardTargetId(player, card, targetIndex),
-            card.cost, -1, -1, "´ò³ö£º" + card.name, card.id + "£»ÏûºÄÄÜÁ¿ " + std::to_string(card.cost));
+             card.cost, -1, -1, "æ‰“å‡ºï¼š" + card.name, card.id + "ï¼›æ¶ˆè€—èƒ½é‡ " + std::to_string(card.cost));
 
-        // Ê×´Î½áËãÒ»¶¨·¢Éú£»½ö¼¼ÄÜÅÆ¿É¶îÍâ½áËã£¬Ê¼ÖÕÖ»¿ÛÒ»´ÎÄÜÁ¿¡£
+        // é¦–æ¬¡ç»“ç®—ä¸€å®šå‘ç”Ÿï¼›ä»…æŠ€èƒ½ç‰Œå¯é¢å¤–ç»“ç®—ï¼Œå§‹ç»ˆåªæ‰£ä¸€æ¬¡èƒ½é‡ã€‚
         resolveOnce(player, card, targetIndex);
         if (card.type == CardType::Skill && player.effectiveChainChance() > 0.0)
         {
             for (int chain = 0; chain < player.maxChain; ++chain)
             {
-                // ÏÈ¼ì²é´æ»îÓëÄ¿±ê£¬ÔÙÖÀÁ¬Ëø¸ÅÂÊ£»ËÀÍö²»ÔÙÏûºÄËæ»úÊı¡£
+                // å…ˆæ£€æŸ¥å­˜æ´»ä¸ç›®æ ‡ï¼Œå†æ·è¿é”æ¦‚ç‡ï¼›æ­»äº¡ä¸å†æ¶ˆè€—éšæœºæ•°ã€‚
                 if (!player.unit.isAlive() || !hasLivingEnemy() ||
                     !isValidTarget(card, targetIndex))
                     break;
                 std::bernoulli_distribution roll(player.effectiveChainChance());
                 if (!roll(chainRng_)) break;
                 emit(CoreEventKind::ChainCast, unitId(player.unit), cardTargetId(player, card, targetIndex),
-                    chain + 1, -1, -1, "Á¬ËøÊ©·¨£º" + card.name);
+                     chain + 1, -1, -1, "è¿é”æ–½æ³•ï¼š" + card.name);
                 resolveOnce(player, card, targetIndex);
             }
         }
 
-        // Õû¸öÁ¬ËøÆÚ¼ä±£ÁôÔİ´æ¿¨£¬·ÀÖ¹³éÅÆĞ§¹û³é»Ø×ÔÉí¡£
+        // æ•´ä¸ªè¿é”æœŸé—´ä¿ç•™æš‚å­˜å¡ï¼Œé˜²æ­¢æŠ½ç‰Œæ•ˆæœæŠ½å›è‡ªèº«ã€‚
         player.deck.finishPlay();
         checkBattleOutcome();
         return PlayCardResult::Success;
     }
 
-    // ¸ù¾İ¿¨ÅÆÊµÀı±àºÅ³öÅÆ£¨¹©ÊÊÅäÆ÷µ÷ÓÃ£©
+    // æ ¹æ®å¡ç‰Œå®ä¾‹ç¼–å·å‡ºç‰Œï¼ˆä¾›é€‚é…å™¨è°ƒç”¨ï¼‰
     PlayCardResult playCardByInstance(int playerIndex,
         CardInstanceId instance, int targetIndex = -1)
     {
@@ -615,8 +615,8 @@ public:
         return playCard(playerIndex, handIndex, targetIndex);
     }
 
-    // ½áÊøÖ¸¶¨Íæ¼ÒµÄ×Ó»ØºÏ
-    // ¸´ÓÃĞĞ¶¯Ğ£Ñé½á¹û£¬±ãÓÚÊÊÅäÆ÷Í³Ò»×ª»»´íÎóÂë
+    // ç»“æŸæŒ‡å®šç©å®¶çš„å­å›åˆ
+    // å¤ç”¨è¡ŒåŠ¨æ ¡éªŒç»“æœï¼Œä¾¿äºé€‚é…å™¨ç»Ÿä¸€è½¬æ¢é”™è¯¯ç 
     PlayCardResult endTurn(int playerIndex)
     {
         PlayCardResult result = validateActor(playerIndex);
@@ -631,19 +631,19 @@ public:
             return PlayCardResult::InvalidPhase;
         }
 
-        // Ê£ÓàÊÖÅÆÈ«²¿Æúµô£¬°üÀ¨Î´Ê¹ÓÃµÄÄÜÁ¦ÅÆ
+        // å‰©ä½™æ‰‹ç‰Œå…¨éƒ¨å¼ƒæ‰ï¼ŒåŒ…æ‹¬æœªä½¿ç”¨çš„èƒ½åŠ›ç‰Œ
         player.deck.discardHand();
-        emit(CoreEventKind::TurnEnd, unitId(player.unit), -1, 0, -1, -1, "Íæ¼Ò»ØºÏ½áÊø");
+        emit(CoreEventKind::TurnEnd, unitId(player.unit), -1, 0, -1, -1, "ç©å®¶å›åˆç»“æŸ");
 
-        // Ã¿¸ö´æ»îÍæ¼Ò½áÊø×Ô¼ºµÄ×Ó»ØºÏÊ±´¥·¢ÆäÒÅÎïÒ»´Î¡£
+        // æ¯ä¸ªå­˜æ´»ç©å®¶ç»“æŸè‡ªå·±çš„å­å›åˆæ—¶è§¦å‘å…¶é—ç‰©ä¸€æ¬¡ã€‚
         for (auto& relic : player.relics)
             relic->onTurnEnd(*this, player);
-        // ½áÊø×Ó»ØºÏÊ±´¥·¢ÄÜÁ¦£¬»¤¶Ü±£ÁôÖÁµĞÈËĞĞ¶¯¡£
+        // ç»“æŸå­å›åˆæ—¶è§¦å‘èƒ½åŠ›ï¼ŒæŠ¤ç›¾ä¿ç•™è‡³æ•Œäººè¡ŒåŠ¨ã€‚
         for (auto& power : player.powers)
             power->onTurnEnd(*this, player.unit);
         player.clearEnergy();
 
-        // µ±Ç°×Ó»ØºÏÒÑ¾­½áÊø£¬ÔİÊ±Ã»ÓĞÍæ¼Ò¿ÉÒÔ²Ù×÷
+        // å½“å‰å­å›åˆå·²ç»ç»“æŸï¼Œæš‚æ—¶æ²¡æœ‰ç©å®¶å¯ä»¥æ“ä½œ
         currentPlayerIndex_ = -1;
         phase_ = BattlePhase::EnemyTurn;
         checkBattleOutcome();
@@ -652,7 +652,7 @@ public:
             return PlayCardResult::Success;
         }
 
-        // Ñ°ÕÒºóĞøÄÜ¹»ĞĞ¶¯µÄÍæ¼Ò£¨ËÀÍö»òÖĞ¶¾ÖÂËÀÔòÌø¹ı£©
+        // å¯»æ‰¾åç»­èƒ½å¤Ÿè¡ŒåŠ¨çš„ç©å®¶ï¼ˆæ­»äº¡æˆ–ä¸­æ¯’è‡´æ­»åˆ™è·³è¿‡ï¼‰
         for (int i = playerIndex + 1; i < getPlayerCount(); ++i)
         {
             if (startPlayerTurn(i))
@@ -666,11 +666,11 @@ public:
             }
         }
 
-        // Ã»ÓĞºóĞøÍæ¼Ò£¬±£³Ö EnemyTurn£»ÓÉ·¿Ö÷/ÊÊÅäÆ÷µ÷ÓÃ resolveEnemyTurn
+        // æ²¡æœ‰åç»­ç©å®¶ï¼Œä¿æŒ EnemyTurnï¼›ç”±æˆ¿ä¸»/é€‚é…å™¨è°ƒç”¨ resolveEnemyTurn
         return PlayCardResult::Success;
     }
 
-    // ÍêÕûÖ´ĞĞµĞÈË½×¶Î£¬²¢×Ô¶¯¿ªÆôÏÂÒ»ÂÖ£»½öÔÊĞíÔÚ EnemyTurn µ÷ÓÃ
+    // å®Œæ•´æ‰§è¡Œæ•Œäººé˜¶æ®µï¼Œå¹¶è‡ªåŠ¨å¼€å¯ä¸‹ä¸€è½®ï¼›ä»…å…è®¸åœ¨ EnemyTurn è°ƒç”¨
     bool resolveEnemyTurn()
     {
         if (phase_ != BattlePhase::EnemyTurn) return false;
@@ -681,8 +681,8 @@ public:
         {
             if (!enemy.unit->isAlive()) continue;
 
-            // Ôİ¶¨µĞÈËµÄ×ÔÉí»ØºÏ¿ªÊ¼Ò²×ñÑ­ÇåÁÙÊ±¶Ü¡¢½áËãÖĞ¶¾
-            emit(CoreEventKind::TurnStart, unitId(*enemy.unit), -1, 0, -1, -1, "µĞÈËĞĞ¶¯¿ªÊ¼");
+            // æš‚å®šæ•Œäººçš„è‡ªèº«å›åˆå¼€å§‹ä¹Ÿéµå¾ªæ¸…ä¸´æ—¶ç›¾ã€ç»“ç®—ä¸­æ¯’
+            emit(CoreEventKind::TurnStart, unitId(*enemy.unit), -1, 0, -1, -1, "æ•Œäººè¡ŒåŠ¨å¼€å§‹");
             changeBlock(*enemy.unit, 0, false, -1);
             tickPoison(*enemy.unit);
             updateSpecialIntent(enemy);
@@ -692,8 +692,8 @@ public:
 
             const auto executed = enemy.currentIntent.kind;
             executeEnemyIntent(enemy);
-            emit(CoreEventKind::TurnEnd, unitId(*enemy.unit), -1, 0, -1, -1, "µĞÈËĞĞ¶¯½áÊø");
-            // Ñ£ÔÎ½áÊø²ÅÇĞ»»ÏÂ°ë³¡£»¶İµØ×÷Îª²åÈë¶¯×÷£¬²»ÏûºÄÔ­Ñ­»·Î»ÖÃ¡£
+            emit(CoreEventKind::TurnEnd, unitId(*enemy.unit), -1, 0, -1, -1, "æ•Œäººè¡ŒåŠ¨ç»“æŸ");
+            // çœ©æ™•ç»“æŸæ‰åˆ‡æ¢ä¸‹åŠåœºï¼›éåœ°ä½œä¸ºæ’å…¥åŠ¨ä½œï¼Œä¸æ¶ˆè€—åŸå¾ªç¯ä½ç½®ã€‚
             if (enemy.kind == CoreEnemyKind::Gatekeeper && executed == CoreIntentKind::Stunned)
             {
                 CoreEnemyIntent heavy = attackIntent(18);
@@ -703,7 +703,7 @@ public:
                 curse.kind = CoreIntentKind::Debuff;
                 curse.status = StatusType::Strength;
                 curse.stacks = -2;
-                enemy.pattern = { attackIntent(10), heavy, defendIntent(12), attackIntent(10), heavy, curse };
+                enemy.pattern = {attackIntent(10), heavy, defendIntent(12), attackIntent(10), heavy, curse};
                 enemy.intentIndex = 0;
             }
             else if (enemy.kind != CoreEnemyKind::RockBeast || executed != CoreIntentKind::Burrow)
@@ -713,7 +713,7 @@ public:
             if (isFinished()) return true;
         }
 
-        // Ò»¸öÍêÕû»ØºÏÖ»ÇåÀíÒ»´Î×´Ì¬
+        // ä¸€ä¸ªå®Œæ•´å›åˆåªæ¸…ç†ä¸€æ¬¡çŠ¶æ€
         for (auto& player : players_)
             if (player.unit.isAlive()) decayStatuses(player.unit);
         for (auto& enemy : enemies_)
@@ -726,7 +726,7 @@ public:
             checkBattleOutcome();
             if (isFinished()) return true;
         }
-        // ÎŞ´æ»îĞĞ¶¯Õß£º·ÀÓùĞÔ¼ì²é
+        // æ— å­˜æ´»è¡ŒåŠ¨è€…ï¼šé˜²å¾¡æ€§æ£€æŸ¥
         checkBattleOutcome();
         return true;
     }
@@ -748,7 +748,7 @@ private:
         std::uniform_int_distribution<int> roll(low, high);
         return roll(enemyRng_);
     }
-    // ãĞÖµ±ä»¯Ö»Ìæ»»ÌØÊâÒâÍ¼£¬²»ÖØ³éÆÕÍ¨Ëæ»úÊıÖµ¡£
+    // é˜ˆå€¼å˜åŒ–åªæ›¿æ¢ç‰¹æ®Šæ„å›¾ï¼Œä¸é‡æŠ½æ™®é€šéšæœºæ•°å€¼ã€‚
     void updateSpecialIntent(EnemySlot& enemy)
     {
         if (!enemy.unit->isAlive()) return;
@@ -759,7 +759,7 @@ private:
             enemy.currentIntent = {};
             enemy.currentIntent.kind = CoreIntentKind::Burrow;
             enemy.currentIntent.block = 8;
-            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, "ÑÒ¼×ÊŞ×¼±¸¶İµØ");
+            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, "å²©ç”²å…½å‡†å¤‡éåœ°");
         }
         if (enemy.kind == CoreEnemyKind::Gatekeeper && !enemy.hasStunned &&
             2LL * enemy.unit->getHp() <= enemy.unit->getMaxHp())
@@ -767,7 +767,7 @@ private:
             enemy.hasStunned = true;
             enemy.currentIntent = {};
             enemy.currentIntent.kind = CoreIntentKind::Stunned;
-            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, "Ê×Áì½øÈëÑ£ÔÎ");
+            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, "é¦–é¢†è¿›å…¥çœ©æ™•");
         }
     }
     void refreshEnemyIntent(EnemySlot& enemy)
@@ -791,7 +791,7 @@ private:
         enemy.currentIntent = i;
         updateSpecialIntent(enemy);
     }
-    // ËùÓĞµĞ·½ÉËº¦Èë¿ÚÍ³Ò»Í¨ÖªãĞÖµ£¬°üº¬ÒÅÎï¡¢ÄÜÁ¦ÓëËæ»úÉËº¦¡£
+    // æ‰€æœ‰æ•Œæ–¹ä¼¤å®³å…¥å£ç»Ÿä¸€é€šçŸ¥é˜ˆå€¼ï¼ŒåŒ…å«é—ç‰©ã€èƒ½åŠ›ä¸éšæœºä¼¤å®³ã€‚
     int unitId(const Combatant& unit) const {
         for (int i = 0; i < getPlayerCount(); ++i)
             if (&players_[i].unit == &unit) return i == 0 ? 0 : getEnemyCount() + i;
@@ -804,7 +804,7 @@ private:
         return card.target == TargetType::Enemy ? index + 1 : -1;
     }
     void emit(CoreEventKind kind, int actor, int target, int value, int before, int after,
-        std::string text, std::string detail = {}) {
+              std::string text, std::string detail = {}) {
         CoreBattleEvent e;
         e.kind = kind; e.turn = turn_; e.actor = actor; e.target = target;
         e.value = value; e.before = before; e.after = after;
@@ -820,8 +820,8 @@ private:
         } return {};
     }
     void blockEvent(Combatant& target, int actor, int before, int after, bool persistent) {
-        if (before != after) emit(CoreEventKind::Block, actor, unitId(target), after - before,
-            before, after, persistent ? "³Ö¾Ã»¤¶Ü±ä»¯" : "ÁÙÊ±»¤¶Ü±ä»¯", persistent ? "persistentBlock" : "block");
+        if (before != after) emit(CoreEventKind::Block, actor, unitId(target), after-before,
+            before, after, persistent ? "æŒä¹…æŠ¤ç›¾å˜åŒ–" : "ä¸´æ—¶æŠ¤ç›¾å˜åŒ–", persistent ? "persistentBlock" : "block");
     }
     void changeBlock(Combatant& target, int amount, bool add, int actor, bool persistent = false) {
         int before = persistent ? target.getPersistentBlock() : target.getBlock();
@@ -832,21 +832,21 @@ private:
     }
     void statusEvent(Combatant& target, StatusType type, int before, int actor, CoreEventKind kind) {
         int after = target.getStatus(type);
-        if (before != after) emit(kind, actor, unitId(target), after - before, before, after,
-            "×´Ì¬±ä»¯£º" + statusKey(type), statusKey(type));
+        if (before != after) emit(kind, actor, unitId(target), after-before, before, after,
+            "çŠ¶æ€å˜åŒ–ï¼š" + statusKey(type), statusKey(type));
     }
     void applyStatus(Combatant& target, StatusType type, int amount, int actor) {
         int before = target.getStatus(type); target.addStatus(type, amount);
         statusEvent(target, type, before, actor, CoreEventKind::StatusApplied);
     }
     void deathEvent(Combatant& target, int before, int actor) {
-        if (before > 0 && !target.isAlive()) emit(CoreEventKind::Death, actor, unitId(target), 0, before, 0, "µ¥Î»ËÀÍö");
+        if (before > 0 && !target.isAlive()) emit(CoreEventKind::Death, actor, unitId(target), 0, before, 0, "å•ä½æ­»äº¡");
     }
     void tickPoison(Combatant& target) {
         int before = target.getHp(), stacks = target.getStatus(StatusType::Poison);
         target.applyPoison();
-        if (stacks > 0) emit(CoreEventKind::Damage, -1, unitId(target), before - target.getHp(),
-            before, target.getHp(), "ÖĞ¶¾¿ÛÑª", "poison; ÈÆ¹ı»¤¶Ü; ²ãÊı " + std::to_string(stacks));
+        if (stacks > 0) emit(CoreEventKind::Damage, -1, unitId(target), before-target.getHp(),
+            before, target.getHp(), "ä¸­æ¯’æ‰£è¡€", "poison; ç»•è¿‡æŠ¤ç›¾; å±‚æ•° " + std::to_string(stacks));
         statusEvent(target, StatusType::Poison, stacks, -1, CoreEventKind::StatusTick);
         deathEvent(target, before, -1);
     }
@@ -860,9 +860,9 @@ private:
         int damage = calculateDamage(base, attacker, target, multiplier);
         std::ostringstream detail;
         detail << "floor((" << base << " + " << attacker.getStatus(StatusType::Strength) << ") * "
-            << (attacker.getStatus(StatusType::Weak) > 0 ? 0.75 : 1.0) << " * "
-            << (target.getStatus(StatusType::Vulnerable) > 0 ? 1.5 : 1.0) << " * " << multiplier
-            << ") => " << damage << " (¿Û¶ÜÇ°)";
+               << (attacker.getStatus(StatusType::Weak)>0 ? 0.75 : 1.0) << " * "
+               << (target.getStatus(StatusType::Vulnerable)>0 ? 1.5 : 1.0) << " * " << multiplier
+               << ") => " << damage << " (æ‰£ç›¾å‰)";
         dealUnitDamage(target, damage, unitId(attacker), detail.str());
     }
     void dealUnitDamage(Combatant& target, int damage, int actor = -1, std::string detail = {})
@@ -871,14 +871,14 @@ private:
         target.takeDamage(damage);
         blockEvent(target, actor, block, target.getBlock(), false);
         blockEvent(target, actor, persistent, target.getPersistentBlock(), true);
-        emit(CoreEventKind::Damage, actor, unitId(target), hp - target.getHp(), hp, target.getHp(),
-            "ÉúÃüÉËº¦", detail.empty() ? "¹Ì¶¨ÉËº¦ " + std::to_string(damage) : std::move(detail));
+        emit(CoreEventKind::Damage, actor, unitId(target), hp-target.getHp(), hp, target.getHp(),
+            "ç”Ÿå‘½ä¼¤å®³", detail.empty() ? "å›ºå®šä¼¤å®³ " + std::to_string(damage) : std::move(detail));
         deathEvent(target, hp, actor);
         for (auto& enemy : enemies_)
             if (enemy.unit.get() == &target) { updateSpecialIntent(enemy); break; }
     }
 
-    // ¼ì²é²âÊÔÒâÍ¼ÊÇ·ñºÏ·¨£¨ÕıÊ½ B ÅäÖÃ»¹Ğè×¨ÏîĞ£Ñé£©
+    // æ£€æŸ¥æµ‹è¯•æ„å›¾æ˜¯å¦åˆæ³•ï¼ˆæ­£å¼ B é…ç½®è¿˜éœ€ä¸“é¡¹æ ¡éªŒï¼‰
     static bool isValidIntent(const CoreEnemyIntent& intent)
     {
         switch (intent.kind)
@@ -895,8 +895,8 @@ private:
             if (intent.shieldLoss != 0) return intent.shieldLoss > 0 && intent.stacks == 0;
             if (intent.status == StatusType::Strength) return intent.stacks <= 0;
             return (intent.status == StatusType::Weak ||
-                intent.status == StatusType::Vulnerable ||
-                intent.status == StatusType::Poison) && intent.stacks >= 0;
+                    intent.status == StatusType::Vulnerable ||
+                    intent.status == StatusType::Poison) && intent.stacks >= 0;
         case CoreIntentKind::Burrow:
             return intent.block >= 0;
         case CoreIntentKind::Stunned:
@@ -907,14 +907,14 @@ private:
         }
     }
 
-    // Ö»Ö´ĞĞÒÑ¾­ÏÔÊ¾µÄÒâÍ¼£¬²»ÔÚÖ´ĞĞÊ±ÖØĞÂÑ¡ÔñÊıÖµ
+    // åªæ‰§è¡Œå·²ç»æ˜¾ç¤ºçš„æ„å›¾ï¼Œä¸åœ¨æ‰§è¡Œæ—¶é‡æ–°é€‰æ‹©æ•°å€¼
     void executeEnemyIntent(EnemySlot& enemy)
     {
         const CoreEnemyIntent intent = enemy.currentIntent;
         switch (intent.kind)
         {
         case CoreIntentKind::Attack:
-            // Ã¿Ò»¶Î·Ö±ğÃüÖĞËùÓĞ´æ»îÍæ¼Ò£¬¸÷×Ô¼ÆËã»¤¶Ü
+            // æ¯ä¸€æ®µåˆ†åˆ«å‘½ä¸­æ‰€æœ‰å­˜æ´»ç©å®¶ï¼Œå„è‡ªè®¡ç®—æŠ¤ç›¾
             for (int hit = 0; hit < intent.hits; ++hit)
             {
                 bool anyoneAlive = false;
@@ -926,7 +926,7 @@ private:
                 }
                 if (!anyoneAlive) break;
             }
-            // ÖØ»÷ÏÈÔì³ÉÉËº¦£¬ÔÙ¸øĞÒ´æÕßÊ©¼Ó´àÈõ¡£
+            // é‡å‡»å…ˆé€ æˆä¼¤å®³ï¼Œå†ç»™å¹¸å­˜è€…æ–½åŠ è„†å¼±ã€‚
             if (intent.stacks > 0)
                 for (auto& player : players_)
                     if (player.unit.isAlive()) applyStatus(player.unit, intent.status, intent.stacks, unitId(*enemy.unit));
@@ -937,7 +937,7 @@ private:
         case CoreIntentKind::Buff:
         {
             if (enemy.kind == CoreEnemyKind::RockBeast) ++enemy.roarCount;
-            // Á¦Á¿ÔöÒæÓĞÉÏÏŞ£»²»Òò´ïµ½ÉÏÏŞ¶øÏ÷¼õÒÑÓĞÁ¦Á¿
+            // åŠ›é‡å¢ç›Šæœ‰ä¸Šé™ï¼›ä¸å› è¾¾åˆ°ä¸Šé™è€Œå‰Šå‡å·²æœ‰åŠ›é‡
             const int current = enemy.unit->getStatus(StatusType::Strength);
             const long long room = static_cast<long long>(intent.strengthCap) - current;
             if (room > 0)
@@ -951,7 +951,7 @@ private:
                 {
                     if (intent.shieldLoss > 0)
                     {
-                        // ¸¯Ê´²»ÊÇÉËº¦£ºÖ»¿ÛÁÙÊ±»¤¶Ü£¬²»¸Ä±ä HP¡£
+                        // è…èš€ä¸æ˜¯ä¼¤å®³ï¼šåªæ‰£ä¸´æ—¶æŠ¤ç›¾ï¼Œä¸æ”¹å˜ HPã€‚
                         const int remaining = (std::max)(0, player.unit.getBlock() - intent.shieldLoss);
                         changeBlock(player.unit, remaining, false, unitId(*enemy.unit));
                     }
@@ -967,7 +967,7 @@ private:
         }
     }
 
-    // ¹²ÓÃµÄĞĞ¶¯ÕßĞ£Ñé£¬Ö»¶Á£¬²»ĞŞ¸ÄÕ½¶·×´Ì¬
+    // å…±ç”¨çš„è¡ŒåŠ¨è€…æ ¡éªŒï¼Œåªè¯»ï¼Œä¸ä¿®æ”¹æˆ˜æ–—çŠ¶æ€
     PlayCardResult validateActor(int playerIndex) const
     {
         if (phase_ != BattlePhase::PlayerTurn)
@@ -989,7 +989,7 @@ private:
         return PlayCardResult::Success;
     }
 
-    // ¼ì²é¿¨ÅÆÄ¿±êÊÇ·ñºÏ·¨
+    // æ£€æŸ¥å¡ç‰Œç›®æ ‡æ˜¯å¦åˆæ³•
     bool isValidTarget(const Card& card, int targetIndex) const
     {
         switch (card.target)
@@ -1024,14 +1024,14 @@ private:
         }
     }
 
-    // ¼ì²é±¾½×¶ÎÖ§³ÖµÄ¿¨ÅÆ¼°Ğ§¹û²ÎÊı£¨²»ĞŞ¸Ä×´Ì¬£©
+    // æ£€æŸ¥æœ¬é˜¶æ®µæ”¯æŒçš„å¡ç‰ŒåŠæ•ˆæœå‚æ•°ï¼ˆä¸ä¿®æ”¹çŠ¶æ€ï¼‰
 public:
-    // ¹²ÓÃ¿¨ÅÆ¾²Ì¬Ğ£Ñé£¬ÊÊÅäÆ÷ÎŞĞèÖØ¸´ÊµÏÖ¡£
+    // å…±ç”¨å¡ç‰Œé™æ€æ ¡éªŒï¼Œé€‚é…å™¨æ— éœ€é‡å¤å®ç°ã€‚
     static bool canResolveCard(const Card& card)
     {
         if (card.cost < 0 ||
             (card.type != CardType::Attack && card.type != CardType::Skill &&
-                card.type != CardType::Power) || card.effects.empty())
+             card.type != CardType::Power) || card.effects.empty())
         {
             return false;
         }
@@ -1057,7 +1057,7 @@ public:
                     return false;
                 break;
             case EffectKind::DamageRandom:
-                // Ëæ»úÉËº¦ÊÇµ¥¶Î£¬value ÎªËæ»ú»ù´¡ÉËº¦ÉÏÏŞ¡£
+                // éšæœºä¼¤å®³æ˜¯å•æ®µï¼Œvalue ä¸ºéšæœºåŸºç¡€ä¼¤å®³ä¸Šé™ã€‚
                 if (!enemyTarget || effect.value < 0 || effect.times != 1)
                     return false;
                 break;
@@ -1075,14 +1075,14 @@ public:
                 switch (effect.status)
                 {
                 case StatusType::Strength:
-                    // Á¦Á¿ÔÊĞí¸ºÊı
+                    // åŠ›é‡å…è®¸è´Ÿæ•°
                     break;
                 case StatusType::Weak:
                 case StatusType::Vulnerable:
                     if (effect.value < 0) return false;
                     break;
                 default:
-                    // ÖĞ¶¾Ê¹ÓÃ¶ÀÁ¢µÄ Poison Ğ§¹û
+                    // ä¸­æ¯’ä½¿ç”¨ç‹¬ç«‹çš„ Poison æ•ˆæœ
                     return false;
                 }
                 if (!enemyTarget && card.target != TargetType::Self)
@@ -1094,7 +1094,7 @@ public:
                 hasPower = true;
                 break;
             default:
-                // Î´ÖªĞ§¹ûÔİ²»Ö§³Ö
+                // æœªçŸ¥æ•ˆæœæš‚ä¸æ”¯æŒ
                 return false;
             }
         }
@@ -1109,7 +1109,7 @@ private:
     friend class VenomRelic;
     friend class EmberRelic;
     friend class StarPoker;
-    // ¹Ì¶¨¸½¼ÓÉËº¦£ºÈÔ¾­¹ı»¤¶Ü£¬²»ÖØ¸´Ì×ÓÃ¹¥»÷ÅÆ±¶ÂÊ¡£
+    // å›ºå®šé™„åŠ ä¼¤å®³ï¼šä»ç»è¿‡æŠ¤ç›¾ï¼Œä¸é‡å¤å¥—ç”¨æ”»å‡»ç‰Œå€ç‡ã€‚
     void dealPowerDamage(int amount, int actor)
     {
         std::vector<std::size_t> alive;
@@ -1127,14 +1127,14 @@ private:
         return false;
     }
 
-    // Ò»´ÎÍêÕû½áËã£º¿¨ÃæË³Ğò + ÒÅÎï + ÄÜÁ¦¡£²»µÃÔÚÕâÀï¿Û·Ñ»òÒÆ¶¯ÅÆ¶Ñ¡£
+    // ä¸€æ¬¡å®Œæ•´ç»“ç®—ï¼šå¡é¢é¡ºåº + é—ç‰© + èƒ½åŠ›ã€‚ä¸å¾—åœ¨è¿™é‡Œæ‰£è´¹æˆ–ç§»åŠ¨ç‰Œå †ã€‚
     void resolveOnce(BattlePlayer& player, const Card& card, int targetIndex)
     {
         double multiplier = 1.0;
         for (const auto& relic : player.relics) {
             const double m = relic->cardDamageMultiplier(card);
             if (m != 1.0) emit(CoreEventKind::RelicTriggered, unitId(player.unit), -1,
-                0, -1, -1, "ÀÏÁ·ÊÖÌ×´¥·¢", relic->id() + " x" + std::to_string(m));
+                0, -1, -1, "è€ç»ƒæ‰‹å¥—è§¦å‘", relic->id() + " x" + std::to_string(m));
             multiplier *= m;
         }
         for (const auto& effect : card.effects)
@@ -1148,10 +1148,10 @@ private:
 
     }
 
-    // ¶ÔÒ»¸ö´æ»îÄ¿±ê½áËãÉËº¦»ò×´Ì¬Ğ§¹û
+    // å¯¹ä¸€ä¸ªå­˜æ´»ç›®æ ‡ç»“ç®—ä¼¤å®³æˆ–çŠ¶æ€æ•ˆæœ
     void resolveTargetEffect(const Combatant& attacker,
-        Combatant& target,
-        const CardEffect& effect, double multiplier)
+                             Combatant& target,
+                             const CardEffect& effect, double multiplier)
     {
         if (!target.isAlive()) return;
 
@@ -1165,7 +1165,7 @@ private:
             break;
         case EffectKind::ExecuteDamage:
         {
-            // ÕûÊı±È½Ï±ÜÃâ¸¡µãÎó²îºÍ int ³Ë·¨Òç³ö£»Ç¡ºÃ30%²»Ç¿»¯¡£
+            // æ•´æ•°æ¯”è¾ƒé¿å…æµ®ç‚¹è¯¯å·®å’Œ int ä¹˜æ³•æº¢å‡ºï¼›æ°å¥½30%ä¸å¼ºåŒ–ã€‚
             const bool lowHp = 10LL * target.getHp() < 3LL * target.getMaxHp();
             const int base = lowHp ? effect.lowHpDamage : effect.value;
             formulaDamage(base, attacker, target, multiplier);
@@ -1173,7 +1173,7 @@ private:
         }
         case EffectKind::DamageRandom:
         {
-            // Ôİ¶¨£ºËæ»ú»ù´¡ÉËº¦Ê¹ÓÃÆÕÍ¨ÉËº¦¹«Ê½£¬Ã¿´Î½áËã¶ÀÁ¢³éÈ¡¡£
+            // æš‚å®šï¼šéšæœºåŸºç¡€ä¼¤å®³ä½¿ç”¨æ™®é€šä¼¤å®³å…¬å¼ï¼Œæ¯æ¬¡ç»“ç®—ç‹¬ç«‹æŠ½å–ã€‚
             std::uniform_int_distribution<int> roll(0, effect.value);
             int base = roll(damageRng_);
             formulaDamage(base, attacker, target, multiplier);
@@ -1186,13 +1186,13 @@ private:
             applyStatus(target, effect.status, effect.value, unitId(attacker));
             break;
         default:
-            break; // ÆäËûĞ§¹ûÓÉ resolveEffect ´¦Àí
+            break; // å…¶ä»–æ•ˆæœç”± resolveEffect å¤„ç†
         }
     }
 
-    // ½áËãµ¥¸öĞ§¹û£º×ÔÉí×ÊÔ´ÓëÄ¿±êĞ§¹û·Ö¿ª´¦Àí
+    // ç»“ç®—å•ä¸ªæ•ˆæœï¼šè‡ªèº«èµ„æºä¸ç›®æ ‡æ•ˆæœåˆ†å¼€å¤„ç†
     void resolveEffect(BattlePlayer& player, TargetType targetType,
-        int targetIndex, const CardEffect& effect, double multiplier)
+                       int targetIndex, const CardEffect& effect, double multiplier)
     {
         switch (effect.kind)
         {
@@ -1200,24 +1200,24 @@ private:
             changeBlock(player.unit, effect.value, true, unitId(player.unit));
             return;
         case EffectKind::Draw:
-            emit(CoreEventKind::System, unitId(player.unit), -1, player.deck.drawCards(effect.value), -1, -1, "³éÅÆ");
+            emit(CoreEventKind::System, unitId(player.unit), -1, player.deck.drawCards(effect.value), -1, -1, "æŠ½ç‰Œ");
             return;
         case EffectKind::GainEnergy:
             player.gainEnergy(effect.value);
-            emit(CoreEventKind::System, unitId(player.unit), -1, effect.value, -1, -1, "»ñµÃÄÜÁ¿");
+            emit(CoreEventKind::System, unitId(player.unit), -1, effect.value, -1, -1, "è·å¾—èƒ½é‡");
             return;
         case EffectKind::AddPower:
             player.powers.push_back(makePower(effect.powerId, effect.value));
-            emit(CoreEventKind::PowerTriggered, unitId(player.unit), unitId(player.unit), effect.value, -1, -1, "»ñµÃÄÜÁ¦", effect.powerId);
+            emit(CoreEventKind::PowerTriggered, unitId(player.unit), unitId(player.unit), effect.value, -1, -1, "è·å¾—èƒ½åŠ›", effect.powerId);
             return;
         case EffectKind::Damage:
         case EffectKind::ExecuteDamage:
         case EffectKind::DamageRandom:
         case EffectKind::Poison:
         case EffectKind::ApplyStatus:
-            break; // ¼ÌĞø´¦ÀíÄ¿±ê
+            break; // ç»§ç»­å¤„ç†ç›®æ ‡
         default:
-            return; // Èë¿ÚĞ£ÑéÒÑ¾Ü¾øÎ´Ö§³ÖµÄĞ§¹û
+            return; // å…¥å£æ ¡éªŒå·²æ‹’ç»æœªæ”¯æŒçš„æ•ˆæœ
         }
 
         switch (targetType)
@@ -1239,7 +1239,7 @@ private:
         }
     }
 
-    // »ù´¡Ê¤¸º¼ì²é£ºË«·½Í¬Ê±ËÀÍöÊ±ÓÅÏÈÅĞ¸º
+    // åŸºç¡€èƒœè´Ÿæ£€æŸ¥ï¼šåŒæ–¹åŒæ—¶æ­»äº¡æ—¶ä¼˜å…ˆåˆ¤è´Ÿ
     void checkBattleOutcome()
     {
         if (phase_ == BattlePhase::NotStarted || isFinished()) return;
@@ -1259,60 +1259,60 @@ private:
             phase_ = *outcome;
             currentPlayerIndex_ = -1;
             emit(phase_ == BattlePhase::Victory ? CoreEventKind::Victory : CoreEventKind::Defeat,
-                -1, -1, 0, -1, -1, phase_ == BattlePhase::Victory ? "Õ½¶·Ê¤Àû" : "Õ½¶·Ê§°Ü");
+                 -1, -1, 0, -1, -1, phase_ == BattlePhase::Victory ? "æˆ˜æ–—èƒœåˆ©" : "æˆ˜æ–—å¤±è´¥");
         }
     }
 
-    // ¿ªÊ¼Ö¸¶¨Íæ¼ÒµÄ»ØºÏ
+    // å¼€å§‹æŒ‡å®šç©å®¶çš„å›åˆ
     bool startPlayerTurn(int playerIndex)
     {
-        // ¼ì²éÍæ¼ÒÏÂ±êÊÇ·ñºÏ·¨
+        // æ£€æŸ¥ç©å®¶ä¸‹æ ‡æ˜¯å¦åˆæ³•
         if (playerIndex < 0 ||
             playerIndex >= static_cast<int>(players_.size()))
         {
             return false;
         }
 
-        // »ñÈ¡µ±Ç°Íæ¼Ò
+        // è·å–å½“å‰ç©å®¶
         BattlePlayer& player = players_[playerIndex];
 
-        // ÒÑ¾­ËÀÍöµÄÍæ¼Ò²»ÄÜĞĞ¶¯
+        // å·²ç»æ­»äº¡çš„ç©å®¶ä¸èƒ½è¡ŒåŠ¨
         if (player.unit.getHp() <= 0)
         {
             return false;
         }
 
-        // 1. Çå³ıÁÙÊ±»¤¶Ü
-        emit(CoreEventKind::TurnStart, unitId(player.unit), -1, 0, -1, -1, "Íæ¼Ò»ØºÏ¿ªÊ¼");
+        // 1. æ¸…é™¤ä¸´æ—¶æŠ¤ç›¾
+        emit(CoreEventKind::TurnStart, unitId(player.unit), -1, 0, -1, -1, "ç©å®¶å›åˆå¼€å§‹");
         changeBlock(player.unit, 0, false, -1);
 
-        // 2. ÖĞ¶¾¿ÛÑª
-        // 3. ÖĞ¶¾²ãÊı¼õ1
+        // 2. ä¸­æ¯’æ‰£è¡€
+        // 3. ä¸­æ¯’å±‚æ•°å‡1
         tickPoison(player.unit);
 
-        // ¼ì²éÊÇ·ñÒòÖĞ¶¾ËÀÍö
+        // æ£€æŸ¥æ˜¯å¦å› ä¸­æ¯’æ­»äº¡
         if (player.unit.getHp() <= 0)
         {
             return false;
         }
 
-        // 4. ÖØÖÃÄÜÁ¿
+        // 4. é‡ç½®èƒ½é‡
         player.resetEnergy();
-        emit(CoreEventKind::System, unitId(player.unit), -1, player.getEnergy(), -1, -1, "ÄÜÁ¿ÖØÖÃ");
+        emit(CoreEventKind::System, unitId(player.unit), -1, player.getEnergy(), -1, -1, "èƒ½é‡é‡ç½®");
 
-        // 5. ´¥·¢ onTurnStart ¹³×Ó
+        // 5. è§¦å‘ onTurnStart é’©å­
         for (auto& relic : player.relics)
             relic->onTurnStart(*this, player);
         for (auto& power : player.powers)
             power->onTurnStart(*this, player.unit);
 
-        // 6. ³éÈ¡5ÕÅ¿¨ÅÆ
-        emit(CoreEventKind::System, unitId(player.unit), -1, player.deck.drawCards(5), -1, -1, "³éÅÆ");
+        // 6. æŠ½å–5å¼ å¡ç‰Œ
+        emit(CoreEventKind::System, unitId(player.unit), -1, player.deck.drawCards(5), -1, -1, "æŠ½ç‰Œ");
 
-        // ¸üĞÂµ±Ç°ĞĞ¶¯Íæ¼Ò
+        // æ›´æ–°å½“å‰è¡ŒåŠ¨ç©å®¶
         currentPlayerIndex_ = playerIndex;
 
-        // ½øÈëÍæ¼Ò³öÅÆ½×¶Î
+        // è¿›å…¥ç©å®¶å‡ºç‰Œé˜¶æ®µ
         phase_ = BattlePhase::PlayerTurn;
 
         return true;
@@ -1321,22 +1321,22 @@ private:
     BattleEventLog eventLog_;
     std::uint64_t eventRevision_ = 1;
 
-    // µ±Ç°Õ½¶·½×¶Î
+    // å½“å‰æˆ˜æ–—é˜¶æ®µ
     BattlePhase phase_ = BattlePhase::NotStarted;
 
-    // µ±Ç°»ØºÏÊı
+    // å½“å‰å›åˆæ•°
     int turn_ = 0;
 
-    // ËùÓĞÍæ¼Ò
+    // æ‰€æœ‰ç©å®¶
     std::vector<BattlePlayer> players_;
 
-    // ËùÓĞµĞÈË
+    // æ‰€æœ‰æ•Œäºº
     std::vector<EnemySlot> enemies_;
 
-    // µ±Ç°ĞĞ¶¯µÄÍæ¼ÒÏÂ±ê
+    // å½“å‰è¡ŒåŠ¨çš„ç©å®¶ä¸‹æ ‡
     int currentPlayerIndex_ = -1;
 
-    // ±¾³¡Õ½¶·µÄËæ»úÖÖ×Ó
+    // æœ¬åœºæˆ˜æ–—çš„éšæœºç§å­
     unsigned int battleSeed_ = 0;
     std::mt19937 powerRng_;
     std::mt19937 relicRng_;
@@ -1344,24 +1344,24 @@ private:
     std::mt19937 damageRng_;
     std::mt19937 enemyRng_;
 
-    // ÏÂÒ»ÕÅ¿¨ÅÆµÄÊµÀı±àºÅ
+    // ä¸‹ä¸€å¼ å¡ç‰Œçš„å®ä¾‹ç¼–å·
     CardInstanceId nextInstanceId_ = 1;
 };
 
 inline void ThousandBlades::onCardPlayed(Battle& battle, Combatant& owner, const Card&)
 {
     if (owner.isAlive() && battle.hasLivingEnemy()) {
-        battle.emit(CoreEventKind::PowerTriggered, battle.unitId(owner), -1, amount_, -1, -1, "Ç§ÈĞ´¥·¢");
+        battle.emit(CoreEventKind::PowerTriggered, battle.unitId(owner), -1, amount_, -1, -1, "åƒåˆƒè§¦å‘");
         battle.dealPowerDamage(amount_, battle.unitId(owner));
     }
 }
 
-// ÒÀÀµ BattlePlayer/Battle ÍêÕû¶¨ÒåµÄÒÅÎïº¯Êı·ÅÔÚ´Ë´¦¡£
+// ä¾èµ– BattlePlayer/Battle å®Œæ•´å®šä¹‰çš„é—ç‰©å‡½æ•°æ”¾åœ¨æ­¤å¤„ã€‚
 inline void IronWallRelic::onBattleStart(Battle& battle, BattlePlayer& owner)
 {
     if (owner.unit.isAlive()) {
         int actor = battle.unitId(owner.unit);
-        battle.emit(CoreEventKind::RelicTriggered, actor, actor, 6, -1, -1, "Ìú±Ú´¥·¢", id());
+        battle.emit(CoreEventKind::RelicTriggered, actor, actor, 6, -1, -1, "é“å£è§¦å‘", id());
         battle.changeBlock(owner.unit, 6, true, actor);
     }
 }
@@ -1371,29 +1371,28 @@ inline void StarPoker::onTurnStart(Battle& battle, BattlePlayer& owner)
     std::uniform_int_distribution<int> roll(0, 2);
     int bonus = roll(battle.relicRng_);
     owner.gainEnergy(bonus);
-    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(owner.unit), bonus, -1, -1, "ĞÇ¿ÕÆË¿ËÅÆ´¥·¢", id());
+    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(owner.unit), bonus, -1, -1, "æ˜Ÿç©ºæ‰‘å…‹ç‰Œè§¦å‘", id());
 }
 inline void VenomRelic::onCardPlayed(Battle& battle, BattlePlayer& owner,
-    const Card& card, int targetIndex)
+                                    const Card& card, int targetIndex)
 {
     if (!owner.unit.isAlive()) return;
     bool hasPoison = false;
     for (const auto& effect : card.effects)
         if (effect.kind == EffectKind::Poison) hasPoison = true;
     if (!hasPoison) return;
-    // Ã¿´Î³öÅÆ½áËãÖ»¼ÓÒ»´Î£»ÈºÌåÖĞ¶¾¸øÃ¿¸ö´æ»îÄ¿±ê¼ÓÒ»²ã¡£
+    // æ¯æ¬¡å‡ºç‰Œç»“ç®—åªåŠ ä¸€æ¬¡ï¼›ç¾¤ä½“ä¸­æ¯’ç»™æ¯ä¸ªå­˜æ´»ç›®æ ‡åŠ ä¸€å±‚ã€‚
     if (card.target == TargetType::Enemy && targetIndex >= 0 &&
         targetIndex < battle.getEnemyCount()) {
         auto& unit = *battle.enemies_[targetIndex].unit;
         if (unit.isAlive()) {
-            battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(unit), 1, -1, -1, "´ã¶¾´¥·¢", id());
+            battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(unit), 1, -1, -1, "æ·¬æ¯’è§¦å‘", id());
             battle.applyStatus(unit, StatusType::Poison, 1, battle.unitId(owner.unit));
         }
-    }
-    else if (card.target == TargetType::AllEnemies) {
+    } else if (card.target == TargetType::AllEnemies) {
         for (auto& enemy : battle.enemies_)
             if (enemy.unit->isAlive()) {
-                battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(*enemy.unit), 1, -1, -1, "´ã¶¾´¥·¢", id());
+                battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(*enemy.unit), 1, -1, -1, "æ·¬æ¯’è§¦å‘", id());
                 battle.applyStatus(*enemy.unit, StatusType::Poison, 1, battle.unitId(owner.unit));
             }
     }
@@ -1401,21 +1400,21 @@ inline void VenomRelic::onCardPlayed(Battle& battle, BattlePlayer& owner,
 inline void EmberRelic::onTurnEnd(Battle& battle, BattlePlayer& owner)
 {
     if (!owner.unit.isAlive()) return;
-    // ¹Ì¶¨ÉËº¦¾­¹ıÁ½Àà»¤¶Ü£¬²»ÊÜÁ¦Á¿/ĞéÈõ/´àÈõ»òÊÖÌ×±¶ÂÊÓ°Ïì¡£
+    // å›ºå®šä¼¤å®³ç»è¿‡ä¸¤ç±»æŠ¤ç›¾ï¼Œä¸å—åŠ›é‡/è™šå¼±/è„†å¼±æˆ–æ‰‹å¥—å€ç‡å½±å“ã€‚
     if (!battle.hasLivingEnemy()) return;
-    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), -1, 2, -1, -1, "Óà½ı´¥·¢", id());
+    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), -1, 2, -1, -1, "ä½™çƒ¬è§¦å‘", id());
     for (auto& enemy : battle.enemies_)
         if (enemy.unit->isAlive()) battle.dealUnitDamage(*enemy.unit, 2, battle.unitId(owner.unit));
 }
 
 inline void Metallicize::onTurnEnd(Battle& battle, Combatant& owner) {
     int actor = battle.unitId(owner);
-    battle.emit(CoreEventKind::PowerTriggered, actor, actor, amount_, -1, -1, "½ğÊô»¯´¥·¢");
+    battle.emit(CoreEventKind::PowerTriggered, actor, actor, amount_, -1, -1, "é‡‘å±åŒ–è§¦å‘");
     battle.changeBlock(owner, amount_, true, actor);
 }
 inline void BloodRage::onTurnStart(Battle& battle, Combatant& owner) {
     int actor = battle.unitId(owner);
-    battle.emit(CoreEventKind::PowerTriggered, actor, actor, amount_, -1, -1, "ÑªÅ­´¥·¢");
+    battle.emit(CoreEventKind::PowerTriggered, actor, actor, amount_, -1, -1, "è¡€æ€’è§¦å‘");
     battle.applyStatus(owner, StatusType::Strength, amount_, actor);
 }
 #endif  // PROJECTSTS_BATTLE_H_

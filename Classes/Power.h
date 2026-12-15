@@ -5,7 +5,7 @@
 
 class Battle;
 
-// ÄÜÁ¦¶ÔÏóÊôÓÚµ±Ç°Õ½¶·£»Í¨¹ýÐéº¯ÊýÌá¹©²»Í¬´¥·¢ÐÐÎª¡£
+// èƒ½åŠ›å¯¹è±¡å±žäºŽå½“å‰æˆ˜æ–—ï¼›é€šè¿‡è™šå‡½æ•°æä¾›ä¸åŒè§¦å‘è¡Œä¸ºã€‚
 class Power {
 public:
     virtual ~Power() = default;
@@ -13,7 +13,7 @@ public:
     virtual void onTurnStart(Battle&, Combatant&) {}
     virtual void onCardPlayed(Battle&, Combatant&, const Card&) {}
     virtual void onTurnEnd(Battle&, Combatant&) {}
-    // Ä¬ÈÏ²»¸Ä±äÁ¬Ëø¸ÅÂÊ£»ÅÉÉúÀà¿ÉÌá¹©¸ÅÂÊÏÂÏÞ¡£
+    // é»˜è®¤ä¸æ”¹å˜è¿žé”æ¦‚çŽ‡ï¼›æ´¾ç”Ÿç±»å¯æä¾›æ¦‚çŽ‡ä¸‹é™ã€‚
     virtual double chainChanceFloor() const { return 0.0; }
     virtual std::string describe() const = 0;
 };
@@ -22,7 +22,7 @@ class Metallicize final : public Power {
 public:
     explicit Metallicize(int amount) : amount_(amount) {}
     void onTurnEnd(Battle&, Combatant&) override;
-    std::string describe() const override { return "½ðÊô»¯"; }
+    std::string describe() const override { return "é‡‘å±žåŒ–"; }
 private:
     int amount_;
 };
@@ -31,7 +31,7 @@ class BloodRage final : public Power {
 public:
     explicit BloodRage(int amount) : amount_(amount) {}
     void onTurnStart(Battle&, Combatant&) override;
-    std::string describe() const override { return "ÑªÅ­"; }
+    std::string describe() const override { return "è¡€æ€’"; }
 private:
     int amount_;
 };
@@ -39,9 +39,9 @@ private:
 class ThousandBlades final : public Power {
 public:
     explicit ThousandBlades(int amount) : amount_(amount) {}
-    // Battle ÉÐÎ´ÍêÕû¶¨Òå£¬º¯ÊýÌå·ÅÔÚ Battle.h Ä©Î²¡£
+    // Battle å°šæœªå®Œæ•´å®šä¹‰ï¼Œå‡½æ•°ä½“æ”¾åœ¨ Battle.h æœ«å°¾ã€‚
     void onCardPlayed(Battle&, Combatant&, const Card&) override;
-    std::string describe() const override { return "Ç§ÈÐ"; }
+    std::string describe() const override { return "åƒåˆƒ"; }
 private:
     int amount_;
 };
@@ -49,17 +49,17 @@ private:
 class ChainEnhance final : public Power {
 public:
     double chainChanceFloor() const override { return 0.8; }
-    std::string describe() const override { return "Á¬ËøÇ¿»¯"; }
+    std::string describe() const override { return "è¿žé”å¼ºåŒ–"; }
 };
 
-// ÔÝ¶¨ ID£»³ý metallicize Íâ£¬ÐèÓë B µÄÊý¾Ý×ÖµäÈ·ÈÏ¡£
+// æš‚å®š IDï¼›é™¤ metallicize å¤–ï¼Œéœ€ä¸Ž B çš„æ•°æ®å­—å…¸ç¡®è®¤ã€‚
 inline bool isSupportedPower(const std::string& id, int amount) {
-    if (id == "chain_enhance") return amount == 80;
+    if ((id == "chain_enhance" || id == "chain_boost")) return amount == 80;
     return amount > 0 && (id == "metallicize" || id == "blood_rage" || id == "thousand_blades");
 }
 inline std::unique_ptr<Power> makePower(const std::string& id, int amount) {
     if (!isSupportedPower(id, amount)) return nullptr;
-    if (id == "chain_enhance") return std::make_unique<ChainEnhance>();
+    if ((id == "chain_enhance" || id == "chain_boost")) return std::make_unique<ChainEnhance>();
     if (id == "metallicize") return std::make_unique<Metallicize>(amount);
     if (id == "blood_rage") return std::make_unique<BloodRage>(amount);
     return std::make_unique<ThousandBlades>(amount);

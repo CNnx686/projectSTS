@@ -54,9 +54,9 @@ public:
 
 // 通用遗物 ID 暂定，待 B 确认；两个角色专属 ID 沿用交接文档。
 inline std::unique_ptr<Relic> makeRelic(const std::string& id) {
-    if (id == "relic_iron_wall") return std::make_unique<IronWallRelic>();
-    if (id == "relic_poison") return std::make_unique<VenomRelic>();
-    if (id == "relic_ember") return std::make_unique<EmberRelic>();
+    if (id == "relic_iron_wall" || id == "iron_wall") return std::make_unique<IronWallRelic>();
+    if (id == "relic_poison" || id == "poison_coating") return std::make_unique<VenomRelic>();
+    if (id == "relic_ember" || id == "embers") return std::make_unique<EmberRelic>();
     if (id == "veteran_gloves") return std::make_unique<VeteranGloves>();
     if (id == "star_poker") return std::make_unique<StarPoker>();
     return nullptr;
