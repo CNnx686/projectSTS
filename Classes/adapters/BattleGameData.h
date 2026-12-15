@@ -15,6 +15,7 @@ namespace sts {
         std::string name;
         int maxHp = 0;
         std::vector<::CoreEnemyIntent> pattern;
+        ::CoreEnemyKind kind = ::CoreEnemyKind::Generic;
     };
 
     class BattleContentSource {
@@ -96,8 +97,11 @@ namespace sts {
                         return { Error::BadResult, "未知或重复遗物：" + id };
                 std::vector<std::string> names;
                 for (const auto& e : *enemies) {
-                    if (e.maxHp <= 0 || e.pattern.empty() ||
-                        !candidate->addEnemy(std::make_unique<::Combatant>(e.maxHp), e.pattern))
+                    const bool added = e.kind == ::CoreEnemyKind::Generic
+                        ? (e.maxHp > 0 && !e.pattern.empty() &&
+                            candidate->addEnemy(std::make_unique<::Combatant>(e.maxHp), e.pattern))
+                        : (e.pattern.empty() && candidate->addRuleEnemy(e.kind, e.maxHp));
+                    if (!added)
                         return { Error::BadResult, "敌人配置非法" };
                     names.push_back(e.name);
                 }
@@ -282,10 +286,14 @@ namespace sts {
         static Intent toIntent(const ::CoreEnemyIntent& c) {
             Intent result;
             switch (c.kind) {
-            case ::CoreIntentKind::Attack: result.kind = IntentKind::Attack; result.damage = c.damage; result.hits = c.hits; break;
+            case ::CoreIntentKind::Attack: result.kind = IntentKind::Attack; result.damage = c.damage; result.hits = c.hits;
+                if (c.stacks > 0) { result.status = statusName(c.status); result.stacks = c.stacks; } break;
             case ::CoreIntentKind::Defend: result.kind = IntentKind::Defend; result.block = c.block; break;
             case ::CoreIntentKind::Buff: result.kind = IntentKind::Buff; result.status = statusName(c.status); result.stacks = c.stacks; break;
-            case ::CoreIntentKind::Debuff: result.kind = IntentKind::Debuff; result.status = statusName(c.status); result.stacks = c.stacks; break;
+            case ::CoreIntentKind::Debuff: result.kind = IntentKind::Debuff;
+                result.status = c.shieldLoss > 0 ? "block" : statusName(c.status);
+                result.stacks = c.shieldLoss > 0 ? -c.shieldLoss : c.stacks; break;
+            case ::CoreIntentKind::Burrow: result.kind = IntentKind::Burrow; result.block = c.block; break;
             case ::CoreIntentKind::Stunned: result.kind = IntentKind::Stunned; break;
             case ::CoreIntentKind::Unknown: result.kind = IntentKind::Unknown; break;
             }

@@ -15,6 +15,7 @@ class TestContent final : public sts::BattleContentSource {
 public:
     bool validEncounter = true;
     bool gambler = false;
+    CoreEnemyKind enemyKind = CoreEnemyKind::Generic;
     std::vector<sts::Character> characters() const override {
         sts::Character c;
         c.id = gambler ? "lyanli" : "demo"; c.name = "Demo"; c.maxHp = 80; c.energy = 3;
@@ -67,6 +68,8 @@ public:
     sts::Pools rewardPools(const std::string&) const override { return {{"strike"}, {"guard"}}; }
     std::optional<std::vector<sts::CoreEncounterEnemy>> encounter(const sts::BattleInput&) const override {
         if (!validEncounter) return std::nullopt;
+        if (enemyKind != CoreEnemyKind::Generic)
+            return std::vector<sts::CoreEncounterEnemy>{{"Rule Enemy", 0, {}, enemyKind}};
         CoreEnemyIntent attack; attack.kind = CoreIntentKind::Attack; attack.damage = 8;
         CoreEnemyIntent defend; defend.kind = CoreIntentKind::Defend; defend.block = 4;
         return std::vector<sts::CoreEncounterEnemy>{{"Test Enemy", 24, {attack, defend}}};
@@ -289,5 +292,34 @@ void testSpecialAdapter() {
     v=g.battleView(); assert(v.player.block==5*count && v.energy==1 && v.revision==3);
     std::cout<<"Special cards through adapter PASS\n";
 }
-int main(){testSpecialAdapter();testChainAdapter();testRelicAdapter();
+void testRuleEnemyAdapter() {
+    auto s=std::make_shared<TestContent>(); sts::BattleGameData g(s);
+    s->enemyKind=CoreEnemyKind::RockBeast;
+    auto in=input(*s); in.hp=80; in.deck={"heavy"};
+    assert(g.beginBattle(in).code==Error::Ok);
+    auto v=g.battleView(); assert(v.enemies[0].maxHp==40);
+    assert(g.playCard(101,v.revision,find(v,"heavy"),1).code==Error::Ok);
+    v=g.battleView(); assert(v.enemies[0].hp==10 && v.enemies[0].intent->kind==sts::IntentKind::Burrow);
+    assert(v.enemies[0].intent->block==8 && v.enemies[0].persistentBlock==0);
+    assert(g.endTurn(101,v.revision).code==Error::Ok);
+    v=g.battleView(); assert(v.player.hp==80 && v.enemies[0].persistentBlock==8);
+    assert(g.abandonBattle(101).code==Error::Ok);
+    s->enemyKind=CoreEnemyKind::Slime; in=input(*s,102); in.hp=80; in.deck={"guard"};
+    assert(g.beginBattle(in).code==Error::Ok);
+    for(int n=0;n<4;++n) assert(g.endTurn(102,g.battleView().revision).code==Error::Ok);
+    v=g.battleView(); assert(v.enemies[0].intent->kind==sts::IntentKind::Debuff);
+    assert(v.enemies[0].intent->status=="block" && v.enemies[0].intent->stacks==-6);
+    assert(g.abandonBattle(102).code==Error::Ok);
+    s->enemyKind=CoreEnemyKind::Gatekeeper; in=input(*s,103); in.hp=80; in.deck={"heavy"};
+    assert(g.beginBattle(in).code==Error::Ok); v=g.battleView();
+    assert(g.playCard(103,v.revision,find(v,"heavy"),1).code==Error::Ok);
+    assert(g.endTurn(103,g.battleView().revision).code==Error::Ok); v=g.battleView();
+    assert(g.playCard(103,v.revision,find(v,"heavy"),1).code==Error::Ok);
+    v=g.battleView(); assert(v.enemies[0].hp==60 && v.enemies[0].intent->kind==sts::IntentKind::Stunned);
+    assert(g.endTurn(103,v.revision).code==Error::Ok); v=g.battleView(); assert(v.player.hp==70);
+    assert(g.endTurn(103,v.revision).code==Error::Ok); v=g.battleView();
+    assert(v.enemies[0].intent->damage==18 && v.enemies[0].intent->status=="vulnerable" && v.enemies[0].intent->stacks==2);
+    std::cout<<"Rule enemy adapter intent mapping PASS\n";
+}
+int main(){testRuleEnemyAdapter();testSpecialAdapter();testChainAdapter();testRelicAdapter();
     testPowerAdapter();testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}

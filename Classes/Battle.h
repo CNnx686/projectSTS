@@ -49,8 +49,10 @@ enum class PlayCardResult
 // Unknown 仅用作旧测试的无行动占位；特殊敌人机制以后扩展。
 enum class CoreIntentKind
 {
-    Attack, Defend, Buff, Debuff, Stunned, Unknown
+    Attack, Defend, Buff, Debuff, Stunned, Unknown, Burrow
 };
+
+enum class CoreEnemyKind { Generic, RockBeast, SkeletonMage, Slime, Gatekeeper };
 
 struct CoreEnemyIntent
 {
@@ -61,6 +63,7 @@ struct CoreEnemyIntent
     int stacks = 0;
     StatusType status = StatusType::Strength;
     int strengthCap = 4; // 测试增益的上限，可由内容配置指定
+    int shieldLoss = 0; // Debuff: 仅削减临时护盾；Attack 的 stacks 表示附加脆弱
 };
 
 // 将敌人及其意图循环保存在一起，避免两个数组下标不一致
@@ -69,6 +72,11 @@ struct EnemySlot
     std::unique_ptr<Combatant> unit;
     std::vector<CoreEnemyIntent> pattern;
     std::size_t intentIndex = 0;
+    CoreEnemyKind kind = CoreEnemyKind::Generic;
+    CoreEnemyIntent currentIntent;
+    bool hasBurrowed = false;
+    bool hasStunned = false;
+    int roarCount = 0;
 };
 
 // 玩家在本场战斗中的数据
@@ -179,7 +187,8 @@ public:
     // 创建战斗并保存随机种子
     explicit Battle(unsigned int seed = 0)
         : battleSeed_(seed), powerRng_(seed), relicRng_(seed ^ 0x9e3779b9u),
-        chainRng_(seed ^ 0x85ebca6bu), damageRng_(seed ^ 0xc2b2ae35u)
+        chainRng_(seed ^ 0x85ebca6bu), damageRng_(seed ^ 0xc2b2ae35u),
+        enemyRng_(seed ^ 0x27d4eb2fu)
     {
     }
 
@@ -347,7 +356,52 @@ public:
         {
             if (!isValidIntent(intent)) return false;
         }
-        enemies_.push_back({ std::move(enemy), std::move(pattern), 0 });
+        EnemySlot slot;
+        slot.unit = std::move(enemy);
+        slot.pattern = std::move(pattern);
+        enemies_.push_back(std::move(slot));
+        return true;
+    }
+
+    // 规则基准敌人；maxHp=0 采用默认生命，正数允许内容模块指定生命。
+    bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0)
+    {
+        if (phase_ != BattlePhase::NotStarted || maxHp < 0) return false;
+        std::vector<CoreEnemyIntent> pattern;
+        int hp = maxHp;
+        CoreEnemyIntent curse;
+        curse.kind = CoreIntentKind::Debuff;
+        curse.status = StatusType::Strength;
+        curse.stacks = -2;
+        CoreEnemyIntent roar;
+        roar.kind = CoreIntentKind::Buff;
+        roar.stacks = 2;
+        CoreEnemyIntent corrosion;
+        corrosion.kind = CoreIntentKind::Debuff;
+        corrosion.shieldLoss = 6;
+        switch (kind)
+        {
+        case CoreEnemyKind::RockBeast:
+            if (!hp) hp = 40;
+            pattern = { attackIntent(9), roar };
+            break;
+        case CoreEnemyKind::SkeletonMage:
+            if (!hp) hp = 24;
+            pattern = { curse, attackIntent(8), defendIntent(8), attackIntent(8) };
+            break;
+        case CoreEnemyKind::Slime:
+            if (!hp) hp = rollEnemy(17, 18);
+            pattern = { attackIntent(3, 2), attackIntent(3, 2), defendIntent(6),
+                       attackIntent(3, 2), corrosion };
+            break;
+        case CoreEnemyKind::Gatekeeper:
+            if (!hp) hp = 120;
+            pattern = { attackIntent(10), defendIntent(12), attackIntent(10), curse };
+            break;
+        default: return false;
+        }
+        if (!addEnemy(std::make_unique<Combatant>(hp), std::move(pattern))) return false;
+        enemies_.back().kind = kind;
         return true;
     }
 
@@ -357,7 +411,7 @@ public:
         const EnemySlot& enemy = enemies_.at(index);
         if (phase_ == BattlePhase::NotStarted || isFinished() ||
             !enemy.unit->isAlive()) return std::nullopt;
-        return enemy.pattern[enemy.intentIndex];
+        return enemy.currentIntent;
     }
 
     // 获取玩家数量
@@ -417,7 +471,8 @@ public:
                 for (auto& power : player.powers)
                     power->onBattleStart(*this, player.unit);
 
-        // 添加敌人时已将首个意图的下标设为 0
+        // 战斗开始确定数值，之后查询不消耗随机数。
+        for (auto& enemy : enemies_) refreshEnemyIntent(enemy);
 
         // 进入第一个完整回合
         turn_ = 1;
@@ -602,13 +657,29 @@ public:
             // 暂定敌人的自身回合开始也遵循清临时盾、结算中毒
             enemy.unit->clearBlock();
             enemy.unit->applyPoison();
+            updateSpecialIntent(enemy);
             checkBattleOutcome();
             if (isFinished()) return true;
             if (!enemy.unit->isAlive()) continue;
 
+            const auto executed = enemy.currentIntent.kind;
             executeEnemyIntent(enemy);
-            // 立即推进该敌人的意图，不等其他敌人
-            enemy.intentIndex = (enemy.intentIndex + 1) % enemy.pattern.size();
+            // 眩晕结束才切换下半场；遁地作为插入动作，不消耗原循环位置。
+            if (enemy.kind == CoreEnemyKind::Gatekeeper && executed == CoreIntentKind::Stunned)
+            {
+                CoreEnemyIntent heavy = attackIntent(18);
+                heavy.status = StatusType::Vulnerable;
+                heavy.stacks = 2;
+                CoreEnemyIntent curse;
+                curse.kind = CoreIntentKind::Debuff;
+                curse.status = StatusType::Strength;
+                curse.stacks = -2;
+                enemy.pattern = { attackIntent(10), heavy, defendIntent(12), attackIntent(10), heavy, curse };
+                enemy.intentIndex = 0;
+            }
+            else if (enemy.kind != CoreEnemyKind::RockBeast || executed != CoreIntentKind::Burrow)
+                enemy.intentIndex = (enemy.intentIndex + 1) % enemy.pattern.size();
+            refreshEnemyIntent(enemy);
             checkBattleOutcome();
             if (isFinished()) return true;
         }
@@ -633,23 +704,91 @@ public:
 
 private:
 
+    static CoreEnemyIntent attackIntent(int damage, int hits = 1)
+    {
+        CoreEnemyIntent i; i.kind = CoreIntentKind::Attack;
+        i.damage = damage; i.hits = hits; return i;
+    }
+    static CoreEnemyIntent defendIntent(int block)
+    {
+        CoreEnemyIntent i; i.kind = CoreIntentKind::Defend;
+        i.block = block; return i;
+    }
+    int rollEnemy(int low, int high)
+    {
+        std::uniform_int_distribution<int> roll(low, high);
+        return roll(enemyRng_);
+    }
+    // 阈值变化只替换特殊意图，不重抽普通随机数值。
+    void updateSpecialIntent(EnemySlot& enemy)
+    {
+        if (!enemy.unit->isAlive()) return;
+        if (enemy.kind == CoreEnemyKind::RockBeast && !enemy.hasBurrowed &&
+            10LL * enemy.unit->getHp() <= 3LL * enemy.unit->getMaxHp())
+        {
+            enemy.hasBurrowed = true;
+            enemy.currentIntent = {};
+            enemy.currentIntent.kind = CoreIntentKind::Burrow;
+            enemy.currentIntent.block = 8;
+        }
+        if (enemy.kind == CoreEnemyKind::Gatekeeper && !enemy.hasStunned &&
+            2LL * enemy.unit->getHp() <= enemy.unit->getMaxHp())
+        {
+            enemy.hasStunned = true;
+            enemy.currentIntent = {};
+            enemy.currentIntent.kind = CoreIntentKind::Stunned;
+        }
+    }
+    void refreshEnemyIntent(EnemySlot& enemy)
+    {
+        if (!enemy.unit->isAlive()) return;
+        auto i = enemy.pattern[enemy.intentIndex];
+        if (enemy.kind == CoreEnemyKind::RockBeast)
+        {
+            if (i.kind == CoreIntentKind::Buff && (enemy.roarCount >= 2 ||
+                enemy.unit->getStatus(StatusType::Strength) >= 4))
+                i = attackIntent(9);
+            if (i.kind == CoreIntentKind::Attack) i.damage = rollEnemy(9, 13);
+        }
+        else if (enemy.kind == CoreEnemyKind::SkeletonMage)
+        {
+            if (i.kind == CoreIntentKind::Debuff) i.stacks = rollEnemy(-2, -1);
+            if (i.kind == CoreIntentKind::Defend) i.block = rollEnemy(8, 11);
+        }
+        else if (enemy.kind == CoreEnemyKind::Slime && i.kind == CoreIntentKind::Defend)
+            i.block = rollEnemy(6, 9);
+        enemy.currentIntent = i;
+        updateSpecialIntent(enemy);
+    }
+    // 所有敌方伤害入口统一通知阈值，包含遗物、能力与随机伤害。
+    void dealUnitDamage(Combatant& target, int damage)
+    {
+        target.takeDamage(damage);
+        for (auto& enemy : enemies_)
+            if (enemy.unit.get() == &target) { updateSpecialIntent(enemy); break; }
+    }
+
     // 检查测试意图是否合法（正式 B 配置还需专项校验）
     static bool isValidIntent(const CoreEnemyIntent& intent)
     {
         switch (intent.kind)
         {
         case CoreIntentKind::Attack:
-            return intent.damage >= 0 && intent.hits > 0;
+            return intent.damage >= 0 && intent.hits > 0 && intent.shieldLoss == 0 &&
+                (intent.stacks == 0 || (intent.status == StatusType::Vulnerable && intent.stacks > 0));
         case CoreIntentKind::Defend:
             return intent.block >= 0;
         case CoreIntentKind::Buff:
             return intent.status == StatusType::Strength &&
                 intent.stacks >= 0 && intent.strengthCap >= 0;
         case CoreIntentKind::Debuff:
+            if (intent.shieldLoss != 0) return intent.shieldLoss > 0 && intent.stacks == 0;
             if (intent.status == StatusType::Strength) return intent.stacks <= 0;
             return (intent.status == StatusType::Weak ||
                 intent.status == StatusType::Vulnerable ||
                 intent.status == StatusType::Poison) && intent.stacks >= 0;
+        case CoreIntentKind::Burrow:
+            return intent.block >= 0;
         case CoreIntentKind::Stunned:
         case CoreIntentKind::Unknown:
             return true;
@@ -661,7 +800,7 @@ private:
     // 只执行已经显示的意图，不在执行时重新选择数值
     void executeEnemyIntent(EnemySlot& enemy)
     {
-        const CoreEnemyIntent& intent = enemy.pattern[enemy.intentIndex];
+        const CoreEnemyIntent intent = enemy.currentIntent;
         switch (intent.kind)
         {
         case CoreIntentKind::Attack:
@@ -678,12 +817,17 @@ private:
                 }
                 if (!anyoneAlive) break;
             }
+            // 重击先造成伤害，再给幸存者施加脆弱。
+            if (intent.stacks > 0)
+                for (auto& player : players_)
+                    if (player.unit.isAlive()) player.unit.addStatus(intent.status, intent.stacks);
             break;
         case CoreIntentKind::Defend:
             enemy.unit->addBlock(intent.block);
             break;
         case CoreIntentKind::Buff:
         {
+            if (enemy.kind == CoreEnemyKind::RockBeast) ++enemy.roarCount;
             // 力量增益有上限；不因达到上限而削减已有力量
             const int current = enemy.unit->getStatus(StatusType::Strength);
             const long long room = static_cast<long long>(intent.strengthCap) - current;
@@ -695,7 +839,19 @@ private:
         case CoreIntentKind::Debuff:
             for (auto& player : players_)
                 if (player.unit.isAlive())
-                    player.unit.addStatus(intent.status, intent.stacks);
+                {
+                    if (intent.shieldLoss > 0)
+                    {
+                        // 腐蚀不是伤害：只扣临时护盾，不改变 HP。
+                        const int remaining = (std::max)(0, player.unit.getBlock() - intent.shieldLoss);
+                        player.unit.clearBlock();
+                        player.unit.addBlock(remaining);
+                    }
+                    else player.unit.addStatus(intent.status, intent.stacks);
+                }
+            break;
+        case CoreIntentKind::Burrow:
+            enemy.unit->addPersistentBlock(intent.block);
             break;
         case CoreIntentKind::Stunned:
         case CoreIntentKind::Unknown:
@@ -850,7 +1006,7 @@ private:
             if (enemies_[i].unit->isAlive()) alive.push_back(i);
         if (alive.empty()) return;
         std::uniform_int_distribution<std::size_t> pick(0, alive.size() - 1);
-        enemies_[alive[pick(powerRng_)]].unit->takeDamage(amount);
+        dealUnitDamage(*enemies_[alive[pick(powerRng_)]].unit, amount);
     }
 
     bool hasLivingEnemy() const
@@ -890,7 +1046,7 @@ private:
             for (int i = 0; i < effect.times && target.isAlive(); ++i)
             {
                 int damage = calculateDamage(effect.value, attacker, target, multiplier);
-                target.takeDamage(damage);
+                dealUnitDamage(target, damage);
             }
             break;
         case EffectKind::ExecuteDamage:
@@ -898,7 +1054,7 @@ private:
             // 整数比较避免浮点误差和 int 乘法溢出；恰好30%不强化。
             const bool lowHp = 10LL * target.getHp() < 3LL * target.getMaxHp();
             const int base = lowHp ? effect.lowHpDamage : effect.value;
-            target.takeDamage(calculateDamage(base, attacker, target, multiplier));
+            dealUnitDamage(target, calculateDamage(base, attacker, target, multiplier));
             break;
         }
         case EffectKind::DamageRandom:
@@ -906,7 +1062,7 @@ private:
             // 暂定：随机基础伤害使用普通伤害公式，每次结算独立抽取。
             std::uniform_int_distribution<int> roll(0, effect.value);
             int base = roll(damageRng_);
-            target.takeDamage(calculateDamage(base, attacker, target, multiplier));
+            dealUnitDamage(target, calculateDamage(base, attacker, target, multiplier));
             break;
         }
         case EffectKind::Poison:
@@ -1063,6 +1219,7 @@ private:
     std::mt19937 relicRng_;
     std::mt19937 chainRng_;
     std::mt19937 damageRng_;
+    std::mt19937 enemyRng_;
 
     // 下一张卡牌的实例编号
     CardInstanceId nextInstanceId_ = 1;
@@ -1108,7 +1265,7 @@ inline void EmberRelic::onTurnEnd(Battle& battle, BattlePlayer& owner)
     if (!owner.unit.isAlive()) return;
     // 固定伤害经过两类护盾，不受力量/虚弱/脆弱或手套倍率影响。
     for (auto& enemy : battle.enemies_)
-        if (enemy.unit->isAlive()) enemy.unit->takeDamage(2);
+        if (enemy.unit->isAlive()) battle.dealUnitDamage(*enemy.unit, 2);
 }
 
 #endif  // PROJECTSTS_BATTLE_H_
