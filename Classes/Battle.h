@@ -1,0 +1,907 @@
+#ifndef PROJECTSTS_BATTLE_H_
+#define PROJECTSTS_BATTLE_H_
+
+#include "Card.h"
+#include "Combatant.h"
+#include "Deck.h"
+#include <cmath>
+#include <vector>
+#include <memory>
+#include <utility>
+#include <optional>
+#include <algorithm>
+
+// 战斗阶段
+enum class BattlePhase
+{
+    NotStarted,
+    PlayerTurn,
+    EnemyTurn,
+    Victory,
+    Defeat
+};
+
+// 战后结果：生命值用于下一场冒险战斗，不修改战斗现场
+struct CoreBattleOutcome
+{
+    bool won = false;
+    std::vector<int> playerHp;
+};
+
+// 出牌结果
+enum class PlayCardResult
+{
+    Success,
+    InvalidPhase,
+    InvalidPlayer,
+    NotYourTurn,
+    InvalidCard,
+    NotEnoughEnergy,
+    InvalidTarget,
+    InvalidCost,
+    UnsupportedCard
+};
+
+// 内核意图类型，与 sts::IntentKind 由未来适配器转换
+// Unknown 仅用作旧测试的无行动占位；特殊敌人机制以后扩展。
+enum class CoreIntentKind
+{
+    Attack, Defend, Buff, Debuff, Stunned, Unknown
+};
+
+struct CoreEnemyIntent
+{
+    CoreIntentKind kind = CoreIntentKind::Unknown;
+    int damage = 0;
+    int hits = 1;
+    int block = 0;
+    int stacks = 0;
+    StatusType status = StatusType::Strength;
+    int strengthCap = 4; // 测试增益的上限，可由内容配置指定
+};
+
+// 将敌人及其意图循环保存在一起，避免两个数组下标不一致
+struct EnemySlot
+{
+    std::unique_ptr<Combatant> unit;
+    std::vector<CoreEnemyIntent> pattern;
+    std::size_t intentIndex = 0;
+};
+
+// 玩家在本场战斗中的数据
+struct BattlePlayer
+{
+    Combatant unit;
+
+    Deck deck;
+
+    // 默认满血初始化，兼容原有接口
+    BattlePlayer(int maxHp,
+        const std::vector<Card>& initialDeck,
+        unsigned int seed,
+        CardInstanceId firstInstance = 1)
+        : BattlePlayer(maxHp, maxHp, initialDeck, seed, firstInstance)
+    {
+    }
+
+    // 指定最大生命和当前生命
+    BattlePlayer(int maxHp, int currentHp,
+        const std::vector<Card>& initialDeck,
+        unsigned int seed,
+        CardInstanceId firstInstance = 1)
+        : unit(maxHp, currentHp)
+    {
+        deck.initialize(initialDeck, seed, firstInstance);
+    }
+
+    // 获取当前能量
+    int getEnergy() const
+    {
+        return energy_;
+    }
+
+    // 重置每回合能量
+    void resetEnergy()
+    {
+        energy_ = 3;
+    }
+
+    // 清除本回合未使用的能量
+    void clearEnergy()
+    {
+        energy_ = 0;
+    }
+
+    // 获得额外能量
+    void gainEnergy(int amount)
+    {
+        if (amount <= 0)
+        {
+            return;
+        }
+
+        energy_ += amount;
+    }
+
+    // 判断是否有足够的能量
+    bool canAfford(int cost) const
+    {
+        return cost >= 0 && energy_ >= cost;
+    }
+
+    // 消耗能量
+    bool spendEnergy(int cost)
+    {
+        if (!canAfford(cost))
+        {
+            return false;
+        }
+
+        energy_ -= cost;
+
+        return true;
+    }
+
+private:
+
+    // 当前能量
+    int energy_ = 0;
+};
+
+class Battle
+{
+public:
+
+    // 创建战斗并保存随机种子
+    explicit Battle(unsigned int seed = 0)
+        : battleSeed_(seed)
+    {
+    }
+
+    // 获取当前战斗阶段
+    BattlePhase getPhase() const
+    {
+        return phase_;
+    }
+
+    // 获取当前回合数
+    int getTurn() const
+    {
+        return turn_;
+    }
+
+    // 判断战斗是否已经结束
+    bool isFinished() const
+    {
+        return phase_ == BattlePhase::Victory ||
+            phase_ == BattlePhase::Defeat;
+    }
+
+    // 纯判定函数：双方同时死亡时优先判负
+    static std::optional<BattlePhase> decideOutcome(
+        bool anyPlayerAlive, bool anyEnemyAlive)
+    {
+        if (!anyPlayerAlive) return BattlePhase::Defeat;
+        if (!anyEnemyAlive) return BattlePhase::Victory;
+        return std::nullopt;
+    }
+
+    // 只在战斗结束后提供结果；重复查询不会改变战斗状态
+    std::optional<CoreBattleOutcome> getOutcome() const
+    {
+        if (!isFinished()) return std::nullopt;
+
+        CoreBattleOutcome result;
+        result.won = phase_ == BattlePhase::Victory;
+        for (const auto& player : players_)
+        {
+            int hp = player.unit.getHp();
+            if (result.won && players_.size() == 2 && hp == 0)
+            {
+                // 战后复活：整数除法向下取整，至少 1 HP
+                hp = (std::max)(1, player.unit.getMaxHp() / 2);
+            }
+            result.playerHp.push_back(hp);
+        }
+        return result;
+    }
+
+    // 计算最终伤害
+    static int calculateDamage(
+        int baseDamage,
+        const Combatant& attacker,
+        const Combatant& defender,
+        double damageMultiplier = 1.0)
+    {
+        // 第一阶段：基础伤害加上力量
+        double damage = baseDamage
+            + attacker.getStatus(StatusType::Strength);
+
+        // 第二阶段：攻击方虚弱修正
+        if (attacker.getStatus(StatusType::Weak) > 0)
+        {
+            damage *= 0.75;
+        }
+
+        // 第三阶段：防守方脆弱修正
+        if (defender.getStatus(StatusType::Vulnerable) > 0)
+        {
+            damage *= 1.5;
+        }
+
+        // 第四阶段：额外伤害倍率
+        damage *= damageMultiplier;
+
+        // 第五阶段：向下取整
+        int result = static_cast<int>(std::floor(damage));
+
+        // 最终伤害最低为0
+        if (result < 0)
+        {
+            result = 0;
+        }
+
+        return result;
+    }
+
+    // 添加玩家：默认满血
+    bool addPlayer(int maxHp, const std::vector<Card>& initialDeck)
+    {
+        return addPlayer(maxHp, maxHp, initialDeck);
+    }
+
+    // 添加玩家：继承冒险剩余生命
+    bool addPlayer(int maxHp, int currentHp,
+        const std::vector<Card>& initialDeck)
+    {
+        if (phase_ != BattlePhase::NotStarted)
+        {
+            return false;
+        }
+
+        if (players_.size() >= 2 || maxHp <= 0 ||
+            currentHp <= 0 || currentHp > maxHp)
+        {
+            return false;
+        }
+
+        unsigned int seed = battleSeed_
+            + static_cast<unsigned int>(players_.size());
+
+        players_.emplace_back(maxHp, currentHp,
+            initialDeck, seed, nextInstanceId_);
+
+        nextInstanceId_ +=
+            static_cast<CardInstanceId>(initialDeck.size());
+
+        return true;
+    }
+
+    // 兼容原有测试：未配置意图的敌人不主动行动
+    bool addEnemy(std::unique_ptr<Combatant> enemy)
+    {
+        return addEnemy(std::move(enemy), { CoreEnemyIntent{} });
+    }
+
+    // 正常测试战斗：传入非空、已确定数值的意图循环
+    bool addEnemy(std::unique_ptr<Combatant> enemy,
+        std::vector<CoreEnemyIntent> pattern)
+    {
+        if (phase_ != BattlePhase::NotStarted ||
+            !enemy || !enemy->isAlive() || pattern.empty())
+        {
+            return false;
+        }
+        for (const auto& intent : pattern)
+        {
+            if (!isValidIntent(intent)) return false;
+        }
+        enemies_.push_back({ std::move(enemy), std::move(pattern), 0 });
+        return true;
+    }
+
+    // 返回当前已经决定的意图，不重新随机；死亡敌人没有意图
+    std::optional<CoreEnemyIntent> getEnemyIntent(int index) const
+    {
+        const EnemySlot& enemy = enemies_.at(index);
+        if (phase_ == BattlePhase::NotStarted || isFinished() ||
+            !enemy.unit->isAlive()) return std::nullopt;
+        return enemy.pattern[enemy.intentIndex];
+    }
+
+    // 获取玩家数量
+    int getPlayerCount() const
+    {
+        return static_cast<int>(players_.size());
+    }
+
+    // 获取敌人数量
+    int getEnemyCount() const
+    {
+        return static_cast<int>(enemies_.size());
+    }
+
+    // 获取当前行动玩家下标
+    int getCurrentPlayerIndex() const
+    {
+        return currentPlayerIndex_;
+    }
+
+    // 获取指定玩家
+    const BattlePlayer& getPlayer(int index) const
+    {
+        return players_.at(index);
+    }
+
+    // 获取指定敌人
+    const Combatant& getEnemy(int index) const
+    {
+        return *enemies_.at(index).unit;
+    }
+
+    // 正式开始战斗
+    bool startBattle()
+    {
+        // 防止重复启动战斗
+        if (phase_ != BattlePhase::NotStarted)
+        {
+            return false;
+        }
+
+        // 必须存在玩家和敌人
+        if (players_.empty() || enemies_.empty())
+        {
+            return false;
+        }
+
+        // TODO：触发所有 onBattleStart 钩子
+
+        // 添加敌人时已将首个意图的下标设为 0
+
+        // 进入第一个完整回合
+        turn_ = 1;
+
+        // 寻找第一名能够行动的玩家
+        for (int i = 0; i < getPlayerCount(); ++i)
+        {
+            if (startPlayerTurn(i))
+            {
+                return true;
+            }
+        }
+
+        // 如果所有玩家都无法行动，则战斗失败
+        phase_ = BattlePhase::Defeat;
+        currentPlayerIndex_ = -1;
+
+        return true;
+    }
+
+    // 玩家打出一张卡牌
+    PlayCardResult playCard(int playerIndex,
+        int handIndex,
+        int targetIndex = -1)
+    {
+        // 1-3. 检查战斗阶段、玩家和回合归属
+        PlayCardResult result = validateActor(playerIndex);
+        if (result != PlayCardResult::Success)
+        {
+            return result;
+        }
+        BattlePlayer& player = players_[playerIndex];
+
+        // 4. 检查手牌下标并复制卡牌定义
+        if (handIndex < 0 || handIndex >= player.deck.getHandCount())
+        {
+            return PlayCardResult::InvalidCard;
+        }
+        Card card = player.deck.getHand()[handIndex].card;
+
+        // 5. 检查费用是否合法
+        if (card.cost < 0)
+        {
+            return PlayCardResult::InvalidCost;
+        }
+
+        // 6. 检查能量
+        if (!player.canAfford(card.cost))
+        {
+            return PlayCardResult::NotEnoughEnergy;
+        }
+
+        // 7. 检查目标
+        if (!isValidTarget(card, targetIndex))
+        {
+            return PlayCardResult::InvalidTarget;
+        }
+
+        // 所有卡牌效果必须在扣能量前完成校验
+        if (!canResolveCard(card))
+        {
+            return PlayCardResult::UnsupportedCard;
+        }
+
+        // ======== 所有校验均已通过 ========
+        // 8. 将卡牌从手牌移入暂存位置
+        if (!player.deck.beginPlay(handIndex))
+        {
+            return PlayCardResult::InvalidPhase;
+        }
+
+        // 9. 扣除能量
+        player.spendEnergy(card.cost);
+
+        // 10. 结算卡牌效果
+        for (const CardEffect& effect : card.effects)
+        {
+            resolveEffect(player, card.target, targetIndex, effect);
+        }
+
+        // 11. 结算结束，转移卡牌
+        player.deck.finishPlay();
+
+        // TODO：触发 onCardPlayed 钩子
+        // TODO：记录战斗日志
+        // 基础胜负检查：完成本张牌全部结算后判定
+        checkBattleOutcome();
+        return PlayCardResult::Success;
+    }
+
+    // 根据卡牌实例编号出牌（供适配器调用）
+    PlayCardResult playCardByInstance(int playerIndex,
+        CardInstanceId instance, int targetIndex = -1)
+    {
+        PlayCardResult result = validateActor(playerIndex);
+        if (result != PlayCardResult::Success)
+        {
+            return result;
+        }
+
+        int handIndex = players_[playerIndex].deck.findHandIndex(instance);
+        if (handIndex == -1)
+        {
+            return PlayCardResult::InvalidCard;
+        }
+
+        return playCard(playerIndex, handIndex, targetIndex);
+    }
+
+    // 结束指定玩家的子回合
+    // 复用行动校验结果，便于适配器统一转换错误码
+    PlayCardResult endTurn(int playerIndex)
+    {
+        PlayCardResult result = validateActor(playerIndex);
+        if (result != PlayCardResult::Success)
+        {
+            return result;
+        }
+
+        BattlePlayer& player = players_[playerIndex];
+        if (player.deck.isResolving())
+        {
+            return PlayCardResult::InvalidPhase;
+        }
+
+        // 剩余手牌全部弃掉，包括未使用的能力牌
+        player.deck.discardHand();
+
+        // TODO：触发当前玩家的 onTurnEnd 钩子
+        player.clearEnergy();
+
+        // 当前子回合已经结束，暂时没有玩家可以操作
+        currentPlayerIndex_ = -1;
+        phase_ = BattlePhase::EnemyTurn;
+        checkBattleOutcome();
+        if (isFinished())
+        {
+            return PlayCardResult::Success;
+        }
+
+        // 寻找后续能够行动的玩家（死亡或中毒致死则跳过）
+        for (int i = playerIndex + 1; i < getPlayerCount(); ++i)
+        {
+            if (startPlayerTurn(i))
+            {
+                return PlayCardResult::Success;
+            }
+            checkBattleOutcome();
+            if (isFinished())
+            {
+                return PlayCardResult::Success;
+            }
+        }
+
+        // 没有后续玩家，保持 EnemyTurn；由房主/适配器调用 resolveEnemyTurn
+        return PlayCardResult::Success;
+    }
+
+    // 完整执行敌人阶段，并自动开启下一轮；仅允许在 EnemyTurn 调用
+    bool resolveEnemyTurn()
+    {
+        if (phase_ != BattlePhase::EnemyTurn) return false;
+        checkBattleOutcome();
+        if (isFinished()) return true;
+
+        for (auto& enemy : enemies_)
+        {
+            if (!enemy.unit->isAlive()) continue;
+
+            // 暂定敌人的自身回合开始也遵循清临时盾、结算中毒
+            enemy.unit->clearBlock();
+            enemy.unit->applyPoison();
+            checkBattleOutcome();
+            if (isFinished()) return true;
+            if (!enemy.unit->isAlive()) continue;
+
+            executeEnemyIntent(enemy);
+            // 立即推进该敌人的意图，不等其他敌人
+            enemy.intentIndex = (enemy.intentIndex + 1) % enemy.pattern.size();
+            checkBattleOutcome();
+            if (isFinished()) return true;
+        }
+
+        // 一个完整回合只清理一次状态
+        for (auto& player : players_)
+            if (player.unit.isAlive()) player.unit.reduceTurnEndStatuses();
+        for (auto& enemy : enemies_)
+            if (enemy.unit->isAlive()) enemy.unit->reduceTurnEndStatuses();
+
+        ++turn_;
+        for (int i = 0; i < getPlayerCount(); ++i)
+        {
+            if (startPlayerTurn(i)) return true;
+            checkBattleOutcome();
+            if (isFinished()) return true;
+        }
+        // 无存活行动者：防御性检查
+        checkBattleOutcome();
+        return true;
+    }
+
+private:
+
+    // 检查测试意图是否合法（正式 B 配置还需专项校验）
+    static bool isValidIntent(const CoreEnemyIntent& intent)
+    {
+        switch (intent.kind)
+        {
+        case CoreIntentKind::Attack:
+            return intent.damage >= 0 && intent.hits > 0;
+        case CoreIntentKind::Defend:
+            return intent.block >= 0;
+        case CoreIntentKind::Buff:
+            return intent.status == StatusType::Strength &&
+                intent.stacks >= 0 && intent.strengthCap >= 0;
+        case CoreIntentKind::Debuff:
+            if (intent.status == StatusType::Strength) return intent.stacks <= 0;
+            return (intent.status == StatusType::Weak ||
+                intent.status == StatusType::Vulnerable ||
+                intent.status == StatusType::Poison) && intent.stacks >= 0;
+        case CoreIntentKind::Stunned:
+        case CoreIntentKind::Unknown:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    // 只执行已经显示的意图，不在执行时重新选择数值
+    void executeEnemyIntent(EnemySlot& enemy)
+    {
+        const CoreEnemyIntent& intent = enemy.pattern[enemy.intentIndex];
+        switch (intent.kind)
+        {
+        case CoreIntentKind::Attack:
+            // 每一段分别命中所有存活玩家，各自计算护盾
+            for (int hit = 0; hit < intent.hits; ++hit)
+            {
+                bool anyoneAlive = false;
+                for (auto& player : players_)
+                {
+                    if (!player.unit.isAlive()) continue;
+                    int damage = calculateDamage(intent.damage, *enemy.unit, player.unit);
+                    player.unit.takeDamage(damage);
+                    if (player.unit.isAlive()) anyoneAlive = true;
+                }
+                if (!anyoneAlive) break;
+            }
+            break;
+        case CoreIntentKind::Defend:
+            enemy.unit->addBlock(intent.block);
+            break;
+        case CoreIntentKind::Buff:
+        {
+            // 力量增益有上限；不因达到上限而削减已有力量
+            const int current = enemy.unit->getStatus(StatusType::Strength);
+            const long long room = static_cast<long long>(intent.strengthCap) - current;
+            if (room > 0)
+                enemy.unit->addStatus(StatusType::Strength,
+                    static_cast<int>((std::min)(room, static_cast<long long>(intent.stacks))));
+            break;
+        }
+        case CoreIntentKind::Debuff:
+            for (auto& player : players_)
+                if (player.unit.isAlive())
+                    player.unit.addStatus(intent.status, intent.stacks);
+            break;
+        case CoreIntentKind::Stunned:
+        case CoreIntentKind::Unknown:
+            break;
+        }
+    }
+
+    // 共用的行动者校验，只读，不修改战斗状态
+    PlayCardResult validateActor(int playerIndex) const
+    {
+        if (phase_ != BattlePhase::PlayerTurn)
+        {
+            return PlayCardResult::InvalidPhase;
+        }
+        if (playerIndex < 0 || playerIndex >= getPlayerCount())
+        {
+            return PlayCardResult::InvalidPlayer;
+        }
+        if (players_[playerIndex].unit.getHp() <= 0)
+        {
+            return PlayCardResult::InvalidPlayer;
+        }
+        if (playerIndex != currentPlayerIndex_)
+        {
+            return PlayCardResult::NotYourTurn;
+        }
+        return PlayCardResult::Success;
+    }
+
+    // 检查卡牌目标是否合法
+    bool isValidTarget(const Card& card, int targetIndex) const
+    {
+        switch (card.target)
+        {
+        case TargetType::Enemy:
+            if (targetIndex < 0 || targetIndex >= getEnemyCount())
+            {
+                return false;
+            }
+            return enemies_[targetIndex].unit->getHp() > 0;
+
+        case TargetType::Self:
+        case TargetType::None:
+            return targetIndex == -1;
+
+        case TargetType::AllEnemies:
+            if (targetIndex != -1)
+            {
+                return false;
+            }
+            for (const auto& enemy : enemies_)
+            {
+                if (enemy.unit->getHp() > 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+
+        default:
+            return false;
+        }
+    }
+
+    // 检查本阶段支持的卡牌及效果参数（不修改状态）
+    bool canResolveCard(const Card& card) const
+    {
+        if ((card.type != CardType::Attack && card.type != CardType::Skill) ||
+            card.effects.empty())
+        {
+            return false;
+        }
+
+        const bool enemyTarget = card.target == TargetType::Enemy ||
+            card.target == TargetType::AllEnemies;
+
+        for (const CardEffect& effect : card.effects)
+        {
+            switch (effect.kind)
+            {
+            case EffectKind::Damage:
+                if (!enemyTarget || effect.value < 0 || effect.times <= 0)
+                    return false;
+                break;
+            case EffectKind::Poison:
+                if (!enemyTarget || effect.value < 0)
+                    return false;
+                break;
+            case EffectKind::Block:
+            case EffectKind::Draw:
+            case EffectKind::GainEnergy:
+                if (effect.value < 0)
+                    return false;
+                break;
+            case EffectKind::ApplyStatus:
+                switch (effect.status)
+                {
+                case StatusType::Strength:
+                    // 力量允许负数
+                    break;
+                case StatusType::Weak:
+                case StatusType::Vulnerable:
+                    if (effect.value < 0) return false;
+                    break;
+                default:
+                    // 中毒使用独立的 Poison 效果
+                    return false;
+                }
+                if (!enemyTarget && card.target != TargetType::Self)
+                    return false;
+                break;
+            default:
+                // AddPower、DamageRandom 等暂未支持
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // 对一个存活目标结算伤害或状态效果
+    void resolveTargetEffect(const Combatant& attacker,
+        Combatant& target,
+        const CardEffect& effect)
+    {
+        if (!target.isAlive()) return;
+
+        switch (effect.kind)
+        {
+        case EffectKind::Damage:
+            for (int i = 0; i < effect.times && target.isAlive(); ++i)
+            {
+                int damage = calculateDamage(effect.value, attacker, target);
+                target.takeDamage(damage);
+            }
+            break;
+        case EffectKind::Poison:
+            target.addStatus(StatusType::Poison, effect.value);
+            break;
+        case EffectKind::ApplyStatus:
+            target.addStatus(effect.status, effect.value);
+            break;
+        default:
+            break; // 其他效果由 resolveEffect 处理
+        }
+    }
+
+    // 结算单个效果：自身资源与目标效果分开处理
+    void resolveEffect(BattlePlayer& player, TargetType targetType,
+        int targetIndex, const CardEffect& effect)
+    {
+        switch (effect.kind)
+        {
+        case EffectKind::Block:
+            player.unit.addBlock(effect.value);
+            return;
+        case EffectKind::Draw:
+            player.deck.drawCards(effect.value);
+            return;
+        case EffectKind::GainEnergy:
+            player.gainEnergy(effect.value);
+            return;
+        case EffectKind::Damage:
+        case EffectKind::Poison:
+        case EffectKind::ApplyStatus:
+            break; // 继续处理目标
+        default:
+            return; // 入口校验已拒绝未支持的效果
+        }
+
+        switch (targetType)
+        {
+        case TargetType::Self:
+            resolveTargetEffect(player.unit, player.unit, effect);
+            break;
+        case TargetType::Enemy:
+            resolveTargetEffect(player.unit, *enemies_[targetIndex].unit, effect);
+            break;
+        case TargetType::AllEnemies:
+            for (auto& enemy : enemies_)
+            {
+                resolveTargetEffect(player.unit, *enemy.unit, effect);
+            }
+            break;
+        default:
+            break;
+        }
+    }
+
+    // 基础胜负检查：双方同时死亡时优先判负
+    void checkBattleOutcome()
+    {
+        if (phase_ == BattlePhase::NotStarted || isFinished()) return;
+        bool anyPlayerAlive = false;
+        for (const auto& player : players_)
+        {
+            if (player.unit.isAlive()) anyPlayerAlive = true;
+        }
+        bool anyEnemyAlive = false;
+        for (const auto& enemy : enemies_)
+        {
+            if (enemy.unit->isAlive()) anyEnemyAlive = true;
+        }
+        const auto outcome = decideOutcome(anyPlayerAlive, anyEnemyAlive);
+        if (outcome)
+        {
+            phase_ = *outcome;
+            currentPlayerIndex_ = -1;
+        }
+    }
+
+    // 开始指定玩家的回合
+    bool startPlayerTurn(int playerIndex)
+    {
+        // 检查玩家下标是否合法
+        if (playerIndex < 0 ||
+            playerIndex >= static_cast<int>(players_.size()))
+        {
+            return false;
+        }
+
+        // 获取当前玩家
+        BattlePlayer& player = players_[playerIndex];
+
+        // 已经死亡的玩家不能行动
+        if (player.unit.getHp() <= 0)
+        {
+            return false;
+        }
+
+        // 1. 清除临时护盾
+        player.unit.clearBlock();
+
+        // 2. 中毒扣血
+        // 3. 中毒层数减1
+        player.unit.applyPoison();
+
+        // 检查是否因中毒死亡
+        if (player.unit.getHp() <= 0)
+        {
+            return false;
+        }
+
+        // 4. 重置能量
+        player.resetEnergy();
+
+        // 5. TODO：触发 onTurnStart 钩子
+
+        // 6. 抽取5张卡牌
+        player.deck.drawCards(5);
+
+        // 更新当前行动玩家
+        currentPlayerIndex_ = playerIndex;
+
+        // 进入玩家出牌阶段
+        phase_ = BattlePhase::PlayerTurn;
+
+        return true;
+    }
+
+    // 当前战斗阶段
+    BattlePhase phase_ = BattlePhase::NotStarted;
+
+    // 当前回合数
+    int turn_ = 0;
+
+    // 所有玩家
+    std::vector<BattlePlayer> players_;
+
+    // 所有敌人
+    std::vector<EnemySlot> enemies_;
+
+    // 当前行动的玩家下标
+    int currentPlayerIndex_ = -1;
+
+    // 本场战斗的随机种子
+    unsigned int battleSeed_ = 0;
+
+    // 下一张卡牌的实例编号
+    CardInstanceId nextInstanceId_ = 1;
+};
+
+#endif  // PROJECTSTS_BATTLE_H_
