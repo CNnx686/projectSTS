@@ -15,6 +15,7 @@ class TestContent final : public sts::BattleContentSource {
 public:
     bool validEncounter = true;
     bool gambler = false;
+    bool passive = false;
     CoreEnemyKind enemyKind = CoreEnemyKind::Generic;
     std::vector<sts::Character> characters() const override {
         sts::Character c;
@@ -70,6 +71,7 @@ public:
         if (!validEncounter) return std::nullopt;
         if (enemyKind != CoreEnemyKind::Generic)
             return std::vector<sts::CoreEncounterEnemy>{{"Rule Enemy", 0, {}, enemyKind}};
+        if (passive) return std::vector<sts::CoreEncounterEnemy>{{"Idle", 999, {CoreEnemyIntent{}}}};
         CoreEnemyIntent attack; attack.kind = CoreIntentKind::Attack; attack.damage = 8;
         CoreEnemyIntent defend; defend.kind = CoreIntentKind::Defend; defend.block = 4;
         return std::vector<sts::CoreEncounterEnemy>{{"Test Enemy", 24, {attack, defend}}};
@@ -206,9 +208,9 @@ void testAbandon() {
     sts::RunState::issue(g,101); assert(g.beginBattle(input(*s)).code==Error::Stale);
     assert(g.beginBattle(input(*s,103)).code==Error::Ok);
     assert(g.eventsAfter(101,0).code==Error::Stale);
-    auto e=g.eventsAfter(103,0); assert(e.code==Error::Ok && e.events.empty() && e.nextCursor==0);
-    assert(g.eventsAfter(103,1).gap);
-    std::cout << "Abandon and empty log boundary PASS\n";
+    auto e=g.eventsAfter(103,0); assert(e.code==Error::Ok && !e.events.empty() && e.firstAvailable==1 && e.nextCursor==g.battleView().lastEventSeq);
+    assert(g.eventsAfter(103,e.nextCursor+1).gap);
+    std::cout << "Abandon and log reset PASS\n";
 }
 void testLowEnergy() {
     auto s=std::make_shared<TestContent>(); sts::BattleGameData g(s);
@@ -321,5 +323,31 @@ void testRuleEnemyAdapter() {
     assert(v.enemies[0].intent->damage==18 && v.enemies[0].intent->status=="vulnerable" && v.enemies[0].intent->stacks==2);
     std::cout<<"Rule enemy adapter intent mapping PASS\n";
 }
-int main(){testRuleEnemyAdapter();testSpecialAdapter();testChainAdapter();testRelicAdapter();
+void testEventCursor() {
+    auto s=std::make_shared<TestContent>(); s->passive=true; sts::BattleGameData g(s);
+    auto in=input(*s); in.deck={"guard"}; assert(g.beginBattle(in).code==Error::Ok);
+    auto initial=g.eventsAfter(101,0); assert(initial.firstAvailable==1 && initial.nextCursor>0);
+    for(auto& e:initial.events)assert(e.battleId==101&&e.revision==1);
+    assert(g.beginBattle(in).code==Error::Ok); assert(g.eventsAfter(101,0).nextCursor==initial.nextCursor);
+    auto v=g.battleView(); assert(g.playCard(101,v.revision,999,std::nullopt).code==Error::BadCard);
+    assert(g.eventsAfter(101,initial.nextCursor).events.empty());
+    assert(g.playCard(101,v.revision,find(v,"guard"),std::nullopt).code==Error::Ok);
+    auto delta=g.eventsAfter(101,initial.nextCursor); assert(delta.events.size()==2);
+    for(auto& e:delta.events)assert(e.revision==2&&e.battleId==101);
+    assert(delta.events[0].kind==sts::EventKind::CardPlayed&&delta.events[1].kind==sts::EventKind::Block);
+    assert(g.eventsAfter(101,delta.nextCursor).events.empty());
+    for(int i=0;i<50;++i)assert(g.endTurn(101,g.battleView().revision).code==Error::Ok);
+    auto full=g.eventsAfter(101,0); assert(full.gap&&full.events.size()==200&&full.firstAvailable>1);
+    assert(full.nextCursor==g.battleView().lastEventSeq);
+    assert(full.nextCursor-full.firstAvailable==199);
+    for(std::size_t i=0;i<full.events.size();++i)assert(full.events[i].sequence==full.firstAvailable+i);
+    assert(!g.eventsAfter(101,full.firstAvailable-1).gap);
+    assert(g.eventsAfter(101,full.firstAvailable-2).gap);
+    assert(g.eventsAfter(101,full.nextCursor+1).gap);
+    assert(g.eventsAfter(102,0).code==Error::Stale&&g.eventsAfter(102,0).events.empty());
+    assert(g.abandonBattle(101).code==Error::Ok); assert(g.beginBattle(input(*s,102)).code==Error::Ok);
+    assert(g.eventsAfter(102,0).firstAvailable==1);
+    std::cout<<"Event cursor, revisions, gap and reset PASS\n";
+}
+int main(){testEventCursor();testRuleEnemyAdapter();testSpecialAdapter();testChainAdapter();testRelicAdapter();
     testPowerAdapter();testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}

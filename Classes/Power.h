@@ -21,9 +21,7 @@ public:
 class Metallicize final : public Power {
 public:
     explicit Metallicize(int amount) : amount_(amount) {}
-    void onTurnEnd(Battle&, Combatant& owner) override {
-        owner.addBlock(amount_);
-    }
+    void onTurnEnd(Battle&, Combatant&) override;
     std::string describe() const override { return "½ðÊô»¯"; }
 private:
     int amount_;
@@ -32,9 +30,7 @@ private:
 class BloodRage final : public Power {
 public:
     explicit BloodRage(int amount) : amount_(amount) {}
-    void onTurnStart(Battle&, Combatant& owner) override {
-        owner.addStatus(StatusType::Strength, amount_);
-    }
+    void onTurnStart(Battle&, Combatant&) override;
     std::string describe() const override { return "ÑªÅ­"; }
 private:
     int amount_;

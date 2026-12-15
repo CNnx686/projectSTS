@@ -32,7 +32,7 @@ namespace sts {
         }
     };
 
-    // 单机基础战斗联调版。支持基础能力、五种遗物和莱恩利连锁；尚无正式战斗日志。
+    // 单机基础战斗联调版。支持基础能力、五种遗物和莱恩利连锁；提供战斗日志。
     class BattleGameData final : public GameData {
     public:
         explicit BattleGameData(std::shared_ptr<const BattleContentSource> source)
@@ -145,6 +145,7 @@ namespace sts {
             view.drawCount = p.deck.getDrawPileCount();
             view.discardCount = p.deck.getDiscardPileCount();
             view.exhaustCount = p.deck.getExhaustPileCount();
+            view.lastEventSeq = battle_->getEventLog().lastSequence();
             return view;
         }
 
@@ -159,6 +160,7 @@ namespace sts {
                     return { Error::BadTarget, "目标编号无效" };
                 targetIndex = *targetId - 1;
             }
+            battle_->setEventRevision(revision_ + 1);
             const auto result = translate(battle_->playCardByInstance(0, instance, targetIndex));
             if (result.code == Error::Ok) commitAction();
             return result;
@@ -167,6 +169,7 @@ namespace sts {
         Result endTurn(std::uint64_t id, std::uint64_t revision) override {
             const auto check = validateRequest(id, revision);
             if (check.code != Error::Ok) return check;
+            battle_->setEventRevision(revision_ + 1);
             const auto result = translate(battle_->endTurn(0));
             if (result.code != Error::Ok) return result;
             // 单次 UI 请求内完成敌人行动及下一回合的开始。
@@ -198,20 +201,50 @@ namespace sts {
             return {};
         }
 
-        // 尚无正式日志：不伪造 sequence 或事件。明确返回空窗口。
         EventBatch eventsAfter(std::uint64_t id, std::uint64_t lastSeen) const override {
             EventBatch batch;
             if (!battle_) return batch;
-            batch.battleId = input_.battleId;
-            batch.revision = revision_;
-            if (id == input_.battleId) {
-                batch.code = Error::Ok;
-                batch.gap = lastSeen != 0;
+            batch.battleId = input_.battleId; batch.revision = revision_;
+            if (id != input_.battleId) return batch;
+            batch.code = Error::Ok;
+            const auto& log = battle_->getEventLog();
+            const auto& entries = log.entries();
+            batch.nextCursor = log.lastSequence();
+            batch.firstAvailable = entries.empty() ? 0 : entries.front().sequence;
+            batch.gap = lastSeen > batch.nextCursor ||
+                (batch.firstAvailable > 0 && lastSeen < batch.firstAvailable - 1);
+            for (const auto& e : entries) {
+                if (!batch.gap && e.sequence <= lastSeen) continue;
+                BattleEvent out;
+                out.kind = toEventKind(e.kind); out.turn = e.turn;
+                out.actor = e.actor; out.target = e.target; out.value = e.value;
+                out.before = e.before; out.after = e.after; out.text = e.text; out.detail = e.detail;
+                out.battleId = id; out.revision = e.revision; out.sequence = e.sequence;
+                batch.events.push_back(std::move(out));
             }
             return batch;
         }
 
     private:
+        static EventKind toEventKind(::CoreEventKind kind) {
+            switch (kind) {
+            case ::CoreEventKind::TurnStart: return EventKind::TurnStart;
+            case ::CoreEventKind::TurnEnd: return EventKind::TurnEnd;
+            case ::CoreEventKind::CardPlayed: return EventKind::CardPlayed;
+            case ::CoreEventKind::Damage: return EventKind::Damage;
+            case ::CoreEventKind::Block: return EventKind::Block;
+            case ::CoreEventKind::Heal: return EventKind::Heal;
+            case ::CoreEventKind::StatusApplied: return EventKind::StatusApplied;
+            case ::CoreEventKind::StatusTick: return EventKind::StatusTick;
+            case ::CoreEventKind::RelicTriggered: return EventKind::RelicTriggered;
+            case ::CoreEventKind::PowerTriggered: return EventKind::PowerTriggered;
+            case ::CoreEventKind::ChainCast: return EventKind::ChainCast;
+            case ::CoreEventKind::Death: return EventKind::Death;
+            case ::CoreEventKind::Victory: return EventKind::Victory;
+            case ::CoreEventKind::Defeat: return EventKind::Defeat;
+            case ::CoreEventKind::System: return EventKind::System;
+            } return EventKind::System;
+        }
         void registerBattleId(std::uint64_t id) override {
             if (id) ids_.try_emplace(id, false);
         }

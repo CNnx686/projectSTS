@@ -6,6 +6,8 @@
 #include "Deck.h"
 #include "Power.h"
 #include "Relic.h"
+#include "BattleEvent.h"
+#include <sstream>
 #include <random>
 #include <cmath>
 #include <vector>
@@ -191,6 +193,10 @@ public:
         enemyRng_(seed ^ 0x27d4eb2fu)
     {
     }
+
+    // 适配器为同一个成功请求设置统一版本；非法请求不产生日志。
+    void setEventRevision(std::uint64_t revision) { eventRevision_ = revision; }
+    const BattleEventLog& getEventLog() const { return eventLog_; }
 
     // 获取当前战斗阶段
     BattlePhase getPhase() const
@@ -459,6 +465,7 @@ public:
             return false;
         }
 
+        turn_ = 1;
         // 遗物按获得顺序触发，然后触发已有能力。
         for (auto& player : players_)
             if (player.unit.isAlive())
@@ -489,6 +496,7 @@ public:
         // 如果所有玩家都无法行动，则战斗失败
         phase_ = BattlePhase::Defeat;
         currentPlayerIndex_ = -1;
+        emit(CoreEventKind::Defeat, -1, -1, 0, -1, -1, "战斗失败");
 
         return true;
     }
@@ -546,6 +554,8 @@ public:
 
         // 9. 扣除能量
         player.spendEnergy(card.cost);
+        emit(CoreEventKind::CardPlayed, unitId(player.unit), cardTargetId(player, card, targetIndex),
+            card.cost, -1, -1, "打出：" + card.name, card.id + "；消耗能量 " + std::to_string(card.cost));
 
         // 首次结算一定发生；仅技能牌可额外结算，始终只扣一次能量。
         resolveOnce(player, card, targetIndex);
@@ -559,7 +569,8 @@ public:
                     break;
                 std::bernoulli_distribution roll(player.effectiveChainChance());
                 if (!roll(chainRng_)) break;
-                // TODO: 记录每一次 ChainCast 事件（第40步）。
+                emit(CoreEventKind::ChainCast, unitId(player.unit), cardTargetId(player, card, targetIndex),
+                    chain + 1, -1, -1, "连锁施法：" + card.name);
                 resolveOnce(player, card, targetIndex);
             }
         }
@@ -607,6 +618,7 @@ public:
 
         // 剩余手牌全部弃掉，包括未使用的能力牌
         player.deck.discardHand();
+        emit(CoreEventKind::TurnEnd, unitId(player.unit), -1, 0, -1, -1, "玩家回合结束");
 
         // 每个存活玩家结束自己的子回合时触发其遗物一次。
         for (auto& relic : player.relics)
@@ -655,8 +667,9 @@ public:
             if (!enemy.unit->isAlive()) continue;
 
             // 暂定敌人的自身回合开始也遵循清临时盾、结算中毒
-            enemy.unit->clearBlock();
-            enemy.unit->applyPoison();
+            emit(CoreEventKind::TurnStart, unitId(*enemy.unit), -1, 0, -1, -1, "敌人行动开始");
+            changeBlock(*enemy.unit, 0, false, -1);
+            tickPoison(*enemy.unit);
             updateSpecialIntent(enemy);
             checkBattleOutcome();
             if (isFinished()) return true;
@@ -664,6 +677,7 @@ public:
 
             const auto executed = enemy.currentIntent.kind;
             executeEnemyIntent(enemy);
+            emit(CoreEventKind::TurnEnd, unitId(*enemy.unit), -1, 0, -1, -1, "敌人行动结束");
             // 眩晕结束才切换下半场；遁地作为插入动作，不消耗原循环位置。
             if (enemy.kind == CoreEnemyKind::Gatekeeper && executed == CoreIntentKind::Stunned)
             {
@@ -686,9 +700,9 @@ public:
 
         // 一个完整回合只清理一次状态
         for (auto& player : players_)
-            if (player.unit.isAlive()) player.unit.reduceTurnEndStatuses();
+            if (player.unit.isAlive()) decayStatuses(player.unit);
         for (auto& enemy : enemies_)
-            if (enemy.unit->isAlive()) enemy.unit->reduceTurnEndStatuses();
+            if (enemy.unit->isAlive()) decayStatuses(*enemy.unit);
 
         ++turn_;
         for (int i = 0; i < getPlayerCount(); ++i)
@@ -730,6 +744,7 @@ private:
             enemy.currentIntent = {};
             enemy.currentIntent.kind = CoreIntentKind::Burrow;
             enemy.currentIntent.block = 8;
+            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, "岩甲兽准备遁地");
         }
         if (enemy.kind == CoreEnemyKind::Gatekeeper && !enemy.hasStunned &&
             2LL * enemy.unit->getHp() <= enemy.unit->getMaxHp())
@@ -737,6 +752,7 @@ private:
             enemy.hasStunned = true;
             enemy.currentIntent = {};
             enemy.currentIntent.kind = CoreIntentKind::Stunned;
+            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, "首领进入眩晕");
         }
     }
     void refreshEnemyIntent(EnemySlot& enemy)
@@ -761,9 +777,88 @@ private:
         updateSpecialIntent(enemy);
     }
     // 所有敌方伤害入口统一通知阈值，包含遗物、能力与随机伤害。
-    void dealUnitDamage(Combatant& target, int damage)
+    int unitId(const Combatant& unit) const {
+        for (int i = 0; i < getPlayerCount(); ++i)
+            if (&players_[i].unit == &unit) return i == 0 ? 0 : getEnemyCount() + i;
+        for (int i = 0; i < getEnemyCount(); ++i)
+            if (enemies_[i].unit.get() == &unit) return i + 1;
+        return -1;
+    }
+    int cardTargetId(const BattlePlayer& player, const Card& card, int index) const {
+        if (card.target == TargetType::Self) return unitId(player.unit);
+        return card.target == TargetType::Enemy ? index + 1 : -1;
+    }
+    void emit(CoreEventKind kind, int actor, int target, int value, int before, int after,
+        std::string text, std::string detail = {}) {
+        CoreBattleEvent e;
+        e.kind = kind; e.turn = turn_; e.actor = actor; e.target = target;
+        e.value = value; e.before = before; e.after = after;
+        e.text = std::move(text); e.detail = std::move(detail); e.revision = eventRevision_;
+        eventLog_.push(std::move(e));
+    }
+    static std::string statusKey(StatusType type) {
+        switch (type) {
+        case StatusType::Poison: return "poison";
+        case StatusType::Strength: return "strength";
+        case StatusType::Weak: return "weak";
+        case StatusType::Vulnerable: return "vulnerable";
+        } return {};
+    }
+    void blockEvent(Combatant& target, int actor, int before, int after, bool persistent) {
+        if (before != after) emit(CoreEventKind::Block, actor, unitId(target), after - before,
+            before, after, persistent ? "持久护盾变化" : "临时护盾变化", persistent ? "persistentBlock" : "block");
+    }
+    void changeBlock(Combatant& target, int amount, bool add, int actor, bool persistent = false) {
+        int before = persistent ? target.getPersistentBlock() : target.getBlock();
+        if (persistent) target.addPersistentBlock(amount);
+        else if (add) target.addBlock(amount);
+        else { target.clearBlock(); target.addBlock(amount); }
+        blockEvent(target, actor, before, persistent ? target.getPersistentBlock() : target.getBlock(), persistent);
+    }
+    void statusEvent(Combatant& target, StatusType type, int before, int actor, CoreEventKind kind) {
+        int after = target.getStatus(type);
+        if (before != after) emit(kind, actor, unitId(target), after - before, before, after,
+            "状态变化：" + statusKey(type), statusKey(type));
+    }
+    void applyStatus(Combatant& target, StatusType type, int amount, int actor) {
+        int before = target.getStatus(type); target.addStatus(type, amount);
+        statusEvent(target, type, before, actor, CoreEventKind::StatusApplied);
+    }
+    void deathEvent(Combatant& target, int before, int actor) {
+        if (before > 0 && !target.isAlive()) emit(CoreEventKind::Death, actor, unitId(target), 0, before, 0, "单位死亡");
+    }
+    void tickPoison(Combatant& target) {
+        int before = target.getHp(), stacks = target.getStatus(StatusType::Poison);
+        target.applyPoison();
+        if (stacks > 0) emit(CoreEventKind::Damage, -1, unitId(target), before - target.getHp(),
+            before, target.getHp(), "中毒扣血", "poison; 绕过护盾; 层数 " + std::to_string(stacks));
+        statusEvent(target, StatusType::Poison, stacks, -1, CoreEventKind::StatusTick);
+        deathEvent(target, before, -1);
+    }
+    void decayStatuses(Combatant& target) {
+        int w = target.getStatus(StatusType::Weak), v = target.getStatus(StatusType::Vulnerable);
+        target.reduceTurnEndStatuses();
+        statusEvent(target, StatusType::Weak, w, -1, CoreEventKind::StatusTick);
+        statusEvent(target, StatusType::Vulnerable, v, -1, CoreEventKind::StatusTick);
+    }
+    void formulaDamage(int base, const Combatant& attacker, Combatant& target, double multiplier = 1.0) {
+        int damage = calculateDamage(base, attacker, target, multiplier);
+        std::ostringstream detail;
+        detail << "floor((" << base << " + " << attacker.getStatus(StatusType::Strength) << ") * "
+            << (attacker.getStatus(StatusType::Weak) > 0 ? 0.75 : 1.0) << " * "
+            << (target.getStatus(StatusType::Vulnerable) > 0 ? 1.5 : 1.0) << " * " << multiplier
+            << ") => " << damage << " (扣盾前)";
+        dealUnitDamage(target, damage, unitId(attacker), detail.str());
+    }
+    void dealUnitDamage(Combatant& target, int damage, int actor = -1, std::string detail = {})
     {
+        int hp = target.getHp(), block = target.getBlock(), persistent = target.getPersistentBlock();
         target.takeDamage(damage);
+        blockEvent(target, actor, block, target.getBlock(), false);
+        blockEvent(target, actor, persistent, target.getPersistentBlock(), true);
+        emit(CoreEventKind::Damage, actor, unitId(target), hp - target.getHp(), hp, target.getHp(),
+            "生命伤害", detail.empty() ? "固定伤害 " + std::to_string(damage) : std::move(detail));
+        deathEvent(target, hp, actor);
         for (auto& enemy : enemies_)
             if (enemy.unit.get() == &target) { updateSpecialIntent(enemy); break; }
     }
@@ -811,8 +906,7 @@ private:
                 for (auto& player : players_)
                 {
                     if (!player.unit.isAlive()) continue;
-                    int damage = calculateDamage(intent.damage, *enemy.unit, player.unit);
-                    player.unit.takeDamage(damage);
+                    formulaDamage(intent.damage, *enemy.unit, player.unit);
                     if (player.unit.isAlive()) anyoneAlive = true;
                 }
                 if (!anyoneAlive) break;
@@ -820,10 +914,10 @@ private:
             // 重击先造成伤害，再给幸存者施加脆弱。
             if (intent.stacks > 0)
                 for (auto& player : players_)
-                    if (player.unit.isAlive()) player.unit.addStatus(intent.status, intent.stacks);
+                    if (player.unit.isAlive()) applyStatus(player.unit, intent.status, intent.stacks, unitId(*enemy.unit));
             break;
         case CoreIntentKind::Defend:
-            enemy.unit->addBlock(intent.block);
+            changeBlock(*enemy.unit, intent.block, true, unitId(*enemy.unit));
             break;
         case CoreIntentKind::Buff:
         {
@@ -832,8 +926,8 @@ private:
             const int current = enemy.unit->getStatus(StatusType::Strength);
             const long long room = static_cast<long long>(intent.strengthCap) - current;
             if (room > 0)
-                enemy.unit->addStatus(StatusType::Strength,
-                    static_cast<int>((std::min)(room, static_cast<long long>(intent.stacks))));
+                applyStatus(*enemy.unit, StatusType::Strength,
+                    static_cast<int>((std::min)(room, static_cast<long long>(intent.stacks))), unitId(*enemy.unit));
             break;
         }
         case CoreIntentKind::Debuff:
@@ -844,14 +938,13 @@ private:
                     {
                         // 腐蚀不是伤害：只扣临时护盾，不改变 HP。
                         const int remaining = (std::max)(0, player.unit.getBlock() - intent.shieldLoss);
-                        player.unit.clearBlock();
-                        player.unit.addBlock(remaining);
+                        changeBlock(player.unit, remaining, false, unitId(*enemy.unit));
                     }
-                    else player.unit.addStatus(intent.status, intent.stacks);
+                    else applyStatus(player.unit, intent.status, intent.stacks, unitId(*enemy.unit));
                 }
             break;
         case CoreIntentKind::Burrow:
-            enemy.unit->addPersistentBlock(intent.block);
+            changeBlock(*enemy.unit, intent.block, true, unitId(*enemy.unit), true);
             break;
         case CoreIntentKind::Stunned:
         case CoreIntentKind::Unknown:
@@ -995,18 +1088,21 @@ public:
 
 private:
     friend class ThousandBlades;
+    friend class Metallicize;
+    friend class BloodRage;
+    friend class IronWallRelic;
     friend class VenomRelic;
     friend class EmberRelic;
     friend class StarPoker;
     // 固定附加伤害：仍经过护盾，不重复套用攻击牌倍率。
-    void dealPowerDamage(int amount)
+    void dealPowerDamage(int amount, int actor)
     {
         std::vector<std::size_t> alive;
         for (std::size_t i = 0; i < enemies_.size(); ++i)
             if (enemies_[i].unit->isAlive()) alive.push_back(i);
         if (alive.empty()) return;
         std::uniform_int_distribution<std::size_t> pick(0, alive.size() - 1);
-        dealUnitDamage(*enemies_[alive[pick(powerRng_)]].unit, amount);
+        dealUnitDamage(*enemies_[alive[pick(powerRng_)]].unit, amount, actor);
     }
 
     bool hasLivingEnemy() const
@@ -1020,8 +1116,12 @@ private:
     void resolveOnce(BattlePlayer& player, const Card& card, int targetIndex)
     {
         double multiplier = 1.0;
-        for (const auto& relic : player.relics)
-            multiplier *= relic->cardDamageMultiplier(card);
+        for (const auto& relic : player.relics) {
+            const double m = relic->cardDamageMultiplier(card);
+            if (m != 1.0) emit(CoreEventKind::RelicTriggered, unitId(player.unit), -1,
+                0, -1, -1, "老练手套触发", relic->id() + " x" + std::to_string(m));
+            multiplier *= m;
+        }
         for (const auto& effect : card.effects)
             resolveEffect(player, card.target, targetIndex, effect, multiplier);
         if (player.unit.isAlive())
@@ -1030,7 +1130,7 @@ private:
         if (player.unit.isAlive())
             for (auto& power : player.powers)
                 power->onCardPlayed(*this, player.unit, card);
-        // TODO: 记录本次独立出牌事件（第40步）。
+
     }
 
     // 对一个存活目标结算伤害或状态效果
@@ -1045,8 +1145,7 @@ private:
         case EffectKind::Damage:
             for (int i = 0; i < effect.times && target.isAlive(); ++i)
             {
-                int damage = calculateDamage(effect.value, attacker, target, multiplier);
-                dealUnitDamage(target, damage);
+                formulaDamage(effect.value, attacker, target, multiplier);
             }
             break;
         case EffectKind::ExecuteDamage:
@@ -1054,7 +1153,7 @@ private:
             // 整数比较避免浮点误差和 int 乘法溢出；恰好30%不强化。
             const bool lowHp = 10LL * target.getHp() < 3LL * target.getMaxHp();
             const int base = lowHp ? effect.lowHpDamage : effect.value;
-            dealUnitDamage(target, calculateDamage(base, attacker, target, multiplier));
+            formulaDamage(base, attacker, target, multiplier);
             break;
         }
         case EffectKind::DamageRandom:
@@ -1062,14 +1161,14 @@ private:
             // 暂定：随机基础伤害使用普通伤害公式，每次结算独立抽取。
             std::uniform_int_distribution<int> roll(0, effect.value);
             int base = roll(damageRng_);
-            dealUnitDamage(target, calculateDamage(base, attacker, target, multiplier));
+            formulaDamage(base, attacker, target, multiplier);
             break;
         }
         case EffectKind::Poison:
-            target.addStatus(StatusType::Poison, effect.value);
+            applyStatus(target, StatusType::Poison, effect.value, unitId(attacker));
             break;
         case EffectKind::ApplyStatus:
-            target.addStatus(effect.status, effect.value);
+            applyStatus(target, effect.status, effect.value, unitId(attacker));
             break;
         default:
             break; // 其他效果由 resolveEffect 处理
@@ -1083,16 +1182,18 @@ private:
         switch (effect.kind)
         {
         case EffectKind::Block:
-            player.unit.addBlock(effect.value);
+            changeBlock(player.unit, effect.value, true, unitId(player.unit));
             return;
         case EffectKind::Draw:
-            player.deck.drawCards(effect.value);
+            emit(CoreEventKind::System, unitId(player.unit), -1, player.deck.drawCards(effect.value), -1, -1, "抽牌");
             return;
         case EffectKind::GainEnergy:
             player.gainEnergy(effect.value);
+            emit(CoreEventKind::System, unitId(player.unit), -1, effect.value, -1, -1, "获得能量");
             return;
         case EffectKind::AddPower:
             player.powers.push_back(makePower(effect.powerId, effect.value));
+            emit(CoreEventKind::PowerTriggered, unitId(player.unit), unitId(player.unit), effect.value, -1, -1, "获得能力", effect.powerId);
             return;
         case EffectKind::Damage:
         case EffectKind::ExecuteDamage:
@@ -1142,6 +1243,8 @@ private:
         {
             phase_ = *outcome;
             currentPlayerIndex_ = -1;
+            emit(phase_ == BattlePhase::Victory ? CoreEventKind::Victory : CoreEventKind::Defeat,
+                -1, -1, 0, -1, -1, phase_ == BattlePhase::Victory ? "战斗胜利" : "战斗失败");
         }
     }
 
@@ -1165,11 +1268,12 @@ private:
         }
 
         // 1. 清除临时护盾
-        player.unit.clearBlock();
+        emit(CoreEventKind::TurnStart, unitId(player.unit), -1, 0, -1, -1, "玩家回合开始");
+        changeBlock(player.unit, 0, false, -1);
 
         // 2. 中毒扣血
         // 3. 中毒层数减1
-        player.unit.applyPoison();
+        tickPoison(player.unit);
 
         // 检查是否因中毒死亡
         if (player.unit.getHp() <= 0)
@@ -1179,6 +1283,7 @@ private:
 
         // 4. 重置能量
         player.resetEnergy();
+        emit(CoreEventKind::System, unitId(player.unit), -1, player.getEnergy(), -1, -1, "能量重置");
 
         // 5. 触发 onTurnStart 钩子
         for (auto& relic : player.relics)
@@ -1187,7 +1292,7 @@ private:
             power->onTurnStart(*this, player.unit);
 
         // 6. 抽取5张卡牌
-        player.deck.drawCards(5);
+        emit(CoreEventKind::System, unitId(player.unit), -1, player.deck.drawCards(5), -1, -1, "抽牌");
 
         // 更新当前行动玩家
         currentPlayerIndex_ = playerIndex;
@@ -1197,6 +1302,9 @@ private:
 
         return true;
     }
+
+    BattleEventLog eventLog_;
+    std::uint64_t eventRevision_ = 1;
 
     // 当前战斗阶段
     BattlePhase phase_ = BattlePhase::NotStarted;
@@ -1227,19 +1335,28 @@ private:
 
 inline void ThousandBlades::onCardPlayed(Battle& battle, Combatant& owner, const Card&)
 {
-    if (owner.isAlive()) battle.dealPowerDamage(amount_);
+    if (owner.isAlive() && battle.hasLivingEnemy()) {
+        battle.emit(CoreEventKind::PowerTriggered, battle.unitId(owner), -1, amount_, -1, -1, "千刃触发");
+        battle.dealPowerDamage(amount_, battle.unitId(owner));
+    }
 }
 
 // 依赖 BattlePlayer/Battle 完整定义的遗物函数放在此处。
-inline void IronWallRelic::onBattleStart(Battle&, BattlePlayer& owner)
+inline void IronWallRelic::onBattleStart(Battle& battle, BattlePlayer& owner)
 {
-    if (owner.unit.isAlive()) owner.unit.addBlock(6);
+    if (owner.unit.isAlive()) {
+        int actor = battle.unitId(owner.unit);
+        battle.emit(CoreEventKind::RelicTriggered, actor, actor, 6, -1, -1, "铁壁触发", id());
+        battle.changeBlock(owner.unit, 6, true, actor);
+    }
 }
 inline void StarPoker::onTurnStart(Battle& battle, BattlePlayer& owner)
 {
     if (!owner.unit.isAlive()) return;
     std::uniform_int_distribution<int> roll(0, 2);
-    owner.gainEnergy(roll(battle.relicRng_));
+    int bonus = roll(battle.relicRng_);
+    owner.gainEnergy(bonus);
+    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(owner.unit), bonus, -1, -1, "星空扑克牌触发", id());
 }
 inline void VenomRelic::onCardPlayed(Battle& battle, BattlePlayer& owner,
     const Card& card, int targetIndex)
@@ -1253,19 +1370,37 @@ inline void VenomRelic::onCardPlayed(Battle& battle, BattlePlayer& owner,
     if (card.target == TargetType::Enemy && targetIndex >= 0 &&
         targetIndex < battle.getEnemyCount()) {
         auto& unit = *battle.enemies_[targetIndex].unit;
-        if (unit.isAlive()) unit.addStatus(StatusType::Poison, 1);
+        if (unit.isAlive()) {
+            battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(unit), 1, -1, -1, "淬毒触发", id());
+            battle.applyStatus(unit, StatusType::Poison, 1, battle.unitId(owner.unit));
+        }
     }
     else if (card.target == TargetType::AllEnemies) {
         for (auto& enemy : battle.enemies_)
-            if (enemy.unit->isAlive()) enemy.unit->addStatus(StatusType::Poison, 1);
+            if (enemy.unit->isAlive()) {
+                battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(*enemy.unit), 1, -1, -1, "淬毒触发", id());
+                battle.applyStatus(*enemy.unit, StatusType::Poison, 1, battle.unitId(owner.unit));
+            }
     }
 }
 inline void EmberRelic::onTurnEnd(Battle& battle, BattlePlayer& owner)
 {
     if (!owner.unit.isAlive()) return;
     // 固定伤害经过两类护盾，不受力量/虚弱/脆弱或手套倍率影响。
+    if (!battle.hasLivingEnemy()) return;
+    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), -1, 2, -1, -1, "余烬触发", id());
     for (auto& enemy : battle.enemies_)
-        if (enemy.unit->isAlive()) battle.dealUnitDamage(*enemy.unit, 2);
+        if (enemy.unit->isAlive()) battle.dealUnitDamage(*enemy.unit, 2, battle.unitId(owner.unit));
 }
 
+inline void Metallicize::onTurnEnd(Battle& battle, Combatant& owner) {
+    int actor = battle.unitId(owner);
+    battle.emit(CoreEventKind::PowerTriggered, actor, actor, amount_, -1, -1, "金属化触发");
+    battle.changeBlock(owner, amount_, true, actor);
+}
+inline void BloodRage::onTurnStart(Battle& battle, Combatant& owner) {
+    int actor = battle.unitId(owner);
+    battle.emit(CoreEventKind::PowerTriggered, actor, actor, amount_, -1, -1, "血怒触发");
+    battle.applyStatus(owner, StatusType::Strength, amount_, actor);
+}
 #endif  // PROJECTSTS_BATTLE_H_

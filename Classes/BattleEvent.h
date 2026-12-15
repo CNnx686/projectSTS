@@ -1,0 +1,30 @@
+#pragma once
+#include <cstdint>
+#include <deque>
+#include <string>
+#include <utility>
+
+enum class CoreEventKind { TurnStart, TurnEnd, CardPlayed, Damage, Block, Heal,
+    StatusApplied, StatusTick, RelicTriggered, PowerTriggered, ChainCast, Death,
+    Victory, Defeat, System };
+struct CoreBattleEvent {
+    CoreEventKind kind = CoreEventKind::System;
+    int turn = 0, actor = -1, target = -1, value = 0, before = -1, after = -1;
+    std::string text, detail;
+    std::uint64_t revision = 0, sequence = 0;
+};
+class BattleEventLog {
+public:
+    static constexpr std::size_t Capacity = 200;
+    void push(CoreBattleEvent e) {
+        e.sequence = lastSequence_ + 1;
+        events_.push_back(std::move(e));
+        ++lastSequence_;
+        if (events_.size() > Capacity) events_.pop_front();
+    }
+    const std::deque<CoreBattleEvent>& entries() const { return events_; }
+    std::uint64_t lastSequence() const { return lastSequence_; }
+private:
+    std::deque<CoreBattleEvent> events_;
+    std::uint64_t lastSequence_ = 0;
+};
