@@ -226,6 +226,7 @@ namespace sts {
         }
 
     private:
+        friend class CoopBattleHost; // 共用纯转换函数，不访问单机战斗实例
         static EventKind toEventKind(::CoreEventKind kind) {
             switch (kind) {
             case ::CoreEventKind::TurnStart: return EventKind::TurnStart;

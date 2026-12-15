@@ -1,0 +1,194 @@
+#pragma once
+#include "BattleGameData.h"
+#include <array>
+#include <set>
+
+namespace sts {
+// A 模块本地接口草案，不是 D 的网络消息格式。角色、遭遇与种子由房主确定。
+struct CoopBattleInput {
+    std::uint64_t battleId = 0;
+    int nodeId = 0;
+    NodeKind kind = NodeKind::Fight;
+    std::array<std::string, 2> characterIds;
+    std::uint32_t seed = 0;
+};
+struct CoopPlayerView {
+    int slot = -1; // 行动归属：0=房主，1=来宾；与 Unit.id 不同
+    Unit unit;
+    int energy = 0;
+    std::vector<HandCard> hand;
+    int drawCount = 0, discardCount = 0, exhaustCount = 0;
+};
+struct CoopBattleSnapshot {
+    std::uint64_t battleId = 0, revision = 0, lastEventSeq = 0;
+    int turn = 0, activeSlot = -1;
+    ::BattlePhase phase = ::BattlePhase::NotStarted;
+    std::array<CoopPlayerView, 2> players;
+    std::vector<Unit> enemies;
+};
+struct CoopBattleOutcome {
+    std::uint64_t battleId = 0;
+    bool won = false;
+    std::array<int, 2> hp{}; // 战后生命，可能包含复活
+};
+
+// 仅房主创建；所有调用必须在同一个房主结算线程串行执行。
+class CoopBattleHost final {
+public:
+    explicit CoopBattleHost(std::shared_ptr<const BattleContentSource> source)
+        : source_(std::move(source)) {
+        if (!source_) throw std::invalid_argument("Missing content source");
+    }
+    Result beginBattle(const CoopBattleInput& in) {
+        if (!in.battleId || (usedIds_.count(in.battleId) &&
+            (!battle_ || battle_->isFinished() || input_.battleId != in.battleId)))
+            return {Error::Stale, "无效或已结束的战斗编号"};
+        if (battle_ && !battle_->isFinished()) {
+            if (in.battleId != input_.battleId) return {Error::WrongPhase, "上一场尚未结束"};
+            return sameInput(in, input_) ? Result{} : Result{Error::Stale, "开战输入已变化"};
+        }
+        if (in.kind != NodeKind::Fight && in.kind != NodeKind::Elite && in.kind != NodeKind::Boss)
+            return {Error::WrongPhase, "不是战斗节点"};
+        try {
+            auto catalog = source_->characters();
+            std::array<Character, 2> selected;
+            auto candidate = std::make_unique<::Battle>(in.seed);
+            for (int slot = 0; slot < 2; ++slot) {
+                auto it = std::find_if(catalog.begin(), catalog.end(), [&](const Character& c) {
+                    return c.id == in.characterIds[slot];
+                });
+                if (it == catalog.end() || it->maxHp <= 0 || it->energy != 3 || it->deck.empty())
+                    return {Error::BadCharacter, "角色或初始牌组配置错误"};
+                selected[slot] = *it;
+                std::vector<::Card> deck;
+                for (const auto& id : it->deck) {
+                    auto c = source_->coreCard(id);
+                    auto display = source_->card(id);
+                    if (!c || !display || c->id != id || display->id != id || c->cost != display->cost ||
+                        !BattleGameData::supported(*c) || !BattleGameData::sameTypeAndTarget(*c,*display))
+                        return {Error::BadCard, "初始牌组存在无效卡牌：" + id};
+                    deck.push_back(*c);
+                }
+                if (!candidate->addPlayer(it->maxHp, deck)) return {Error::BadCharacter,"创建玩家失败"};
+                if (it->id == "lyanli" && !candidate->configureChainCast(slot,0.6,3))
+                    return {Error::BadCharacter,"配置连锁失败"};
+                for (const auto& id : it->relics)
+                    if (!candidate->addRelic(slot,id)) return {Error::BadResult,"无效或重复遗物："+id};
+            }
+            // 现有内容源是单机输入契约，临时以房主角色查询遭遇；D/B 需确认联机选敌接口。
+            BattleInput encounterInput;
+            encounterInput.battleId=in.battleId; encounterInput.nodeId=in.nodeId;
+            encounterInput.kind=in.kind; encounterInput.seed=in.seed;
+            encounterInput.character=selected[0]; encounterInput.hp=selected[0].maxHp;
+            encounterInput.deck=selected[0].deck; encounterInput.relics=selected[0].relics;
+            auto enemies=source_->encounter(encounterInput);
+            if (!enemies || enemies->empty() || enemies->size() > static_cast<std::size_t>((std::numeric_limits<int>::max)()-2))
+                return {Error::BadResult,"敌人遭遇无效"};
+            std::vector<std::string> names;
+            for (const auto& e : *enemies) {
+                bool added=false;
+                if (e.kind==::CoreEnemyKind::Generic) {
+                    const auto hp=::Battle::coopEnemyHp(e.maxHp);
+                    added=hp && !e.pattern.empty() && candidate->addEnemy(std::make_unique<::Combatant>(*hp),e.pattern);
+                } else {
+                    added=e.pattern.empty() && candidate->addRuleEnemy(e.kind,e.maxHp,true);
+                }
+                if (!added) return {Error::BadResult,"敌人配置错误"};
+                names.push_back(e.name);
+            }
+            if (!candidate->startBattle()) return {Error::BadResult,"开战失败"};
+            CoopBattleInput saved=in;
+            // 开战成功后才替换旧战斗；已使用 ID 保留，禁止重用。
+            usedIds_.insert(in.battleId);
+            input_=std::move(saved); enemyNames_=std::move(names); battle_=std::move(candidate); revision_=1;
+            return {};
+        } catch (const std::exception&) { return {Error::BadResult,"初始化失败"}; }
+    }
+    CoopBattleSnapshot snapshot() const {
+        CoopBattleSnapshot out;
+        if (!battle_) return out;
+        out.battleId=input_.battleId; out.revision=revision_; out.turn=battle_->getTurn();
+        out.activeSlot=battle_->getCurrentPlayerIndex(); out.phase=battle_->getPhase();
+        out.lastEventSeq=battle_->getEventLog().lastSequence();
+        for (int i=0;i<2;++i) {
+            auto& view=out.players[i]; const auto& p=battle_->getPlayer(i);
+            view.slot=i;
+            view.unit=BattleGameData::toUnit(p.unit,i==0?0:battle_->getEnemyCount()+1,i==0?"玩家1":"玩家2");
+            view.energy=p.getEnergy();
+            for (const auto& c:p.deck.getHand()) view.hand.push_back({c.instance,c.card.id});
+            view.drawCount=p.deck.getDrawPileCount(); view.discardCount=p.deck.getDiscardPileCount();
+            view.exhaustCount=p.deck.getExhaustPileCount();
+        }
+        for (int i=0;i<battle_->getEnemyCount();++i) {
+            auto u=BattleGameData::toUnit(battle_->getEnemy(i),i+1,enemyNames_.at(i));
+            auto intent=battle_->getEnemyIntent(i); if(intent) u.intent=BattleGameData::toIntent(*intent);
+            out.enemies.push_back(std::move(u));
+        }
+        return out;
+    }
+    // slot 必须由 D 根据连接身份传入，不能信任客户端消息中的 slot。
+    Result playCard(int slot, std::uint64_t id, std::uint64_t revision,
+                    CardInstanceId instance, std::optional<int> targetId) {
+        auto check=validate(slot,id,revision); if(check.code!=Error::Ok) return check;
+        if (targetId && (*targetId<=0 || *targetId>battle_->getEnemyCount()))
+            return {Error::BadTarget,"无效敌人编号"};
+        battle_->setEventRevision(revision_+1);
+        auto result=BattleGameData::translate(battle_->playCardByInstance(slot,instance,targetId?*targetId-1:-1));
+        if (result.code==Error::Ok) ++revision_;
+        return result;
+    }
+    Result endTurn(int slot,std::uint64_t id,std::uint64_t revision) {
+        auto check=validate(slot,id,revision); if(check.code!=Error::Ok) return check;
+        battle_->setEventRevision(revision_+1);
+        auto result=BattleGameData::translate(battle_->endTurn(slot));
+        if(result.code!=Error::Ok) return result;
+        if(battle_->getPhase()==::BattlePhase::EnemyTurn) battle_->resolveEnemyTurn();
+        ++revision_; return {};
+    }
+    EventBatch eventsAfter(std::uint64_t id,std::uint64_t lastSeen) const {
+        EventBatch batch;
+        if(!battle_) return batch;
+        batch.battleId=input_.battleId; batch.revision=revision_;
+        if(id!=input_.battleId) return batch;
+        batch.code=Error::Ok;
+        const auto& log=battle_->getEventLog(); const auto& entries=log.entries();
+        batch.nextCursor=log.lastSequence(); batch.firstAvailable=entries.empty()?0:entries.front().sequence;
+        batch.gap=lastSeen>batch.nextCursor || (batch.firstAvailable>0 && lastSeen<batch.firstAvailable-1);
+        for(const auto& e:entries) {
+            if(!batch.gap && e.sequence<=lastSeen) continue;
+            BattleEvent v; v.kind=BattleGameData::toEventKind(e.kind); v.turn=e.turn;
+            v.actor=e.actor; v.target=e.target; v.value=e.value; v.before=e.before; v.after=e.after;
+            v.text=e.text; v.detail=e.detail; v.battleId=id; v.revision=e.revision; v.sequence=e.sequence;
+            batch.events.push_back(std::move(v));
+        }
+        return batch;
+    }
+    std::optional<CoopBattleOutcome> outcome() const {
+        if(!battle_) return std::nullopt;
+        auto result=battle_->getOutcome(); if(!result) return std::nullopt;
+        return CoopBattleOutcome{input_.battleId,result->won,{result->playerHp.at(0),result->playerHp.at(1)}};
+    }
+    // 断线/退出：销毁本场战斗，不产生胜负奖励或存档。
+    Result abandonBattle(std::uint64_t id) {
+        if(!battle_ || input_.battleId!=id || battle_->isFinished()) return {Error::Stale,"无可放弃的战斗"};
+        battle_.reset(); input_={}; revision_=0; enemyNames_.clear(); return {};
+    }
+private:
+    static bool sameInput(const CoopBattleInput& a,const CoopBattleInput& b) {
+        return a.battleId==b.battleId && a.nodeId==b.nodeId && a.kind==b.kind && a.characterIds==b.characterIds && a.seed==b.seed;
+    }
+    Result validate(int slot,std::uint64_t id,std::uint64_t revision) const {
+        if(!battle_ || id!=input_.battleId || revision!=revision_) return {Error::Stale,"战斗或版本过期"};
+        if(battle_->getPhase()!=::BattlePhase::PlayerTurn) return {Error::WrongPhase,"当前不能操作"};
+        if(slot<0 || slot>=2 || slot!=battle_->getCurrentPlayerIndex()) return {Error::WrongActor,"不是你的回合"};
+        if(revision_==(std::numeric_limits<std::uint64_t>::max)()) return {Error::BadResult,"版本号已达上限"};
+        return {};
+    }
+    std::shared_ptr<const BattleContentSource> source_;
+    std::unique_ptr<::Battle> battle_;
+    CoopBattleInput input_;
+    std::vector<std::string> enemyNames_;
+    std::uint64_t revision_=0;
+    std::set<std::uint64_t> usedIds_; // 保存所有成功开战过的 ID
+};
+} // namespace sts

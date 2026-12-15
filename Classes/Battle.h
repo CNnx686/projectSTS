@@ -14,6 +14,7 @@
 #include <memory>
 #include <utility>
 #include <optional>
+#include <limits>
 #include <algorithm>
 
 // 战斗阶段
@@ -369,10 +370,19 @@ public:
         return true;
     }
 
+    // 双人生命倍率 1.8，四舍五入到整数；不改变攻击力或护盾。
+    static std::optional<int> coopEnemyHp(int hp) {
+        if (hp <= 0) return std::nullopt;
+        const long long scaled = (9LL * hp + 2) / 5;
+        if (scaled > (std::numeric_limits<int>::max)()) return std::nullopt;
+        return static_cast<int>(scaled);
+    }
+
     // 规则基准敌人；maxHp=0 采用默认生命，正数允许内容模块指定生命。
-    bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0)
+    bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false)
     {
-        if (phase_ != BattlePhase::NotStarted || maxHp < 0) return false;
+        if (phase_ != BattlePhase::NotStarted || maxHp < 0 ||
+            (coopScale && getPlayerCount() != 2)) return false;
         std::vector<CoreEnemyIntent> pattern;
         int hp = maxHp;
         CoreEnemyIntent curse;
@@ -405,6 +415,11 @@ public:
             pattern = { attackIntent(10), defendIntent(12), attackIntent(10), curse };
             break;
         default: return false;
+        }
+        if (coopScale) {
+            const auto scaled = coopEnemyHp(hp);
+            if (!scaled) return false;
+            hp = *scaled;
         }
         if (!addEnemy(std::make_unique<Combatant>(hp), std::move(pattern))) return false;
         enemies_.back().kind = kind;
