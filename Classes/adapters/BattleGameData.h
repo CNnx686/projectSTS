@@ -10,307 +10,290 @@
 
 namespace sts {
 
-// ä¸´æ—¶è”è°ƒè¾¹ç•Œï¼šä¸æ˜¯ B å·²ç»ç¡®è®¤çš„æ­£å¼æ¥å£ã€‚
-struct CoreEncounterEnemy {
-    std::string name;
-    int maxHp = 0;
-    std::vector<::CoreEnemyIntent> pattern;
-};
+    // ÁÙÊ±Áªµ÷±ß½ç£º²»ÊÇ B ÒÑ¾­È·ÈÏµÄÕıÊ½½Ó¿Ú¡£
+    struct CoreEncounterEnemy {
+        std::string name;
+        int maxHp = 0;
+        std::vector<::CoreEnemyIntent> pattern;
+    };
 
-class BattleContentSource {
-public:
-    virtual ~BattleContentSource() = default;
-    virtual std::vector<Character> characters() const = 0;
-    virtual std::optional<Card> card(const CardId&) const = 0;
-    virtual Pools rewardPools(const std::string&) const = 0;
-    virtual std::optional<::Card> coreCard(const CardId&) const = 0;
-    virtual std::optional<std::vector<CoreEncounterEnemy>> encounter(
-        const BattleInput&) const = 0;
-    virtual std::optional<std::string> relicName(const std::string&) const {
-        return std::nullopt;
-    }
-};
-
-// å•æœºåŸºç¡€æˆ˜æ–—è”è°ƒç‰ˆã€‚ä¸å®ç°é—ç‰©ã€èƒ½åŠ›ã€éšæœºæœºåˆ¶åŠæ­£å¼æˆ˜æ–—æ—¥å¿—ã€‚
-class BattleGameData final : public GameData {
-public:
-    explicit BattleGameData(std::shared_ptr<const BattleContentSource> source)
-        : source_(std::move(source)) {
-        if (!source_) throw std::invalid_argument("Missing content source");
-    }
-
-    std::vector<Character> characters() const override { return source_->characters(); }
-    std::optional<Card> card(const CardId& id) const override { return source_->card(id); }
-    Pools rewardPools(const std::string& id) const override { return source_->rewardPools(id); }
-    std::optional<std::string> relicName(const std::string& id) const override {
-        return source_->relicName(id);
-    }
-
-    Result beginBattle(const BattleInput& in) override {
-        if (!in.battleId || isRetired(in.battleId))
-            return {Error::Stale, "æˆ˜æ–—ç¼–å·æ— æ•ˆæˆ–å·²ç»“æŸ"};
-        if (battle_ && !battle_->isFinished()) {
-            if (input_.battleId == in.battleId) {
-                if (sameInput(input_, in)) return {};
-                return {Error::Stale, "åŒä¸€æˆ˜æ–—ç¼–å·çš„è¾“å…¥å‘ç”Ÿå˜åŒ–"};
-            }
-            return {Error::WrongPhase, "ä¸Šä¸€åœºæˆ˜æ–—å°šæœªç»“æŸæˆ–æ”¾å¼ƒ"};
+    class BattleContentSource {
+    public:
+        virtual ~BattleContentSource() = default;
+        virtual std::vector<Character> characters() const = 0;
+        virtual std::optional<Card> card(const CardId&) const = 0;
+        virtual Pools rewardPools(const std::string&) const = 0;
+        virtual std::optional<::Card> coreCard(const CardId&) const = 0;
+        virtual std::optional<std::vector<CoreEncounterEnemy>> encounter(
+            const BattleInput&) const = 0;
+        virtual std::optional<std::string> relicName(const std::string&) const {
+            return std::nullopt;
         }
-        if (in.kind != NodeKind::Fight && in.kind != NodeKind::Elite &&
-            in.kind != NodeKind::Boss)
-            return {Error::WrongPhase, "è¯¥èŠ‚ç‚¹ä¸æ˜¯æˆ˜æ–—èŠ‚ç‚¹"};
+    };
 
-        // æ‰€æœ‰å€™é€‰å¯¹è±¡å‡åœ¨æœ¬åœ°æ„é€ ï¼›å¤±è´¥ä¸è¦†ç›–å½“å‰æˆ˜æ–—ã€‚
-        try {
-            const auto catalog = source_->characters();
-            const auto it = std::find_if(catalog.begin(), catalog.end(),
-                [&](const Character& c) { return c.id == in.character.id; });
-            if (it == catalog.end() || it->maxHp != in.character.maxHp ||
-                it->energy != in.character.energy || it->energy != 3 ||
-                in.hp <= 0 || in.hp > it->maxHp)
-                return {Error::BadCharacter, "è§’è‰²ã€ç”Ÿå‘½æˆ–èƒ½é‡é…ç½®ä¸åˆæ³•ï¼ˆå½“å‰ä»…æ”¯æŒ3ç‚¹åŸºç¡€èƒ½é‡ï¼‰"};
-            // ä¸å‡è£…æ”¯æŒæ­£å¼é—ç‰©ï¼›ä»…å…è®¸ä¸å¸¦é—ç‰©çš„è”è°ƒæˆ˜æ–—ã€‚
-            if (!in.relics.empty())
-                return {Error::BadResult, "å½“å‰è”è°ƒç‰ˆå°šæœªå®ç°é—ç‰©"};
-            std::vector<::Card> cards;
-            for (const auto& id : in.deck) {
-                const auto c = source_->coreCard(id);
-                const auto display = source_->card(id);
-                if (!c || !display || c->id != id || display->id != id ||
-                    c->cost != display->cost || !supported(*c) ||
-                    !sameTypeAndTarget(*c, *display))
-                    return {Error::BadCard, "å¡ç‰Œä¸å­˜åœ¨ã€æ˜¾ç¤ºä¸ç»“ç®—ä¸ä¸€è‡´æˆ–æ•ˆæœæš‚ä¸æ”¯æŒï¼š" + id};
-                cards.push_back(*c);
+    // µ¥»ú»ù´¡Õ½¶·Áªµ÷°æ¡£Ö§³ÖÈıÖÖ»ù´¡ÄÜÁ¦£»²»ÊµÏÖÒÅÎï¡¢Á¬Ëø¼°ÕıÊ½Õ½¶·ÈÕÖ¾¡£
+    class BattleGameData final : public GameData {
+    public:
+        explicit BattleGameData(std::shared_ptr<const BattleContentSource> source)
+            : source_(std::move(source)) {
+            if (!source_) throw std::invalid_argument("Missing content source");
+        }
+
+        std::vector<Character> characters() const override { return source_->characters(); }
+        std::optional<Card> card(const CardId& id) const override { return source_->card(id); }
+        Pools rewardPools(const std::string& id) const override { return source_->rewardPools(id); }
+        std::optional<std::string> relicName(const std::string& id) const override {
+            return source_->relicName(id);
+        }
+
+        Result beginBattle(const BattleInput& in) override {
+            if (!in.battleId || isRetired(in.battleId))
+                return { Error::Stale, "Õ½¶·±àºÅÎŞĞ§»òÒÑ½áÊø" };
+            if (battle_ && !battle_->isFinished()) {
+                if (input_.battleId == in.battleId) {
+                    if (sameInput(input_, in)) return {};
+                    return { Error::Stale, "Í¬Ò»Õ½¶·±àºÅµÄÊäÈë·¢Éú±ä»¯" };
+                }
+                return { Error::WrongPhase, "ÉÏÒ»³¡Õ½¶·ÉĞÎ´½áÊø»ò·ÅÆú" };
             }
-            const auto enemies = source_->encounter(in);
-            if (!enemies || enemies->empty())
-                return {Error::BadResult, "æœªæ‰¾åˆ°æœ‰æ•ˆçš„æ•Œäººé­é‡"};
-            if (enemies->size() > static_cast<std::size_t>((std::numeric_limits<int>::max)() - 1))
-                return {Error::BadResult, "æ•Œäººæ•°é‡è¶…å‡ºé™åˆ¶"};
-            auto candidate = std::make_unique<::Battle>(in.seed);
-            if (!candidate->addPlayer(it->maxHp, in.hp, cards))
-                return {Error::BadCharacter, "æ— æ³•åˆ›å»ºç©å®¶"};
-            std::vector<std::string> names;
-            for (const auto& e : *enemies) {
-                if (e.maxHp <= 0 || e.pattern.empty() ||
-                    !candidate->addEnemy(std::make_unique<::Combatant>(e.maxHp), e.pattern))
-                    return {Error::BadResult, "æ•Œäººé…ç½®éæ³•"};
-                names.push_back(e.name);
+            if (in.kind != NodeKind::Fight && in.kind != NodeKind::Elite &&
+                in.kind != NodeKind::Boss)
+                return { Error::WrongPhase, "¸Ã½Úµã²»ÊÇÕ½¶·½Úµã" };
+
+            // ËùÓĞºòÑ¡¶ÔÏó¾ùÔÚ±¾µØ¹¹Ôì£»Ê§°Ü²»¸²¸Çµ±Ç°Õ½¶·¡£
+            try {
+                const auto catalog = source_->characters();
+                const auto it = std::find_if(catalog.begin(), catalog.end(),
+                    [&](const Character& c) { return c.id == in.character.id; });
+                if (it == catalog.end() || it->maxHp != in.character.maxHp ||
+                    it->energy != in.character.energy || it->energy != 3 ||
+                    in.hp <= 0 || in.hp > it->maxHp)
+                    return { Error::BadCharacter, "½ÇÉ«¡¢ÉúÃü»òÄÜÁ¿ÅäÖÃ²»ºÏ·¨£¨µ±Ç°½öÖ§³Ö3µã»ù´¡ÄÜÁ¿£©" };
+                // ²»¼Ù×°Ö§³ÖÕıÊ½ÒÅÎï£»½öÔÊĞí²»´øÒÅÎïµÄÁªµ÷Õ½¶·¡£
+                if (!in.relics.empty())
+                    return { Error::BadResult, "µ±Ç°Áªµ÷°æÉĞÎ´ÊµÏÖÒÅÎï" };
+                std::vector<::Card> cards;
+                for (const auto& id : in.deck) {
+                    const auto c = source_->coreCard(id);
+                    const auto display = source_->card(id);
+                    if (!c || !display || c->id != id || display->id != id ||
+                        c->cost != display->cost || !supported(*c) ||
+                        !sameTypeAndTarget(*c, *display))
+                        return { Error::BadCard, "¿¨ÅÆ²»´æÔÚ¡¢ÏÔÊ¾Óë½áËã²»Ò»ÖÂ»òĞ§¹ûÔİ²»Ö§³Ö£º" + id };
+                    cards.push_back(*c);
+                }
+                const auto enemies = source_->encounter(in);
+                if (!enemies || enemies->empty())
+                    return { Error::BadResult, "Î´ÕÒµ½ÓĞĞ§µÄµĞÈËÔâÓö" };
+                if (enemies->size() > static_cast<std::size_t>((std::numeric_limits<int>::max)() - 1))
+                    return { Error::BadResult, "µĞÈËÊıÁ¿³¬³öÏŞÖÆ" };
+                auto candidate = std::make_unique<::Battle>(in.seed);
+                if (!candidate->addPlayer(it->maxHp, in.hp, cards))
+                    return { Error::BadCharacter, "ÎŞ·¨´´½¨Íæ¼Ò" };
+                std::vector<std::string> names;
+                for (const auto& e : *enemies) {
+                    if (e.maxHp <= 0 || e.pattern.empty() ||
+                        !candidate->addEnemy(std::make_unique<::Combatant>(e.maxHp), e.pattern))
+                        return { Error::BadResult, "µĞÈËÅäÖÃ·Ç·¨" };
+                    names.push_back(e.name);
+                }
+                if (!candidate->startBattle()) return { Error::BadResult, "¿ªÕ½Ê§°Ü" };
+                BattleInput saved = in;
+                std::string name = it->name;
+                // ÔÊĞí¶ÀÁ¢²âÊÔÖ±½Ó beginBattle£»ÕıÊ½ RunState »áÌáÇ° registerBattleId¡£
+                auto registered = ids_.try_emplace(in.battleId, false).first;
+                // ÒÔÉÏ¿ÉÄÜ·ÖÅäÄÚ´æµÄ×¼±¸¹¤×÷ÒÑÍê³É£¬ÒÔÏÂÌá½»ĞÂÕ½¶·¡£
+                input_ = std::move(saved);
+                playerName_ = std::move(name);
+                enemyNames_ = std::move(names);
+                battle_ = std::move(candidate);
+                revision_ = 1;
+                registered->second = battle_->isFinished();
+                return {};
             }
-            if (!candidate->startBattle()) return {Error::BadResult, "å¼€æˆ˜å¤±è´¥"};
-            BattleInput saved = in;
-            std::string name = it->name;
-            // å…è®¸ç‹¬ç«‹æµ‹è¯•ç›´æ¥ beginBattleï¼›æ­£å¼ RunState ä¼šæå‰ registerBattleIdã€‚
-            auto registered = ids_.try_emplace(in.battleId, false).first;
-            // ä»¥ä¸Šå¯èƒ½åˆ†é…å†…å­˜çš„å‡†å¤‡å·¥ä½œå·²å®Œæˆï¼Œä»¥ä¸‹æäº¤æ–°æˆ˜æ–—ã€‚
-            input_ = std::move(saved);
-            playerName_ = std::move(name);
-            enemyNames_ = std::move(names);
-            battle_ = std::move(candidate);
-            revision_ = 1;
-            registered->second = battle_->isFinished();
+            catch (const std::exception&) {
+                return { Error::BadResult, "³õÊ¼»¯Òì³££¬Î´Æô¶¯ĞÂÕ½¶·" };
+            }
+        }
+
+        BattleView battleView() const override {
+            if (!battle_) return {};
+            BattleView view;
+            view.battleId = input_.battleId;
+            view.revision = revision_;
+            view.turn = battle_->getTurn();
+            view.playerTurn = battle_->getPhase() == ::BattlePhase::PlayerTurn;
+            const auto& p = battle_->getPlayer(0);
+            view.energy = p.getEnergy();
+            view.player = toUnit(p.unit, 0, playerName_);
+            for (int i = 0; i < battle_->getEnemyCount(); ++i) {
+                auto unit = toUnit(battle_->getEnemy(i), i + 1, enemyNames_.at(i));
+                auto intent = battle_->getEnemyIntent(i);
+                if (intent) unit.intent = toIntent(*intent);
+                view.enemies.push_back(std::move(unit));
+            }
+            for (const auto& instance : p.deck.getHand())
+                view.hand.push_back({ instance.instance, instance.card.id });
+            view.drawCount = p.deck.getDrawPileCount();
+            view.discardCount = p.deck.getDiscardPileCount();
+            view.exhaustCount = p.deck.getExhaustPileCount();
+            return view;
+        }
+
+        Result playCard(std::uint64_t id, std::uint64_t revision,
+            std::uint64_t instance, std::optional<int> targetId) override {
+            const auto check = validateRequest(id, revision);
+            if (check.code != Error::Ok) return check;
+            int targetIndex = -1;
+            // Ôİ¶¨Íæ¼Ò ID=0£¬µĞÈË ID=1..N£»Õ½¶·ÖĞ²»É¾³ıËÀÍöµĞÈËµÄ²ÛÎ»¡£
+            if (targetId) {
+                if (*targetId <= 0 || *targetId > battle_->getEnemyCount())
+                    return { Error::BadTarget, "Ä¿±ê±àºÅÎŞĞ§" };
+                targetIndex = *targetId - 1;
+            }
+            const auto result = translate(battle_->playCardByInstance(0, instance, targetIndex));
+            if (result.code == Error::Ok) commitAction();
+            return result;
+        }
+
+        Result endTurn(std::uint64_t id, std::uint64_t revision) override {
+            const auto check = validateRequest(id, revision);
+            if (check.code != Error::Ok) return check;
+            const auto result = translate(battle_->endTurn(0));
+            if (result.code != Error::Ok) return result;
+            // µ¥´Î UI ÇëÇóÄÚÍê³ÉµĞÈËĞĞ¶¯¼°ÏÂÒ»»ØºÏµÄ¿ªÊ¼¡£
+            if (battle_->getPhase() == ::BattlePhase::EnemyTurn)
+                battle_->resolveEnemyTurn();
+            commitAction();
             return {};
-        } catch (const std::exception&) {
-            return {Error::BadResult, "åˆå§‹åŒ–å¼‚å¸¸ï¼Œæœªå¯åŠ¨æ–°æˆ˜æ–—"};
         }
-    }
 
-    BattleView battleView() const override {
-        if (!battle_) return {};
-        BattleView view;
-        view.battleId = input_.battleId;
-        view.revision = revision_;
-        view.turn = battle_->getTurn();
-        view.playerTurn = battle_->getPhase() == ::BattlePhase::PlayerTurn;
-        const auto& p = battle_->getPlayer(0);
-        view.energy = p.getEnergy();
-        view.player = toUnit(p.unit, 0, playerName_);
-        for (int i = 0; i < battle_->getEnemyCount(); ++i) {
-            auto unit = toUnit(battle_->getEnemy(i), i + 1, enemyNames_.at(i));
-            auto intent = battle_->getEnemyIntent(i);
-            if (intent) unit.intent = toIntent(*intent);
-            view.enemies.push_back(std::move(unit));
+        std::optional<BattleResult> outcome() const override {
+            if (!battle_) return std::nullopt;
+            auto result = battle_->getOutcome();
+            if (!result) return std::nullopt;
+            return BattleResult{ input_.battleId, result->won, result->playerHp.at(0) };
         }
-        for (const auto& instance : p.deck.getHand())
-            view.hand.push_back({instance.instance, instance.card.id});
-        view.drawCount = p.deck.getDrawPileCount();
-        view.discardCount = p.deck.getDiscardPileCount();
-        view.exhaustCount = p.deck.getExhaustPileCount();
-        return view;
-    }
 
-    Result playCard(std::uint64_t id, std::uint64_t revision,
-                    std::uint64_t instance, std::optional<int> targetId) override {
-        const auto check = validateRequest(id, revision);
-        if (check.code != Error::Ok) return check;
-        int targetIndex = -1;
-        // æš‚å®šç©å®¶ ID=0ï¼Œæ•Œäºº ID=1..Nï¼›æˆ˜æ–—ä¸­ä¸åˆ é™¤æ­»äº¡æ•Œäººçš„æ§½ä½ã€‚
-        if (targetId) {
-            if (*targetId <= 0 || *targetId > battle_->getEnemyCount())
-                return {Error::BadTarget, "ç›®æ ‡ç¼–å·æ— æ•ˆ"};
-            targetIndex = *targetId - 1;
-        }
-        const auto result = translate(battle_->playCardByInstance(0, instance, targetIndex));
-        if (result.code == Error::Ok) commitAction();
-        return result;
-    }
-
-    Result endTurn(std::uint64_t id, std::uint64_t revision) override {
-        const auto check = validateRequest(id, revision);
-        if (check.code != Error::Ok) return check;
-        const auto result = translate(battle_->endTurn(0));
-        if (result.code != Error::Ok) return result;
-        // å•æ¬¡ UI è¯·æ±‚å†…å®Œæˆæ•Œäººè¡ŒåŠ¨åŠä¸‹ä¸€å›åˆçš„å¼€å§‹ã€‚
-        if (battle_->getPhase() == ::BattlePhase::EnemyTurn)
-            battle_->resolveEnemyTurn();
-        commitAction();
-        return {};
-    }
-
-    std::optional<BattleResult> outcome() const override {
-        if (!battle_) return std::nullopt;
-        auto result = battle_->getOutcome();
-        if (!result) return std::nullopt;
-        return BattleResult{input_.battleId, result->won, result->playerHp.at(0)};
-    }
-
-    Result abandonBattle(std::uint64_t id) override {
-        auto it = ids_.find(id);
-        if (it == ids_.end() || it->second)
-            return {Error::Stale, "æœªçŸ¥æˆ–å·²é€€å½¹çš„æˆ˜æ–—ç¼–å·"};
-        it->second = true;
-        if (battle_ && input_.battleId == id) {
-            battle_.reset();
-            input_ = {};
-            revision_ = 0;
-            playerName_.clear();
-            enemyNames_.clear();
-        }
-        return {};
-    }
-
-    // å°šæ— æ­£å¼æ—¥å¿—ï¼šä¸ä¼ªé€  sequence æˆ–äº‹ä»¶ã€‚æ˜ç¡®è¿”å›ç©ºçª—å£ã€‚
-    EventBatch eventsAfter(std::uint64_t id, std::uint64_t lastSeen) const override {
-        EventBatch batch;
-        if (!battle_) return batch;
-        batch.battleId = input_.battleId;
-        batch.revision = revision_;
-        if (id == input_.battleId) {
-            batch.code = Error::Ok;
-            batch.gap = lastSeen != 0;
-        }
-        return batch;
-    }
-
-private:
-    void registerBattleId(std::uint64_t id) override {
-        if (id) ids_.try_emplace(id, false);
-    }
-    bool isRetired(std::uint64_t id) const {
-        const auto it = ids_.find(id);
-        return it != ids_.end() && it->second;
-    }
-    Result validateRequest(std::uint64_t id, std::uint64_t revision) const {
-        if (!battle_ || id != input_.battleId || revision != revision_)
-            return {Error::Stale, "æˆ˜æ–—ç¼–å·æˆ–çŠ¶æ€ç‰ˆæœ¬å·²è¿‡æœŸï¼Œè¯·åˆ·æ–°"};
-        if (battle_->isFinished() || battle_->getPhase() != ::BattlePhase::PlayerTurn)
-            return {Error::WrongPhase, "å½“å‰ä¸èƒ½æ“ä½œ"};
-        if (revision_ == (std::numeric_limits<std::uint64_t>::max)())
-            return {Error::BadResult, "çŠ¶æ€ç‰ˆæœ¬å·²è¾¾ä¸Šé™"};
-        return {};
-    }
-    void commitAction() {
-        ++revision_;
-        if (battle_->isFinished()) ids_.at(input_.battleId) = true;
-    }
-    static bool sameInput(const BattleInput& a, const BattleInput& b) {
-        const auto& x = a.character;
-        const auto& y = b.character;
-        return a.battleId == b.battleId && a.nodeId == b.nodeId && a.kind == b.kind &&
-            a.hp == b.hp && a.deck == b.deck && a.relics == b.relics && a.seed == b.seed &&
-            x.id == y.id && x.name == y.name && x.text == y.text &&
-            x.maxHp == y.maxHp && x.energy == y.energy && x.deck == y.deck && x.relics == y.relics;
-    }
-    static bool sameTypeAndTarget(const ::Card& a, const Card& b) {
-        const bool type = (a.type == ::CardType::Attack && b.type == Type::Attack) ||
-            (a.type == ::CardType::Skill && b.type == Type::Skill);
-        const bool target = (a.target == ::TargetType::Enemy && b.target == Target::Enemy) ||
-            (a.target == ::TargetType::Self && b.target == Target::Self) ||
-            (a.target == ::TargetType::AllEnemies && b.target == Target::AllEnemies) ||
-            (a.target == ::TargetType::None && b.target == Target::None);
-        return type && target;
-    }
-    // ä¸å½“å‰ Battle::canResolveCard å¯¹é½ï¼›æ­£å¼ç‰ˆåº”æå–å†…æ ¸å…¬å…±æ ¡éªŒä»¥é¿å…é‡å¤ã€‚
-    static bool supported(const ::Card& c) {
-        if (c.cost < 0 || c.effects.empty() ||
-            (c.type != ::CardType::Attack && c.type != ::CardType::Skill)) return false;
-        const bool enemy = c.target == ::TargetType::Enemy || c.target == ::TargetType::AllEnemies;
-        for (const auto& e : c.effects) {
-            switch (e.kind) {
-            case ::EffectKind::Damage: if (!enemy || e.value < 0 || e.times <= 0) return false; break;
-            case ::EffectKind::Poison: if (!enemy || e.value < 0) return false; break;
-            case ::EffectKind::Block: case ::EffectKind::Draw: case ::EffectKind::GainEnergy:
-                if (e.value < 0) return false;
-                break;
-            case ::EffectKind::ApplyStatus:
-                if (!enemy && c.target != ::TargetType::Self) return false;
-                if (e.status != ::StatusType::Strength &&
-                    ((e.status != ::StatusType::Weak && e.status != ::StatusType::Vulnerable) || e.value < 0))
-                    return false;
-                break;
-            default: return false;
+        Result abandonBattle(std::uint64_t id) override {
+            auto it = ids_.find(id);
+            if (it == ids_.end() || it->second)
+                return { Error::Stale, "Î´Öª»òÒÑÍËÒÛµÄÕ½¶·±àºÅ" };
+            it->second = true;
+            if (battle_ && input_.battleId == id) {
+                battle_.reset();
+                input_ = {};
+                revision_ = 0;
+                playerName_.clear();
+                enemyNames_.clear();
             }
+            return {};
         }
-        return true;
-    }
-    static Result translate(::PlayCardResult r) {
-        switch (r) {
-        case ::PlayCardResult::Success: return {};
-        case ::PlayCardResult::InvalidPhase: return {Error::WrongPhase, "å½“å‰é˜¶æ®µä¸å¯æ“ä½œ"};
-        case ::PlayCardResult::InvalidPlayer: case ::PlayCardResult::NotYourTurn:
-            return {Error::WrongActor, "ä¸æ˜¯è¯¥ç©å®¶çš„å›åˆ"};
-        case ::PlayCardResult::InvalidCard: case ::PlayCardResult::InvalidCost:
-        case ::PlayCardResult::UnsupportedCard: return {Error::BadCard, "å¡ç‰Œæ— æ•ˆæˆ–æ•ˆæœæš‚ä¸æ”¯æŒ"};
-        case ::PlayCardResult::NotEnoughEnergy: return {Error::LowEnergy, "èƒ½é‡ä¸è¶³"};
-        case ::PlayCardResult::InvalidTarget: return {Error::BadTarget, "ç›®æ ‡ä¸åˆæ³•"};
+
+        // ÉĞÎŞÕıÊ½ÈÕÖ¾£º²»Î±Ôì sequence »òÊÂ¼ş¡£Ã÷È··µ»Ø¿Õ´°¿Ú¡£
+        EventBatch eventsAfter(std::uint64_t id, std::uint64_t lastSeen) const override {
+            EventBatch batch;
+            if (!battle_) return batch;
+            batch.battleId = input_.battleId;
+            batch.revision = revision_;
+            if (id == input_.battleId) {
+                batch.code = Error::Ok;
+                batch.gap = lastSeen != 0;
+            }
+            return batch;
         }
-        return {Error::BadResult, "æœªçŸ¥æˆ˜æ–—ç»“æœ"};
-    }
-    static std::string statusName(::StatusType type) {
-        switch (type) {
-        case ::StatusType::Poison: return "poison";
-        case ::StatusType::Strength: return "strength";
-        case ::StatusType::Weak: return "weak";
-        case ::StatusType::Vulnerable: return "vulnerable";
+
+    private:
+        void registerBattleId(std::uint64_t id) override {
+            if (id) ids_.try_emplace(id, false);
         }
-        return {};
-    }
-    static Unit toUnit(const ::Combatant& c, int id, const std::string& name) {
-        Unit u;
-        u.id = id; u.name = name; u.hp = c.getHp(); u.maxHp = c.getMaxHp();
-        u.block = c.getBlock(); u.persistentBlock = c.getPersistentBlock();
-        for (const auto& s : c.getStatuses()) u.statuses.emplace(statusName(s.first), s.second);
-        return u;
-    }
-    static Intent toIntent(const ::CoreEnemyIntent& c) {
-        Intent result;
-        switch (c.kind) {
-        case ::CoreIntentKind::Attack: result.kind = IntentKind::Attack; result.damage = c.damage; result.hits = c.hits; break;
-        case ::CoreIntentKind::Defend: result.kind = IntentKind::Defend; result.block = c.block; break;
-        case ::CoreIntentKind::Buff: result.kind = IntentKind::Buff; result.status = statusName(c.status); result.stacks = c.stacks; break;
-        case ::CoreIntentKind::Debuff: result.kind = IntentKind::Debuff; result.status = statusName(c.status); result.stacks = c.stacks; break;
-        case ::CoreIntentKind::Stunned: result.kind = IntentKind::Stunned; break;
-        case ::CoreIntentKind::Unknown: result.kind = IntentKind::Unknown; break;
+        bool isRetired(std::uint64_t id) const {
+            const auto it = ids_.find(id);
+            return it != ids_.end() && it->second;
         }
-        return result;
-    }
-    std::shared_ptr<const BattleContentSource> source_;
-    std::unique_ptr<::Battle> battle_;
-    BattleInput input_;
-    std::string playerName_;
-    std::vector<std::string> enemyNames_;
-    std::uint64_t revision_ = 0;
-    // false: å·²ç™»è®°ã€å°šæœªé€€å½¹ï¼›true: å·²å®Œæˆæˆ–æ”¾å¼ƒï¼ˆæ°¸ä¸å¤ç”¨ï¼‰
-    std::map<std::uint64_t, bool> ids_;
-};
+        Result validateRequest(std::uint64_t id, std::uint64_t revision) const {
+            if (!battle_ || id != input_.battleId || revision != revision_)
+                return { Error::Stale, "Õ½¶·±àºÅ»ò×´Ì¬°æ±¾ÒÑ¹ıÆÚ£¬ÇëË¢ĞÂ" };
+            if (battle_->isFinished() || battle_->getPhase() != ::BattlePhase::PlayerTurn)
+                return { Error::WrongPhase, "µ±Ç°²»ÄÜ²Ù×÷" };
+            if (revision_ == (std::numeric_limits<std::uint64_t>::max)())
+                return { Error::BadResult, "×´Ì¬°æ±¾ÒÑ´ïÉÏÏŞ" };
+            return {};
+        }
+        void commitAction() {
+            ++revision_;
+            if (battle_->isFinished()) ids_.at(input_.battleId) = true;
+        }
+        static bool sameInput(const BattleInput& a, const BattleInput& b) {
+            const auto& x = a.character;
+            const auto& y = b.character;
+            return a.battleId == b.battleId && a.nodeId == b.nodeId && a.kind == b.kind &&
+                a.hp == b.hp && a.deck == b.deck && a.relics == b.relics && a.seed == b.seed &&
+                x.id == y.id && x.name == y.name && x.text == y.text &&
+                x.maxHp == y.maxHp && x.energy == y.energy && x.deck == y.deck && x.relics == y.relics;
+        }
+        static bool sameTypeAndTarget(const ::Card& a, const Card& b) {
+            const bool type = (a.type == ::CardType::Attack && b.type == Type::Attack) ||
+                (a.type == ::CardType::Skill && b.type == Type::Skill) ||
+                (a.type == ::CardType::Power && b.type == Type::Power);
+            const bool target = (a.target == ::TargetType::Enemy && b.target == Target::Enemy) ||
+                (a.target == ::TargetType::Self && b.target == Target::Self) ||
+                (a.target == ::TargetType::AllEnemies && b.target == Target::AllEnemies) ||
+                (a.target == ::TargetType::None && b.target == Target::None);
+            return type && target;
+        }
+        // ¹²ÓÃÄÚºËµÄ¿¨ÅÆĞ£Ñé¹æÔò¡£
+        static bool supported(const ::Card& c) {
+            return ::Battle::canResolveCard(c);
+        }
+        static Result translate(::PlayCardResult r) {
+            switch (r) {
+            case ::PlayCardResult::Success: return {};
+            case ::PlayCardResult::InvalidPhase: return { Error::WrongPhase, "µ±Ç°½×¶Î²»¿É²Ù×÷" };
+            case ::PlayCardResult::InvalidPlayer: case ::PlayCardResult::NotYourTurn:
+                return { Error::WrongActor, "²»ÊÇ¸ÃÍæ¼ÒµÄ»ØºÏ" };
+            case ::PlayCardResult::InvalidCard: case ::PlayCardResult::InvalidCost:
+            case ::PlayCardResult::UnsupportedCard: return { Error::BadCard, "¿¨ÅÆÎŞĞ§»òĞ§¹ûÔİ²»Ö§³Ö" };
+            case ::PlayCardResult::NotEnoughEnergy: return { Error::LowEnergy, "ÄÜÁ¿²»×ã" };
+            case ::PlayCardResult::InvalidTarget: return { Error::BadTarget, "Ä¿±ê²»ºÏ·¨" };
+            }
+            return { Error::BadResult, "Î´ÖªÕ½¶·½á¹û" };
+        }
+        static std::string statusName(::StatusType type) {
+            switch (type) {
+            case ::StatusType::Poison: return "poison";
+            case ::StatusType::Strength: return "strength";
+            case ::StatusType::Weak: return "weak";
+            case ::StatusType::Vulnerable: return "vulnerable";
+            }
+            return {};
+        }
+        static Unit toUnit(const ::Combatant& c, int id, const std::string& name) {
+            Unit u;
+            u.id = id; u.name = name; u.hp = c.getHp(); u.maxHp = c.getMaxHp();
+            u.block = c.getBlock(); u.persistentBlock = c.getPersistentBlock();
+            for (const auto& s : c.getStatuses()) u.statuses.emplace(statusName(s.first), s.second);
+            return u;
+        }
+        static Intent toIntent(const ::CoreEnemyIntent& c) {
+            Intent result;
+            switch (c.kind) {
+            case ::CoreIntentKind::Attack: result.kind = IntentKind::Attack; result.damage = c.damage; result.hits = c.hits; break;
+            case ::CoreIntentKind::Defend: result.kind = IntentKind::Defend; result.block = c.block; break;
+            case ::CoreIntentKind::Buff: result.kind = IntentKind::Buff; result.status = statusName(c.status); result.stacks = c.stacks; break;
+            case ::CoreIntentKind::Debuff: result.kind = IntentKind::Debuff; result.status = statusName(c.status); result.stacks = c.stacks; break;
+            case ::CoreIntentKind::Stunned: result.kind = IntentKind::Stunned; break;
+            case ::CoreIntentKind::Unknown: result.kind = IntentKind::Unknown; break;
+            }
+            return result;
+        }
+        std::shared_ptr<const BattleContentSource> source_;
+        std::unique_ptr<::Battle> battle_;
+        BattleInput input_;
+        std::string playerName_;
+        std::vector<std::string> enemyNames_;
+        std::uint64_t revision_ = 0;
+        // false: ÒÑµÇ¼Ç¡¢ÉĞÎ´ÍËÒÛ£»true: ÒÑÍê³É»ò·ÅÆú£¨ÓÀ²»¸´ÓÃ£©
+        std::map<std::uint64_t, bool> ids_;
+    };
 } // namespace sts

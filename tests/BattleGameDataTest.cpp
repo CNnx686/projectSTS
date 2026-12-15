@@ -32,6 +32,9 @@ public:
         } else if (id == "guard") {
             c.type = CardType::Skill; c.target = TargetType::Self;
             e.kind = EffectKind::Block; e.value = 5;
+        } else if (id == "metallicize") {
+            c.type = CardType::Power; c.target = TargetType::Self;
+            e.kind = EffectKind::AddPower; e.powerId = "metallicize"; e.value = 3;
         } else if (id == "power") {
             c.type = CardType::Power; c.target = TargetType::Self;
             e.kind = EffectKind::AddPower; e.powerId = "demo_power";
@@ -202,4 +205,17 @@ void testLowEnergy() {
     sameView(v,g.battleView());
     std::cout << "Low energy leaves view unchanged PASS\n";
 }
-int main(){testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}
+void testPowerAdapter() {
+    auto s = std::make_shared<TestContent>(); sts::BattleGameData g(s);
+    auto in = input(*s); in.deck = {"metallicize"};
+    assert(g.beginBattle(in).code == Error::Ok);
+    auto v = g.battleView();
+    assert(g.playCard(v.battleId, v.revision, find(v,"metallicize"), std::nullopt).code == Error::Ok);
+    v = g.battleView(); assert(v.exhaustCount == 1 && v.energy == 2);
+    assert(g.endTurn(v.battleId,v.revision).code == Error::Ok);
+    v = g.battleView(); assert(v.player.hp == 32 && v.exhaustCount == 1);
+    std::cout << "Power adapter PASS\n";
+}
+
+int main(){
+    testPowerAdapter();testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}

@@ -4,6 +4,8 @@
 #include "Card.h"
 #include "Combatant.h"
 #include "Deck.h"
+#include "Power.h"
+#include <random>
 #include <cmath>
 #include <vector>
 #include <memory>
@@ -74,6 +76,13 @@ struct BattlePlayer
     Combatant unit;
 
     Deck deck;
+
+    std::vector<std::unique_ptr<Power>> powers;
+
+    BattlePlayer(const BattlePlayer&) = delete;
+    BattlePlayer& operator=(const BattlePlayer&) = delete;
+    BattlePlayer(BattlePlayer&&) = default;
+    BattlePlayer& operator=(BattlePlayer&&) = default;
 
     // 默认满血初始化，兼容原有接口
     BattlePlayer(int maxHp,
@@ -154,7 +163,7 @@ public:
 
     // 创建战斗并保存随机种子
     explicit Battle(unsigned int seed = 0)
-        : battleSeed_(seed)
+        : battleSeed_(seed), powerRng_(seed)
     {
     }
 
@@ -354,7 +363,11 @@ public:
             return false;
         }
 
-        // TODO：触发所有 onBattleStart 钩子
+        // 触发战斗开始钩子（目前能力均由出牌获得）
+        for (auto& player : players_)
+            if (player.unit.isAlive())
+                for (auto& power : player.powers)
+                    power->onBattleStart(*this, player.unit);
 
         // 添加敌人时已将首个意图的下标设为 0
 
@@ -440,7 +453,10 @@ public:
         // 11. 结算结束，转移卡牌
         player.deck.finishPlay();
 
-        // TODO：触发 onCardPlayed 钩子
+        // 按获得顺序触发能力；新获得的千刃也参与本次出牌。
+        if (player.unit.isAlive())
+            for (auto& power : player.powers)
+                power->onCardPlayed(*this, player.unit, card);
         // TODO：记录战斗日志
         // 基础胜负检查：完成本张牌全部结算后判定
         checkBattleOutcome();
@@ -485,7 +501,9 @@ public:
         // 剩余手牌全部弃掉，包括未使用的能力牌
         player.deck.discardHand();
 
-        // TODO：触发当前玩家的 onTurnEnd 钩子
+        // 结束子回合时触发能力，护盾保留至敌人行动。
+        for (auto& power : player.powers)
+            power->onTurnEnd(*this, player.unit);
         player.clearEnergy();
 
         // 当前子回合已经结束，暂时没有玩家可以操作
@@ -688,14 +706,21 @@ private:
     }
 
     // 检查本阶段支持的卡牌及效果参数（不修改状态）
-    bool canResolveCard(const Card& card) const
+public:
+    // 共用卡牌静态校验，适配器无需重复实现。
+    static bool canResolveCard(const Card& card)
     {
-        if ((card.type != CardType::Attack && card.type != CardType::Skill) ||
-            card.effects.empty())
+        if (card.cost < 0 ||
+            (card.type != CardType::Attack && card.type != CardType::Skill &&
+                card.type != CardType::Power) || card.effects.empty())
         {
             return false;
         }
 
+        if (card.target != TargetType::Self && card.target != TargetType::None &&
+            card.target != TargetType::Enemy && card.target != TargetType::AllEnemies)
+            return false;
+        bool hasPower = false;
         const bool enemyTarget = card.target == TargetType::Enemy ||
             card.target == TargetType::AllEnemies;
 
@@ -734,12 +759,30 @@ private:
                 if (!enemyTarget && card.target != TargetType::Self)
                     return false;
                 break;
+            case EffectKind::AddPower:
+                if (card.type != CardType::Power || card.target != TargetType::Self ||
+                    !isSupportedPower(effect.powerId, effect.value)) return false;
+                hasPower = true;
+                break;
             default:
-                // AddPower、DamageRandom 等暂未支持
+                // DamageRandom 等暂未支持
                 return false;
             }
         }
-        return true;
+        return card.type != CardType::Power || hasPower;
+    }
+
+private:
+    friend class ThousandBlades;
+    // 固定附加伤害：仍经过护盾，不重复套用攻击牌倍率。
+    void dealPowerDamage(int amount)
+    {
+        std::vector<std::size_t> alive;
+        for (std::size_t i = 0; i < enemies_.size(); ++i)
+            if (enemies_[i].unit->isAlive()) alive.push_back(i);
+        if (alive.empty()) return;
+        std::uniform_int_distribution<std::size_t> pick(0, alive.size() - 1);
+        enemies_[alive[pick(powerRng_)]].unit->takeDamage(amount);
     }
 
     // 对一个存活目标结算伤害或状态效果
@@ -783,6 +826,9 @@ private:
             return;
         case EffectKind::GainEnergy:
             player.gainEnergy(effect.value);
+            return;
+        case EffectKind::AddPower:
+            player.powers.push_back(makePower(effect.powerId, effect.value));
             return;
         case EffectKind::Damage:
         case EffectKind::Poison:
@@ -868,7 +914,9 @@ private:
         // 4. 重置能量
         player.resetEnergy();
 
-        // 5. TODO：触发 onTurnStart 钩子
+        // 5. 触发 onTurnStart 钩子
+        for (auto& power : player.powers)
+            power->onTurnStart(*this, player.unit);
 
         // 6. 抽取5张卡牌
         player.deck.drawCards(5);
@@ -899,9 +947,15 @@ private:
 
     // 本场战斗的随机种子
     unsigned int battleSeed_ = 0;
+    std::mt19937 powerRng_;
 
     // 下一张卡牌的实例编号
     CardInstanceId nextInstanceId_ = 1;
 };
+
+inline void ThousandBlades::onCardPlayed(Battle& battle, Combatant& owner, const Card&)
+{
+    if (owner.isAlive()) battle.dealPowerDamage(amount_);
+}
 
 #endif  // PROJECTSTS_BATTLE_H_
