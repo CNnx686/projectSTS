@@ -5,6 +5,7 @@
 #include "Views/EnemyView.h"
 #include "Views/HandView.h"
 #include "adapters/MockGameData.h"
+#include "net/CoopNoticeBatch.h"
 
 #include <algorithm>
 #include <array>
@@ -84,37 +85,16 @@ public:
 
     bool accept(const std::vector<sts::net::CoopNotice>& notices)
     {
-        using Notice = sts::net::Notice;
         const auto& latest = room->connection.snapshot();
         if (!latest) return false;
-        bool updated = false;
-        for (const auto& notice : notices)
-        {
-            if (notice.battleId != latest->battleId ||
-                (notice.kind != Notice::Started && notice.kind != Notice::Updated))
-            {
-                continue;
-            }
-            if (state && state->battleId == latest->battleId && notice.revision <= state->revision)
-            {
-                continue;
-            }
-            if (!notice.snapshot ||
-                notice.snapshot->battleId != notice.battleId ||
-                notice.snapshot->revision != notice.revision)
-            {
-                continue;
-            }
-            if (notice.gap)
-            {
-                events.clear();
-            }
-            for (const auto& entry : notice.events)
-            {
-                append(entry, *notice.snapshot, notice.revision);
-            }
-            updated = true;
-        }
+        const bool updated = sts::net::forEachAcceptedNotice(
+            notices, latest->battleId, state.has_value(),
+            state ? state->battleId : 0, state ? state->revision : 0,
+            [this] { events.clear(); },
+            [this](const sts::net::CoopEvent& entry, const sts::net::CoopSnapshot& snapshot,
+                std::uint64_t revision) {
+                append(entry, snapshot, revision);
+            });
         if (updated)
         {
             state = latest;
