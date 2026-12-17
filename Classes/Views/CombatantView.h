@@ -5,5 +5,6 @@
 
 class CombatantView {
 public:
+    static std::string statusName(const std::string& id);
     static cocos2d::Node* create(const sts::Unit& unit);
 };

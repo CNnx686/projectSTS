@@ -206,6 +206,16 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClInclude Include="..\Classes\net\TcpClient.h" />
     <ClInclude Include="..\Classes\net\TcpServer.h" />
     <ClInclude Include="..\Classes\Scenes\ResultScene.h" />
+    <ClInclude Include="..\Classes\Battle.h" />
+    <ClInclude Include="..\Classes\BattleEvent.h" />
+    <ClInclude Include="..\Classes\Card.h" />
+    <ClInclude Include="..\Classes\Combatant.h" />
+    <ClInclude Include="..\Classes\Deck.h" />
+    <ClInclude Include="..\Classes\Power.h" />
+    <ClInclude Include="..\Classes\Relic.h" />
+    <ClInclude Include="..\Classes\adapters\BattleGameData.h" />
+    <ClInclude Include="..\Classes\adapters\CoopBattleHost.h" />
+    <ClInclude Include="..\Classes\adapters\CoopNetworkBridge.h" />
     <ClInclude Include="..\Classes\adapters\GameData.h" />
     <ClInclude Include="..\Classes\adapters\MockGameData.h" />
     <ClInclude Include="..\Classes\adapters\DefaultContentSource.h" />

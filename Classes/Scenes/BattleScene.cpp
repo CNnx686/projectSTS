@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <deque>
 #include <utility>
 
 using namespace cocos2d;
@@ -74,7 +75,7 @@ public:
         batch.revision = state->revision;
         batch.firstAvailable = events.empty() ? 0 : events.front().sequence;
         batch.nextCursor = sequence;
-        batch.gap = batch.firstAvailable && cursor < batch.firstAvailable - 1;
+        batch.gap = cursor < reloadCursor || (batch.firstAvailable && cursor < batch.firstAvailable - 1);
         for (const auto& event : events)
         {
             if (event.sequence > cursor) batch.events.push_back(event);
@@ -82,35 +83,35 @@ public:
         return batch;
     }
 
-    bool accept(const std::vector<sts::net::CoopNotice>& notices)
+    // Each scene owns one battle. Consume the paired snapshot before accepting
+    // another notice, even when one poll delivered several different rounds.
+    bool accept(const sts::net::CoopNotice& notice)
     {
         using Notice = sts::net::Notice;
-        const auto& latest = room->connection.snapshot();
-        if (!latest) return false;
-        bool updated = false;
-        for (const auto& notice : notices)
+        if (!notice.snapshot || !notice.battleId || !notice.revision ||
+            notice.battleId != notice.snapshot->battleId || notice.revision != notice.snapshot->revision)
         {
-            if (notice.battleId != latest->battleId ||
-                (notice.kind != Notice::Started && notice.kind != Notice::Updated))
-            {
-                continue;
-            }
-            if (state && state->battleId == latest->battleId && notice.revision <= state->revision)
-            {
-                continue;
-            }
-            for (const auto& entry : notice.events)
-            {
-                append(entry, *latest, notice.revision);
-            }
-            updated = true;
+            return false;
         }
-        if (updated)
+        if (state)
         {
-            state = latest;
-            pending = false;
+            if (notice.kind != Notice::Updated || notice.battleId != state->battleId ||
+                notice.revision <= state->revision || state->won)
+                return false;
         }
-        return updated;
+        else if (notice.kind != Notice::Started)
+            return false;
+
+        if (notice.gap || (state && notice.revision != state->revision + 1))
+        {
+            events.clear();
+            // Even an empty window must advance the local cursor and invalidate old effects.
+            reloadCursor = ++sequence;
+        }
+        state = notice.snapshot;
+        pending = false;
+        for (const auto& entry : notice.events) append(entry, *state);
+        return true;
     }
 
     bool localDead() const { return state && state->players.at(slot).isDead; }
@@ -123,8 +124,7 @@ public:
     bool pending = false;
 
 private:
-    void append(const sts::net::CoopEvent& source, const sts::net::CoopSnapshot& snapshot,
-        std::uint64_t revision)
+    void append(const sts::net::CoopEvent& source, const sts::net::CoopSnapshot& snapshot)
     {
         using Kind = sts::EventKind;
         const auto name = [&](int id) {
@@ -138,44 +138,75 @@ private:
         const auto amount = std::to_string(source.amount);
         const auto add = [&](Kind kind, int value, const std::string& text, const std::string& detail = {}) {
             events.push_back({kind, snapshot.round, source.source, source.target, value, -1, -1,
-                text, detail, snapshot.battleId, revision, ++sequence});
+                text, detail, snapshot.battleId, snapshot.revision, ++sequence});
             constexpr std::size_t maxEvents = 200;
-            if (events.size() > maxEvents) events.erase(events.begin());
+            if (events.size() > maxEvents) events.pop_front();
         };
-        if (source.absorbed > 0)
-        {
-            add(Kind::Block, -source.absorbed, target + u8" 护盾吸收 " + std::to_string(source.absorbed));
-        }
         if (source.kind == "damage" || source.kind == "poison")
         {
-            if (source.amount > 0)
-            {
-                add(Kind::Damage, source.amount, target +
-                    (source.kind == "poison" ? u8" 中毒失去 " : u8" 受到 ") + amount + u8" 点伤害", source.detail);
-            }
+            auto detail = source.detail;
+            if (source.absorbed > 0)
+                detail += u8"（护盾已吸收 " + std::to_string(source.absorbed) + u8"）";
+            add(Kind::Damage, source.amount, target +
+                (source.kind == "poison" ? u8" 中毒失去 " : u8" 失去 ") + amount + u8" 点生命", detail);
         }
-        else if (source.kind == "block")
-            add(Kind::Block, source.amount, target + u8" 获得 " + amount + u8" 点护盾");
+        else if (source.kind == "block_loss" || source.kind == "block")
+        {
+            const bool loss = source.kind == "block_loss";
+            add(Kind::Block, loss ? -source.amount : source.amount,
+                target + (loss ? u8" 失去 " : u8" 获得 ") + amount +
+                (source.detail == "persistentBlock" ? u8" 点持久盾" : u8" 点护盾"));
+        }
         else if (source.kind == "turn")
             add(Kind::TurnStart, 0, actor + u8" 开始行动");
+        else if (source.kind == "turn_end")
+            add(Kind::TurnEnd, 0, actor + u8" 结束行动");
         else if (source.kind == "down")
             add(Kind::Death, 0, target + u8" 已倒下");
         else if (source.kind == "revive")
             add(Kind::Heal, source.amount, target + u8" 复活，生命 " + amount);
-        else if (source.kind == "buff" || source.kind == "debuff")
-            add(Kind::StatusApplied, source.amount, target + u8" 获得状态 " + source.detail + u8" ×" + amount);
+        else if (source.kind == "heal")
+            add(Kind::Heal, source.amount, target + u8" 恢复 " + amount + u8" 点生命");
+        else if (source.kind == "buff" || source.kind == "debuff" || source.kind == "status")
+            add(Kind::StatusApplied, source.amount, target + " " + CombatantView::statusName(source.detail)
+                + (source.amount > 0 ? " +" : " ") + amount);
+        else if (source.kind == "status_tick")
+            add(Kind::StatusTick, source.amount, target + " " + CombatantView::statusName(source.detail)
+                + u8" 衰减 " + amount);
         else if (source.kind == "card" || source.kind == "chain")
         {
             const auto played = card(source.detail);
-            add(source.kind == "card" ? Kind::CardPlayed : Kind::ChainCast, source.amount,
-                actor + (source.kind == "card" ? u8" 打出「" : u8" 连锁「") +
-                (played ? played->name : source.detail) + u8"」");
+            if (source.kind == "chain" && !played)
+                add(Kind::ChainCast, source.amount, actor + " " + source.detail);
+            else
+                add(source.kind == "card" ? Kind::CardPlayed : Kind::ChainCast, source.amount,
+                    actor + (source.kind == "card" ? u8" 打出「" : u8" 连锁「") +
+                    (played ? played->name : source.detail) + u8"」");
         }
+        else if (source.kind == "relic" || source.kind == "power")
+        {
+            const bool relic = source.kind == "relic";
+            const auto id = source.detail.substr(0, source.detail.find(' '));
+            const auto ability = card(id == "blades" ? "thousand_blades" : id == "chain_enhance" ? "chain_boost" : id);
+            auto label = relic ? room->catalog->relicName(id).value_or(id) : (ability ? ability->name : id);
+            label += source.detail.substr(id.size());
+            add(relic ? Kind::RelicTriggered : Kind::PowerTriggered, source.amount,
+                actor + (relic ? u8" · 遗物 " : u8" · 能力 ") + label + (source.amount ? " " + amount : ""));
+        }
+        else if (source.kind == "victory")
+            add(Kind::Victory, 0, u8"战斗胜利");
+        else if (source.kind == "defeat")
+            add(Kind::Defeat, 0, u8"战斗失败");
+        else
+            add(Kind::System, source.amount,
+                (source.kind == "system" ? u8"战斗" : u8"事件 " + source.kind) +
+                (source.detail.empty() ? "" : u8" · " + source.detail) + (source.amount ? " " + amount : ""));
     }
 
-    std::optional<sts::net::CoopSnapshot> state;
-    std::vector<sts::BattleEvent> events;
+    std::shared_ptr<const sts::net::CoopSnapshot> state;
+    std::deque<sts::BattleEvent> events;
     std::uint64_t sequence = 0;
+    std::uint64_t reloadCursor = 0;
 };
 
 BattleScene* BattleScene::createScene(std::shared_ptr<sts::GameData> data, Complete onComplete)
@@ -198,7 +229,14 @@ BattleScene* BattleScene::createCoopScene(std::shared_ptr<LobbyScene::Room> room
         return nullptr;
     }
     auto data = std::make_shared<CoopBattleData>(room);
-    if (!data->accept(initialNotices))
+    // Only use the connection to identify the current battle, never to decode a batch.
+    const auto id = room->connection.snapshot()->battleId;
+    const auto opening = std::find_if(initialNotices.begin(), initialNotices.end(),
+        [id](const sts::net::CoopNotice& notice) {
+            return notice.kind == sts::net::Notice::Started && notice.battleId == id &&
+                notice.snapshot && notice.snapshot->battleId == id && notice.snapshot->revision == notice.revision;
+        });
+    if (opening == initialNotices.end() || !data->accept(*opening))
     {
         return nullptr;
     }
@@ -213,8 +251,8 @@ BattleScene* BattleScene::createCoopScene(std::shared_ptr<LobbyScene::Room> room
     });
     if (scene)
     {
-        scene->coop_ = std::move(data);
-        scene->render();
+        for (auto next = opening + 1; next != initialNotices.end(); ++next)
+            scene->applyNotice(*next);
         scene->scheduleUpdate();
     }
     return scene;
@@ -228,6 +266,7 @@ bool BattleScene::init(std::shared_ptr<sts::GameData> data, Complete onComplete)
     }
 
     data_ = std::move(data);
+    coop_ = std::dynamic_pointer_cast<CoopBattleData>(data_);
     onComplete_ = std::move(onComplete);
     MenuUI::addBackground(*this);
     effects_ = Node::create();
@@ -276,7 +315,7 @@ void BattleScene::render()
         {
             MenuUI::addLabel(*panel_, u8"队友已倒下", 20.f, center + Vec2(-23.f, 199.f));
         }
-        if (coop_->localDead())
+        if (coop_->localDead() && !data_->outcome())
         {
             const auto director = Director::getInstance();
             const auto size = director->getVisibleSize();
@@ -377,30 +416,38 @@ void BattleScene::update(float)
     }
     const auto notices = coop_->room->connection.poll();
     using Notice = sts::net::Notice;
-    bool rejected = false;
     for (const auto& notice : notices)
     {
         if (notice.kind == Notice::Timeout || notice.kind == Notice::Disconnected)
         {
             disconnected_ = true;
             unschedule("battle-complete");
+            unschedule("battle-render");
+            effects_->removeAllChildren();
             LobbyScene::leaveWithMessage(*this, coop_->room,
                 notice.kind == Notice::Timeout ? u8"对方连接超时。" : u8"与队友的连接已断开。");
             return;
         }
-        if (notice.kind == Notice::Rejected)
-        {
-            rejected = true;
-            coop_->pending = false;
-            message_ = notice.result.message.empty() ? u8"房主拒绝了当前操作。" : notice.result.message;
-        }
+        applyNotice(notice);
     }
-    if (coop_->accept(notices))
+}
+
+void BattleScene::applyNotice(const sts::net::CoopNotice& notice)
+{
+    if (coop_->accept(notice))
     {
-        handleResult({});
+        // Poll runs outside the click dispatch. Drain this revision now, before
+        // the next snapshot can replace a gap or mask a later incremental hit.
+        unschedule("battle-render");
+        message_.clear();
+        checkOutcome();
+        render();
     }
-    else if (rejected)
+    else if (notice.kind == sts::net::Notice::Rejected && notice.battleId == logBattle_ &&
+        notice.revision == coop_->battleView().revision)
     {
+        coop_->pending = false;
+        message_ = notice.result.message.empty() ? u8"房主拒绝了当前操作。" : notice.result.message;
         redraw();
     }
 }
@@ -412,8 +459,9 @@ void BattleScene::consumeEvents(const sts::BattleView& battle)
     {
         logBattle_ = battle.battleId;
         lastSeen_ = 0;
+        effects_->removeAllChildren();
     }
-    const auto batch = data_->eventsAfter(battle.battleId, lastSeen_);
+    auto batch = data_->eventsAfter(battle.battleId, lastSeen_);
     if (batch.code != sts::Error::Ok || batch.battleId != battle.battleId || batch.revision != battle.revision)
     {
         if (newBattle)
@@ -421,6 +469,33 @@ void BattleScene::consumeEvents(const sts::BattleView& battle)
             log_->showEvents({}, true);
         }
         return;
+    }
+    if (batch.gap)
+    {
+        effects_->removeAllChildren();
+        target_.reset();
+    }
+    if (!coop_ && !dynamic_cast<sts::MockGameData*>(data_.get()))
+    {
+        for (auto& event : batch.events)
+        {
+            using Kind = sts::EventKind;
+            if (event.kind == Kind::PowerTriggered && !event.detail.empty())
+            {
+                const auto ability = data_->card(event.detail);
+                event.text += u8" · " + (ability ? ability->name : event.detail);
+            }
+            else if (event.kind == Kind::Block || event.kind == Kind::Damage ||
+                event.kind == Kind::StatusApplied || event.kind == Kind::StatusTick)
+            {
+                const auto unit = std::find_if(battle.enemies.begin(), battle.enemies.end(),
+                    [&](const sts::Unit& enemy) { return enemy.id == event.target; });
+                const auto name = unit == battle.enemies.end() ? battle.player.name : unit->name;
+                const auto label = event.kind == Kind::StatusApplied || event.kind == Kind::StatusTick ?
+                    CombatantView::statusName(event.detail) : event.text;
+                event.text = name + " · " + label + " " + std::to_string(event.value);
+            }
+        }
     }
     log_->showEvents(batch.events, newBattle || batch.gap);
     if (!newBattle && !batch.gap)
@@ -558,18 +633,23 @@ void BattleScene::handleResult(const sts::Result& result)
     }
 
     message_ = coop_ && coop_->pending ? u8"等待房主结算。" : "";
+    checkOutcome();
+    redraw();
+}
+
+void BattleScene::checkOutcome()
+{
     if (data_->outcome() && !settling_)
     {
         settling_ = true;
         scheduleOnce([this](float) { completeBattle(); }, .46f, "battle-complete");
     }
-    redraw();
 }
 
 void BattleScene::completeBattle()
 {
     settling_ = false;
-    if (finished_ || Director::getInstance()->getRunningScene() != this)
+    if (finished_ || disconnected_ || Director::getInstance()->getRunningScene() != this)
     {
         return;
     }

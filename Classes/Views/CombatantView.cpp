@@ -6,6 +6,15 @@
 
 using namespace cocos2d;
 
+std::string CombatantView::statusName(const std::string& id)
+{
+    if (id == "vulnerable") return u8"脆弱";
+    if (id == "weak") return u8"虚弱";
+    if (id == "strength") return u8"力量";
+    if (id == "poison") return u8"中毒";
+    return id;
+}
+
 Node* CombatantView::create(const sts::Unit& unit)
 {
     auto view = Node::create();
@@ -42,7 +51,7 @@ Node* CombatantView::create(const sts::Unit& unit)
         {
             summary += "  ";
         }
-        summary += status.first + " " + std::to_string(status.second);
+        summary += statusName(status.first) + " " + std::to_string(status.second);
     }
     if (!summary.empty())
     {
