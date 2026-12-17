@@ -37,6 +37,7 @@ for %%T in (
     BattleGameDataTest
     CoopBattleHostTest
     CoopNetworkBridgeTest
+    CoopNoticeBatchTest
 ) do call :run_one %%T
 
 echo.
