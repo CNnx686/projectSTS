@@ -176,6 +176,7 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClCompile Include="..\Classes\net\TcpServer.cpp" />
     <ClCompile Include="..\Classes\Scenes\ResultScene.cpp" />
     <ClCompile Include="..\Classes\adapters\MockGameData.cpp" />
+    <ClCompile Include="..\Classes\adapters\DefaultContentSource.cpp" />
     <ClCompile Include="..\Classes\Scenes\CharacterSelectScene.cpp" />
     <ClCompile Include="..\Classes\Scenes\MapScene.cpp" />
     <ClCompile Include="..\Classes\Scenes\RestScene.cpp" />
@@ -207,6 +208,7 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClInclude Include="..\Classes\Scenes\ResultScene.h" />
     <ClInclude Include="..\Classes\adapters\GameData.h" />
     <ClInclude Include="..\Classes\adapters\MockGameData.h" />
+    <ClInclude Include="..\Classes\adapters\DefaultContentSource.h" />
     <ClInclude Include="..\Classes\Scenes\AdventureSession.h" />
     <ClInclude Include="..\Classes\Scenes\CharacterSelectScene.h" />
     <ClInclude Include="..\Classes\Scenes\MapScene.h" />
