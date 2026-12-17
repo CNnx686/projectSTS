@@ -32,6 +32,7 @@ private:
     bool init(std::shared_ptr<sts::GameData> data, Complete onComplete);
     void render();
     void update(float elapsed) override;
+    void applyNotice(const sts::net::CoopNotice& notice);
     void consumeEvents(const sts::BattleView& battle);
     void showHit(const sts::BattleEvent& event, int impactIndex);
     void completeBattle();
@@ -41,6 +42,7 @@ private:
     void confirmTarget(std::uint64_t generation, int target);
     void playCard(TurnStamp stamp, std::uint64_t instance, std::optional<int> target);
     void handleResult(const sts::Result& result);
+    void checkOutcome();
     void applyMockCase(cocos2d::EventKeyboard::KeyCode key);
 
     std::shared_ptr<sts::GameData> data_;

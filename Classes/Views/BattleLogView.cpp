@@ -20,6 +20,9 @@ Color4B eventColor(sts::EventKind kind)
     {
     case Kind::Damage: return Color4B(255, 148, 145, 255);
     case Kind::Block: return Color4B(145, 204, 255, 255);
+    case Kind::Heal: return Color4B(139, 232, 181, 255);
+    case Kind::RelicTriggered:
+    case Kind::PowerTriggered: return Color4B(247, 211, 143, 255);
     case Kind::StatusApplied:
     case Kind::StatusTick: return Color4B(224, 178, 252, 255);
     default: return Color4B(216, 220, 228, 255);
@@ -72,6 +75,7 @@ void BattleLogView::showEvents(const std::vector<sts::BattleEvent>& events, bool
 {
     if (replace)
     {
+        unschedule("battle-log-detail");
         events_.clear();
         expanded_.reset();
     }

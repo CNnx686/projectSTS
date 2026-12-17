@@ -1,14 +1,14 @@
 #pragma once
 
 #include "adventure/RunState.h"
-#include "adapters/MockGameData.h"
+#include "adapters/DefaultContentSource.h"
 #include "cocos2d.h"
 
 #include <memory>
 #include <utility>
 
 struct AdventureSession {
-    AdventureSession() : data(sts::makeMock()), run(*data) {}
+    AdventureSession() : data(sts::makeBattleGameData()), run(*data) {}
 
     static sts::SaveManager saveSlot()
     {

@@ -10,16 +10,23 @@ namespace {
 std::string intentText(const sts::Intent& intent)
 {
     using Kind = sts::IntentKind;
+    const auto status = CombatantView::statusName(intent.status) + " " + std::to_string(intent.stacks);
     switch (intent.kind)
     {
     case Kind::Attack:
-        return u8"⚔ 攻击 " + std::to_string(intent.damage) + u8"×" + std::to_string(intent.hits);
+        return u8"⚔ 攻击 " + std::to_string(intent.damage) + u8"×" + std::to_string(intent.hits)
+            + (intent.status.empty() || !intent.stacks ? "" : u8" · " + status);
     case Kind::Defend:
         return u8"◆ 防御 " + std::to_string(intent.block);
     case Kind::Buff:
-        return u8"↑ 增益 " + intent.status + " " + std::to_string(intent.stacks);
+        return u8"↑ 增益 " + status;
     case Kind::Debuff:
-        return u8"↓ 减益 " + intent.status + " " + std::to_string(intent.stacks);
+        if ((intent.status == "block" && intent.stacks < 0) || intent.status == "corrosion")
+        {
+            const auto loss = intent.status == "block" ? -static_cast<long long>(intent.stacks) : intent.stacks;
+            return u8"腐蚀 · 护盾 −" + std::to_string(loss);
+        }
+        return u8"↓ 减益 " + status;
     case Kind::Burrow:
         return u8"▣ 遁地 " + std::to_string(intent.block);
     case Kind::Stunned:

@@ -2,7 +2,7 @@
 
 #include "BattleScene.h"
 #include "MenuUI.h"
-#include "adapters/MockGameData.h"
+#include "adapters/DefaultContentSource.h"
 
 #include <algorithm>
 #include <random>
@@ -42,7 +42,7 @@ bool LobbyScene::init(std::shared_ptr<Room> room)
     {
         return false;
     }
-    room_ = room ? std::move(room) : std::make_shared<Room>(sts::makeMock());
+    room_ = room ? std::move(room) : std::make_shared<Room>(sts::makeBattleGameData());
 
     MenuUI::addBackground(*this);
     const auto center = MenuUI::center();
@@ -102,9 +102,7 @@ bool LobbyScene::init(std::shared_ptr<Room> room)
     start_ = MenuUI::addButton(*this, u8"开始战斗", center + Vec2(133.f, -122.f));
     start_->setContentSize({246.f, 47.f});
     start_->addClickEventListener([this](Ref*) {
-        sts::net::CoopEncounter encounter;
-        encounter.name = u8"史莱姆";
-        report(room_->connection.startBattle(static_cast<std::uint32_t>(std::random_device{}()), encounter));
+        report(room_->connection.startBattle(static_cast<std::uint32_t>(std::random_device{}())));
     });
 
     feedback_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -188.f));
@@ -201,7 +199,10 @@ void LobbyScene::update(float)
     {
         updateControls();
     }
-    if (room_->connection.snapshot() && room_->connection.room().phase == sts::net::RoomPhase::Battle)
+    // A fast peer may have finished before this poll delivered the opening batch.
+    if (std::any_of(notices.begin(), notices.end(), [](const sts::net::CoopNotice& notice) {
+        return notice.kind == sts::net::Notice::Started;
+    }))
     {
         openBattle(notices);
     }
