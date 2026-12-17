@@ -63,6 +63,9 @@
     <ClCompile Include="..\Classes\adapters\MockGameData.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\Classes\adapters\DefaultContentSource.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\Classes\Scenes\CharacterSelectScene.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -150,6 +153,9 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adapters\MockGameData.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\adapters\DefaultContentSource.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\AdventureSession.h">
