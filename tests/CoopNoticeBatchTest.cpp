@@ -62,6 +62,26 @@ static void preservesEachNoticeSnapshotAcrossRounds() {
     assert(observed[1] == std::make_tuple(3, 3u, 5));
 }
 
+static void acceptsStartedNoticeWithoutPriorState() {
+    const std::vector<CoopNotice> notices{
+        makeNotice(Notice::Updated, 40, 7, 7, false, 70), // previous battle
+        makeNotice(Notice::Started, 41, 1, 1, false, 11),
+        makeNotice(Notice::Updated, 41, 2, 2, false, 6)
+    };
+    std::vector<std::tuple<int, std::uint64_t, int>> observed;
+    const bool updated = forEachAcceptedNotice(
+        notices, 41, false, 0, 0,
+        [] {},
+        [&](const CoopEvent& event, const CoopSnapshot& snapshot, std::uint64_t revision) {
+            observed.emplace_back(snapshot.round, revision, event.amount);
+        });
+
+    assert(updated);
+    assert(observed.size() == 2);
+    assert(observed[0] == std::make_tuple(1, 1u, 11));
+    assert(observed[1] == std::make_tuple(2, 2u, 6));
+}
+
 static void gapWithEventsReplacesOldLog() {
     std::vector<int> log{100, 101};
     const std::vector<CoopNotice> notices{
@@ -99,8 +119,9 @@ static void emptyGapStillClearsOldLog() {
 
 int main() {
     preservesEachNoticeSnapshotAcrossRounds();
+    acceptsStartedNoticeWithoutPriorState();
     gapWithEventsReplacesOldLog();
     emptyGapStillClearsOldLog();
-    std::cout << "Co-op notice batch regression tests passed (3 cases).\n";
+    std::cout << "Co-op notice batch regression tests passed (4 cases).\n";
     return 0;
 }
