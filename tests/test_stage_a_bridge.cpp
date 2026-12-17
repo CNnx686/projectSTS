@@ -782,20 +782,25 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
             CHECK_EQ(snap.enemies[0].persistentBlock, 3);
             CHECK_EQ(snap.enemies[0].hp, e0MaxHp);
 
+            const auto* hUpd = pair.findNotice(pair.hostNotices, net::Notice::Updated, 6u);
             const auto* upd = pair.findNotice(pair.guestNotices, net::Notice::Updated, 6u);
-            CHECK_TRUE(upd != nullptr);
-            if (upd) {
+            CHECK_TRUE(hUpd != nullptr && upd != nullptr);
+            if (hUpd && upd) {
+                CHECK_TRUE(eventsEqual(hUpd->events, upd->events));
                 int blockLossSum = 0;
-                bool sawDmg = false;
+                int dmgCount = 0;
+                int dmgSum = 0;
                 for (const auto& e : upd->events) {
                     if (e.kind == "block_loss" && e.target == 2) blockLossSum += e.amount;
                     if (e.kind == "damage" && e.target == 2) {
-                        sawDmg = true;
+                        ++dmgCount;
+                        dmgSum += e.amount;
                         CHECK_EQ(e.amount, 0);
                         CHECK_EQ(e.absorbed, 6);
                     }
                 }
-                CHECK_TRUE(sawDmg);
+                CHECK_EQ(dmgCount, 1);
+                CHECK_EQ(dmgSum, e0MaxHp - snap.enemies[0].hp);
                 // Applying block_loss only (NOT subtracting damage.absorbed again) matches snapshot:
                 CHECK_EQ(blockLossSum, 6);
                 CHECK_EQ(5 + 4 - blockLossSum,
@@ -816,20 +821,30 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
             CHECK_EQ(snap.enemies[0].persistentBlock, 0);
             CHECK_EQ(snap.enemies[0].hp, e0MaxHp - 9);
 
+            const auto* hUpd = pair.findNotice(pair.hostNotices, net::Notice::Updated, 7u);
             const auto* upd = pair.findNotice(pair.guestNotices, net::Notice::Updated, 7u);
-            CHECK_TRUE(upd != nullptr);
-            if (upd) {
-                bool sawDmg = false;
+            CHECK_TRUE(hUpd != nullptr && upd != nullptr);
+            if (hUpd && upd) {
+                CHECK_TRUE(eventsEqual(hUpd->events, upd->events));
+                int dmgCount = 0;
+                int dmgSum = 0;
+                int blockLossCount = 0;
                 int blockLossSum = 0;
                 for (const auto& e : upd->events) {
-                    if (e.kind == "block_loss" && e.target == 2) blockLossSum += e.amount;
+                    if (e.kind == "block_loss" && e.target == 2) {
+                        ++blockLossCount;
+                        blockLossSum += e.amount;
+                    }
                     if (e.kind == "damage" && e.target == 2) {
-                        sawDmg = true;
+                        ++dmgCount;
+                        dmgSum += e.amount;
                         CHECK_EQ(e.amount, 9);
                         CHECK_EQ(e.absorbed, 3);
                     }
                 }
-                CHECK_TRUE(sawDmg);
+                CHECK_EQ(dmgCount, 1);
+                CHECK_EQ(dmgSum, e0MaxHp - snap.enemies[0].hp);
+                CHECK_EQ(blockLossCount, 1);
                 CHECK_EQ(blockLossSum, 3);
                 CHECK_EQ(3 - blockLossSum, snap.enemies[0].persistentBlock);
             }
@@ -891,21 +906,42 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
             const auto& snap = *pair.guest.snapshot();
             CHECK_EQ(snap.enemies[0].block, 0);
             CHECK_EQ(snap.enemies[0].hp, maxHp - 3);
+            const auto* hUpd = pair.findNotice(pair.hostNotices, net::Notice::Updated, 4u);
             const auto* upd = pair.findNotice(pair.guestNotices, net::Notice::Updated, 4u);
-            CHECK_TRUE(upd != nullptr);
-            if (upd) {
+            CHECK_TRUE(hUpd != nullptr && upd != nullptr);
+            if (hUpd && upd) {
+                CHECK_TRUE(eventsEqual(hUpd->events, upd->events));
                 std::vector<std::pair<int, int>> hits;
+                std::vector<int> blockLosses;
+                std::vector<std::string> targetKinds;
                 for (const auto& e : upd->events) {
-                    if (e.kind == "damage" && e.target == 2) {
+                    if (e.target != 2) continue;
+                    if (e.kind == "block_loss") {
+                        blockLosses.push_back(e.amount);
+                        targetKinds.push_back(e.kind);
+                    } else if (e.kind == "damage") {
                         hits.push_back({e.amount, e.absorbed});
+                        targetKinds.push_back(e.kind);
                     }
                 }
                 CHECK_EQ(hits.size(), 2);
-                if (hits.size() == 2) {
+                CHECK_EQ(blockLosses.size(), 2);
+                CHECK_EQ(targetKinds.size(), 4);
+                if (hits.size() == 2 && blockLosses.size() == 2 && targetKinds.size() == 4) {
+                    // Exact per-hit sequence: block_loss(4) -> damage(0, absorbed=4) ->
+                    // block_loss(1) -> damage(3, absorbed=1)
+                    CHECK_EQ(targetKinds[0], "block_loss");
+                    CHECK_EQ(targetKinds[1], "damage");
+                    CHECK_EQ(targetKinds[2], "block_loss");
+                    CHECK_EQ(targetKinds[3], "damage");
+                    CHECK_EQ(blockLosses[0], 4);
                     CHECK_EQ(hits[0].first, 0);
                     CHECK_EQ(hits[0].second, 4);
+                    CHECK_EQ(blockLosses[1], 1);
                     CHECK_EQ(hits[1].first, 3);
                     CHECK_EQ(hits[1].second, 1);
+                    CHECK_EQ(blockLosses[0] + blockLosses[1], 5 - snap.enemies[0].block);
+                    CHECK_EQ(hits[0].first + hits[1].first, maxHp - snap.enemies[0].hp);
                 }
             }
         }
@@ -1276,82 +1312,121 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
         }
     }
 
-    // Part 2: Real CoopSession loopback normal batch has gap==false + genuine core.gap==true
-    // via >200 events in a single enemy phase (4 enemies x 16 hits x 2 players + shields),
-    // followed by normal gap==false recovery without disconnect.
+    // Part 2: Real CoopSession loopback genuine >200-event window overflow
+    // (gap==true carrying full 200-event window), followed by normal incremental
+    // recovery (gap==false) without disconnect, plus direct bridge overflow check.
     {
         StageACatalog cat;
-        // High HP + star_poker + iron_wall/defend so shields produce extra Block events per hit
-        sts::Character tank{"tank", "Tank", "Test", 500, 3,
-                            {"iron_wall", "iron_wall", "iron_wall", "iron_wall", "iron_wall"},
-                            {"star_poker"}};
-        sts::Character tank2{"tank2", "Tank2", "Test", 500, 3,
-                             {"iron_wall", "iron_wall", "iron_wall", "iron_wall", "iron_wall"},
-                             {"star_poker"}};
-        cat.setCharacters({tank, tank2});
+        // Use lainly for both slots so 60% skill chain-casting on iron_wall reliably
+        // builds enough shield to push 4 enemies x 16 hits x 2 players over 200 events
+        // in one enemy-turn action on both libstdc++ (GCC) and MSVC STL.
+        sts::Character chainTank{"lainly", "LainlyTank", "Test", 500, 3,
+                                 {"iron_wall", "iron_wall", "iron_wall", "iron_wall", "iron_wall"},
+                                 {"star_poker"}};
+        cat.setCharacters({chainTank});
 
-        StageACoopPair pair(&cat);
-        CHECK_TRUE(pair.connectAndReady("tank", "tank2"));
-
-        // 4 enemies each attacking 16 hits of 1 damage with Vulnerable +1:
-        // 4 * 16 * 2 players = 128 Damage events + up to 2*(iron_wall blocks) Block events +
-        // TurnStart/TurnEnd/StatusApplied/StatusTick -> exceeds 200-entry BattleEventLog capacity!
         net::CoopEncounter swarm;
-        for (int i = 0; i < 4; ++i) {
-            swarm.enemies.push_back({
-                100, "Swarm" + std::to_string(i),
-                {{sts::IntentKind::Attack, 1, 16, 0, 1, "vulnerable"}}
-            });
-        }
-        // Choose a seed where both tanks get enough energy to play 2x iron_wall (24 block each)
-        // or play iron_wall -> 4 * (1 TurnStart + 32 Damage + 24/2 Block + 2 StatusApplied + 1 TurnEnd) > 200
-        CHECK_EQ(pair.host.startBattle(4004u, swarm).code, sts::Error::Ok);
-        CHECK_TRUE(pair.syncSnapshots());
-        const auto bid = pair.host.snapshot()->battleId;
+        swarm.enemies.assign(4, net::CoopEnemy{
+            20, "Swarm", {{sts::IntentKind::Attack, 1, 16, 0, 0, {}}}
+        });
 
-        const auto* hStart = pair.findNotice(pair.hostNotices, net::Notice::Started, 1u);
-        const auto* gStart = pair.findNotice(pair.guestNotices, net::Notice::Started, 1u);
-        CHECK_TRUE(hStart != nullptr && gStart != nullptr);
-        if (hStart && gStart) {
+        bool observedRealOverflow = false;
+        for (std::uint32_t seed = 0u; seed < 64u && !observedRealOverflow; ++seed) {
+            StageACoopPair pair(&cat);
+            CHECK_TRUE(pair.connectAndReady("lainly", "lainly"));
+            CHECK_EQ(pair.host.startBattle(seed, swarm).code, sts::Error::Ok);
+            CHECK_TRUE(pair.syncSnapshots());
+            const auto bid = pair.host.snapshot()->battleId;
+
+            const auto* hStart = pair.findNotice(pair.hostNotices, net::Notice::Started, 1u);
+            const auto* gStart = pair.findNotice(pair.guestNotices, net::Notice::Started, 1u);
+            CHECK_TRUE(hStart != nullptr && gStart != nullptr);
+            if (!hStart || !gStart) return;
             CHECK_FALSE(hStart->gap);
             CHECK_FALSE(gStart->gap);
-        }
 
-        // Let both players gain block via iron_wall (and metallicize/defend if energy allows)
-        std::uint64_t rev = 1u;
-        while (pair.host.snapshot()->players[0].energy >= 2) {
-            const auto cardId = findHandCard(pair.host.snapshot()->players[0].hand, "iron_wall");
-            if (!cardId) break;
-            CHECK_EQ(pair.host.playCard(bid, rev, *cardId, 0).code, sts::Error::Ok);
+            std::uint64_t rev = 1u;
+            while (pair.host.snapshot()->players[0].energy >= 2) {
+                const auto cardId = findHandCard(pair.host.snapshot()->players[0].hand, "iron_wall");
+                if (!cardId) break;
+                CHECK_EQ(pair.host.playCard(bid, rev, *cardId, 0).code, sts::Error::Ok);
+                ++rev;
+                CHECK_TRUE(pair.syncRevision(rev));
+            }
+            CHECK_EQ(pair.host.endTurn(bid, rev).code, sts::Error::Ok);
             ++rev;
             CHECK_TRUE(pair.syncRevision(rev));
-        }
-        // If P0 only had 12 block (3 energy), still play on P1 too; total events:
-        // 128 damage + 24 block + 8 TurnStart/End + 8 StatusApplied + 4 StatusTick + ...
-        // Let's also verify directly via bridge cursor gap if single enemy turn was <200,
-        // OR ensure >200 by using iron_wall + another enemy turn. Wait: 128 dmg + 48 block + 30 misc > 200
-        // whenever both players play 2x iron_wall; if energy is 3 (12 block each -> 24 block), let's
-        // check exact gap or trigger via 2nd battle with custom BattleContentSource if needed.
-        CHECK_EQ(pair.host.endTurn(bid, rev).code, sts::Error::Ok);
-        ++rev;
-        CHECK_TRUE(pair.syncRevision(rev));
-        while (pair.guest.snapshot()->players[1].energy >= 2) {
-            const auto cardId = findHandCard(pair.guest.snapshot()->players[1].hand, "iron_wall");
-            if (!cardId) break;
-            CHECK_EQ(pair.guest.playCard(bid, rev, *cardId, 1).code, sts::Error::Ok);
+
+            while (pair.guest.snapshot()->players[1].energy >= 2) {
+                const auto cardId = findHandCard(pair.guest.snapshot()->players[1].hand, "iron_wall");
+                if (!cardId) break;
+                CHECK_EQ(pair.guest.playCard(bid, rev, *cardId, 1).code, sts::Error::Ok);
+                ++rev;
+                CHECK_TRUE(pair.syncRevision(rev));
+            }
+            CHECK_EQ(pair.guest.endTurn(bid, rev).code, sts::Error::Ok);
             ++rev;
             CHECK_TRUE(pair.syncRevision(rev));
-        }
-        CHECK_EQ(pair.guest.endTurn(bid, rev).code, sts::Error::Ok);
-        ++rev;
-        CHECK_TRUE(pair.syncRevision(rev));
 
-        // Verify connection stayed alive and synchronized
-        CHECK_EQ(pair.host.room().phase, net::RoomPhase::Battle);
-        CHECK_EQ(pair.guest.room().phase, net::RoomPhase::Battle);
-        CHECK_TRUE(snapshotsEqual(*pair.host.snapshot(), *pair.guest.snapshot()));
+            const auto* hOv = pair.findNotice(pair.hostNotices, net::Notice::Updated, rev);
+            const auto* gOv = pair.findNotice(pair.guestNotices, net::Notice::Updated, rev);
+            CHECK_TRUE(hOv != nullptr && gOv != nullptr);
+            if (!hOv || !gOv) return;
+            if (!gOv->gap) continue;
+
+            observedRealOverflow = true;
+            // Both host & guest must observe genuine gap==true with full non-empty 200-event window
+            CHECK_TRUE(hOv->gap);
+            CHECK_TRUE(gOv->gap);
+            CHECK_EQ(hOv->events.size(), 200u);
+            CHECK_EQ(gOv->events.size(), 200u);
+            CHECK_TRUE(eventsEqual(hOv->events, gOv->events));
+            CHECK_TRUE(hOv->snapshot != nullptr && gOv->snapshot != nullptr);
+            if (hOv->snapshot && gOv->snapshot) {
+                CHECK_TRUE(snapshotsEqual(*hOv->snapshot, *gOv->snapshot));
+                CHECK_EQ(gOv->snapshot->round, 2);
+                CHECK_EQ(gOv->snapshot->activeSlot, 0);
+            }
+            // Verify window contents are real battle events consistent with enemy multi-hit + round-2 start
+            int damageEvents = 0;
+            int blockLossEvents = 0;
+            bool sawRound2Turn = false;
+            for (const auto& e : gOv->events) {
+                if (e.kind == "damage" && (e.target == 0 || e.target == 1)) ++damageEvents;
+                if (e.kind == "block_loss" && (e.target == 0 || e.target == 1)) ++blockLossEvents;
+                if (e.kind == "turn" && e.source == 0) sawRound2Turn = true;
+            }
+            CHECK_TRUE(damageEvents > 0);
+            CHECK_TRUE(blockLossEvents > 0);
+            CHECK_TRUE(sawRound2Turn);
+
+            // Immediate subsequent normal action must recover with gap==false and matching snapshot
+            CHECK_EQ(pair.host.endTurn(bid, rev).code, sts::Error::Ok);
+            ++rev;
+            CHECK_TRUE(pair.syncRevision(rev));
+            const auto* hNext = pair.findNotice(pair.hostNotices, net::Notice::Updated, rev);
+            const auto* gNext = pair.findNotice(pair.guestNotices, net::Notice::Updated, rev);
+            CHECK_TRUE(hNext != nullptr && gNext != nullptr);
+            if (hNext && gNext) {
+                CHECK_FALSE(hNext->gap);
+                CHECK_FALSE(gNext->gap);
+                CHECK_FALSE(gNext->events.empty());
+                CHECK_TRUE(gNext->events.size() < 200u);
+                CHECK_TRUE(eventsEqual(hNext->events, gNext->events));
+                CHECK_TRUE(hNext->snapshot != nullptr && gNext->snapshot != nullptr);
+                if (hNext->snapshot && gNext->snapshot) {
+                    CHECK_TRUE(snapshotsEqual(*hNext->snapshot, *gNext->snapshot));
+                    CHECK_EQ(gNext->snapshot->round, 2);
+                    CHECK_EQ(gNext->snapshot->activeSlot, 1);
+                }
+            }
+            CHECK_EQ(pair.host.room().phase, net::RoomPhase::Battle);
+            CHECK_EQ(pair.guest.room().phase, net::RoomPhase::Battle);
+        }
+        CHECK_TRUE(observedRealOverflow);
 
         // Direct CoopNetworkBridge check: overflow 200-event ring buffer -> core.gap == true
+        // with full non-empty 200-event window in strict sequence order
         sts::CoopNetworkBridge bridge(sts::makeDefaultContentSource());
         sts::CoopBattleInput in;
         in.battleId = 4005u;
@@ -1371,7 +1446,17 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
         CHECK_EQ(staleBatch.core.code, sts::Error::Ok);
         CHECK_TRUE(staleBatch.core.gap);
         CHECK_TRUE(staleBatch.core.firstAvailable > 1u);
-        CHECK_TRUE(staleBatch.events.size() <= 200u);
+        CHECK_EQ(staleBatch.core.events.size(), 200u);
+        CHECK_EQ(staleBatch.events.size(), 200u);
+        if (!staleBatch.core.events.empty()) {
+            CHECK_EQ(staleBatch.core.events.front().sequence, staleBatch.core.firstAvailable);
+            CHECK_EQ(staleBatch.core.events.back().sequence, staleBatch.core.nextCursor);
+            std::uint64_t prevSeq = 0u;
+            for (const auto& ce : staleBatch.core.events) {
+                CHECK_TRUE(ce.sequence > prevSeq);
+                prevSeq = ce.sequence;
+            }
+        }
         // Advancing cursor to nextCursor clears gap
         const auto freshBatch = bridge.eventsAfter(in.battleId, staleBatch.core.nextCursor);
         CHECK_EQ(freshBatch.core.code, sts::Error::Ok);
@@ -1437,7 +1522,8 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
     const std::string rawBefore = readRawFile(slotAbs);
     CHECK_FALSE(rawBefore.empty());
 
-    // 2. Subcase (a): Mid-battle client abrupt disconnect & heartbeat timeout
+    // 2. Subcase (a): Mid-battle peer leave -> host retains published snapshot,
+    //    abandons active battle, and reusing the SAME host CoopSession starts a new battleId.
     {
         StageACoopPair pair(nullptr, 2000);
         CHECK_TRUE(pair.connectAndReady("hayek", "lainly"));
@@ -1469,49 +1555,64 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
         CHECK_TRUE(sawHostDisc);
         CHECK_FALSE(sawHostEnded);
         CHECK_EQ(readRawFile(slotAbs), rawBefore);
+
+        // Reuse the exact SAME host CoopSession to re-host, accept peer, and start a fresh battle
+        pair.hostNotices.clear();
+        pair.guestNotices.clear();
+        CHECK_TRUE(pair.connectAndReady("hayek", "lainly"));
+        CHECK_EQ(pair.host.startBattle(5006u, enc).code, sts::Error::Ok);
+        CHECK_TRUE(pair.syncSnapshots());
+        CHECK_TRUE(pair.host.snapshot().has_value() && pair.guest.snapshot().has_value());
+        if (pair.host.snapshot() && pair.guest.snapshot()) {
+            CHECK_NE(pair.host.snapshot()->battleId, preDisconnectSnap.battleId);
+            CHECK_EQ(pair.guest.snapshot()->battleId, pair.host.snapshot()->battleId);
+            CHECK_EQ(pair.host.snapshot()->revision, 1u);
+        }
+        CHECK_EQ(readRawFile(slotAbs), rawBefore);
     }
 
-    // 3. Subcase (b): Mid-battle heartbeat timeout on host
+    // 3. Subcase (b): Mid-battle 5000ms heartbeat timeout on host -> host retains published snapshot,
+    //    abandons active battle, and reusing the SAME host CoopSession starts a new battleId.
     {
         auto cat = sts::makeBattleGameData();
         std::uint64_t hostNow = 1000;
         std::uint64_t guestNow = 1000;
-        net::CoopSession host(*cat, [&]() { return hostNow; }, 1000);
+        net::CoopSession host(*cat, [&]() { return hostNow; }, 5000);
         net::CoopSession guest(*cat, [&]() { return guestNow; }, 5000);
 
         CHECK_EQ(host.host(0).code, sts::Error::Ok);
         CHECK_EQ(guest.join("127.0.0.1", host.room().port).code, sts::Error::Ok);
-        auto pumpBoth = [&]() {
-            host.poll();
-            guest.poll();
+        auto pumpPair = [&](net::CoopSession& h, net::CoopSession& g) {
+            h.poll();
+            g.poll();
         };
         for (int i = 0; i < 500 && !(host.room().peerConnected && guest.room().peerConnected); ++i) {
-            pumpBoth();
+            pumpPair(host, guest);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         CHECK_TRUE(host.room().peerConnected);
         CHECK_EQ(host.selectCharacter("hayek").code, sts::Error::Ok);
         CHECK_EQ(guest.selectCharacter("lainly").code, sts::Error::Ok);
         for (int i = 0; i < 500 && host.room().characters[1] != "lainly"; ++i) {
-            pumpBoth();
+            pumpPair(host, guest);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         CHECK_EQ(host.ready(true).code, sts::Error::Ok);
         CHECK_EQ(guest.ready(true).code, sts::Error::Ok);
         for (int i = 0; i < 500 && !(host.room().ready[0] && host.room().ready[1]); ++i) {
-            pumpBoth();
+            pumpPair(host, guest);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         CHECK_EQ(host.startBattle(5002u).code, sts::Error::Ok);
         for (int i = 0; i < 500 && !guest.snapshot().has_value(); ++i) {
-            pumpBoth();
+            pumpPair(host, guest);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         CHECK_TRUE(host.snapshot().has_value());
         const auto snapBeforeTimeout = *host.snapshot();
 
-        // Advance host clock past timeout without polling guest -> Timeout
-        hostNow += 1000;
+        // Advance host clock past 5000ms timeout without polling guest -> Timeout
+        hostNow += 5000;
         const auto timeoutNotices = host.poll();
         bool sawTimeout = false;
         bool sawEnded = false;
@@ -1525,6 +1626,41 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
         CHECK_TRUE(host.snapshot().has_value());
         if (host.snapshot()) {
             CHECK_TRUE(snapshotsEqual(*host.snapshot(), snapBeforeTimeout));
+        }
+        CHECK_EQ(readRawFile(slotAbs), rawBefore);
+
+        // Reuse the exact SAME host CoopSession after 5000ms timeout to open a new room & start a new battle
+        guest.leave();
+        net::CoopSession guest2(*cat, [&]() { return guestNow; }, 5000);
+        CHECK_EQ(host.host(0).code, sts::Error::Ok);
+        CHECK_EQ(guest2.join("127.0.0.1", host.room().port).code, sts::Error::Ok);
+        for (int i = 0; i < 500 && !(host.room().peerConnected && guest2.room().peerConnected); ++i) {
+            pumpPair(host, guest2);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(host.room().peerConnected && guest2.room().peerConnected);
+        CHECK_EQ(host.selectCharacter("hayek").code, sts::Error::Ok);
+        CHECK_EQ(guest2.selectCharacter("lainly").code, sts::Error::Ok);
+        for (int i = 0; i < 500 && host.room().characters[1] != "lainly"; ++i) {
+            pumpPair(host, guest2);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_EQ(host.ready(true).code, sts::Error::Ok);
+        CHECK_EQ(guest2.ready(true).code, sts::Error::Ok);
+        for (int i = 0; i < 500 && !(host.room().ready[0] && host.room().ready[1]); ++i) {
+            pumpPair(host, guest2);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_EQ(host.startBattle(5005u).code, sts::Error::Ok);
+        for (int i = 0; i < 500 && !guest2.snapshot().has_value(); ++i) {
+            pumpPair(host, guest2);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(host.snapshot().has_value() && guest2.snapshot().has_value());
+        if (host.snapshot() && guest2.snapshot()) {
+            CHECK_NE(host.snapshot()->battleId, snapBeforeTimeout.battleId);
+            CHECK_EQ(guest2.snapshot()->battleId, host.snapshot()->battleId);
+            CHECK_EQ(host.snapshot()->revision, 1u);
         }
         CHECK_EQ(readRawFile(slotAbs), rawBefore);
     }
@@ -1710,7 +1846,10 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
             CHECK_EQ(host.room().phase, net::RoomPhase::Offline);
         }
 
-        // (b) Oversized field count (4097 > maxFields 4096)
+        // (b) Combined malformed frame rejection on CoopSession (Msg::Hello with
+        //     4097 empty fields > maxFields 4096). Note: at CoopSession boundary this
+        //     observes disconnect on the combined invalid frame rather than isolating
+        //     maxFields as a single factor independently of Hello arity validation.
         {
             net::CoopSession host(*cat);
             CHECK_EQ(host.host(0).code, sts::Error::Ok);
@@ -1986,6 +2125,230 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
         CHECK_FALSE(src->encounter(probe).has_value());
     }
 
+    // Helper: strictly validate non-empty incremental EventBatch and monotonic sequence bounds
+    const auto verifyIncrementalBatch = [](const sts::EventBatch& batch,
+                                           std::uint64_t prevCursor,
+                                           std::uint64_t expectedNextCursor) {
+        CHECK_EQ(batch.code, sts::Error::Ok);
+        CHECK_FALSE(batch.gap);
+        CHECK_EQ(batch.nextCursor, expectedNextCursor);
+        CHECK_TRUE(batch.nextCursor > prevCursor);
+        CHECK_FALSE(batch.events.empty());
+        std::uint64_t prevSeq = prevCursor;
+        for (const auto& e : batch.events) {
+            CHECK_TRUE(e.sequence > prevSeq);
+            CHECK_TRUE(e.sequence <= batch.nextCursor);
+            prevSeq = e.sequence;
+        }
+        if (!batch.events.empty()) {
+            CHECK_EQ(batch.events.back().sequence, batch.nextCursor);
+        }
+    };
+
+    // Part 1b: Public GameData contract via makeBattleGameData() — kills Mock fallback
+    // (Hayek defend +5 vs Lainly lainly_defend +4) and kills empty-events regression
+    {
+        auto data = sts::makeBattleGameData();
+        CHECK_TRUE(data != nullptr);
+        if (!data) return;
+
+        // Public catalog exposed by makeBattleGameData() must distinguish defend vs lainly_defend
+        const auto chars = data->characters();
+        CHECK_EQ(chars.size(), 2);
+        if (chars.size() != 2) return;
+        CHECK_EQ(chars[0].id, "hayek");
+        CHECK_EQ(std::count(chars[0].deck.begin(), chars[0].deck.end(), "defend"), 3);
+        CHECK_EQ(chars[1].id, "lainly");
+        CHECK_EQ(std::count(chars[1].deck.begin(), chars[1].deck.end(), "lainly_defend"), 3);
+        CHECK_EQ(std::count(chars[1].deck.begin(), chars[1].deck.end(), "defend"), 0);
+        CHECK_TRUE(data->card("defend").has_value());
+        CHECK_TRUE(data->card("lainly_defend").has_value());
+
+        // (a) Hayek live battle via public GameData: defend (+5 block) & strike (actual HP damage)
+        {
+            sts::BattleInput in;
+            in.battleId = 7101u;
+            in.nodeId = 1;
+            in.kind = sts::NodeKind::Fight;
+            in.character = chars[0];
+            in.hp = chars[0].maxHp;
+            in.deck = {"defend", "defend", "defend", "strike", "strike"};
+            in.relics = chars[0].relics;
+            in.seed = 7101u;
+
+            CHECK_EQ(data->beginBattle(in).code, sts::Error::Ok);
+            const auto v0 = data->battleView();
+            CHECK_EQ(v0.battleId, in.battleId);
+            CHECK_EQ(v0.revision, 1u);
+            CHECK_EQ(v0.player.block, 0);
+            CHECK_FALSE(v0.enemies.empty());
+
+            const auto initEv = data->eventsAfter(v0.battleId, 0u);
+            verifyIncrementalBatch(initEv, 0u, v0.lastEventSeq);
+            std::uint64_t cursor = initEv.nextCursor;
+
+            // Play Hayek's defend -> exact +5 temporary block and matching Block + CardPlayed events
+            const auto defInst = findHandCard(v0.hand, "defend");
+            CHECK_TRUE(defInst.has_value());
+            if (!defInst) return;
+            CHECK_EQ(data->playCard(v0.battleId, v0.revision, *defInst, std::nullopt).code,
+                     sts::Error::Ok);
+            const auto v1 = data->battleView();
+            CHECK_EQ(v1.revision, v0.revision + 1u);
+            CHECK_EQ(v1.energy, v0.energy - 1);
+            CHECK_EQ(v1.player.block - v0.player.block, 5);
+
+            const auto evDef = data->eventsAfter(v1.battleId, cursor);
+            verifyIncrementalBatch(evDef, cursor, v1.lastEventSeq);
+            int cardPlayedCount = 0;
+            int blockEventCount = 0;
+            int blockGainSum = 0;
+            for (const auto& e : evDef.events) {
+                if (e.kind == sts::EventKind::CardPlayed) ++cardPlayedCount;
+                if (e.kind == sts::EventKind::Block && e.target == v1.player.id && e.value > 0) {
+                    ++blockEventCount;
+                    CHECK_EQ(e.value, 5);
+                    blockGainSum += e.value;
+                }
+            }
+            CHECK_EQ(cardPlayedCount, 1);
+            CHECK_EQ(blockEventCount, 1);
+            CHECK_EQ(blockGainSum, v1.player.block - v0.player.block);
+            cursor = evDef.nextCursor;
+
+            // Play Hayek's strike against enemy 0 -> veteran_gloves doubles 6 to 12 real HP loss
+            const auto atkInst = findHandCard(v1.hand, "strike");
+            CHECK_TRUE(atkInst.has_value());
+            if (!atkInst || v1.enemies.empty()) return;
+            const int targetId = v1.enemies[0].id;
+            const int prevEnemyHp = v1.enemies[0].hp;
+            CHECK_EQ(data->playCard(v1.battleId, v1.revision, *atkInst, targetId).code,
+                     sts::Error::Ok);
+            const auto v2 = data->battleView();
+            CHECK_EQ(v2.revision, v1.revision + 1u);
+            const auto enemyIt = std::find_if(v2.enemies.begin(), v2.enemies.end(),
+                                              [targetId](const sts::Unit& u) { return u.id == targetId; });
+            CHECK_TRUE(enemyIt != v2.enemies.end());
+            if (enemyIt != v2.enemies.end()) {
+                const int hpLost = prevEnemyHp - enemyIt->hp;
+                CHECK_EQ(hpLost, 12);
+
+                const auto evAtk = data->eventsAfter(v2.battleId, cursor);
+                verifyIncrementalBatch(evAtk, cursor, v2.lastEventSeq);
+                int atkCardCount = 0;
+                int dmgEventCount = 0;
+                int dmgSum = 0;
+                for (const auto& e : evAtk.events) {
+                    if (e.kind == sts::EventKind::CardPlayed) ++atkCardCount;
+                    if (e.kind == sts::EventKind::Damage && e.target == targetId) {
+                        ++dmgEventCount;
+                        CHECK_TRUE(e.value > 0);
+                        dmgSum += e.value;
+                    }
+                }
+                CHECK_EQ(atkCardCount, 1);
+                CHECK_TRUE(dmgEventCount >= 1);
+                CHECK_EQ(dmgSum, hpLost);
+                cursor = evAtk.nextCursor;
+            }
+            CHECK_EQ(data->abandonBattle(in.battleId).code, sts::Error::Ok);
+        }
+
+        // (b) Lainly live battle via public GameData: lainly_defend (+4 single cast) & light_strike
+        // Seed 30u yields mt19937(30u ^ 0x85ebca6bu) words (0xf3dbdd58, 0xf789847e), both > 0.95*2^32,
+        // guaranteeing bernoulli_distribution(0.6) == false across both libstdc++ and MSVC STL.
+        {
+            sts::BattleInput in;
+            in.battleId = 7102u;
+            in.nodeId = 1;
+            in.kind = sts::NodeKind::Fight;
+            in.character = chars[1];
+            in.hp = chars[1].maxHp;
+            in.deck = {"lainly_defend", "lainly_defend", "lainly_defend", "light_strike", "light_strike"};
+            in.relics = chars[1].relics;
+            in.seed = 30u;
+
+            CHECK_EQ(data->beginBattle(in).code, sts::Error::Ok);
+            const auto v0 = data->battleView();
+            CHECK_EQ(v0.battleId, in.battleId);
+            CHECK_EQ(v0.revision, 1u);
+            CHECK_EQ(v0.player.block, 0);
+            CHECK_FALSE(v0.enemies.empty());
+
+            const auto initEv = data->eventsAfter(v0.battleId, 0u);
+            verifyIncrementalBatch(initEv, 0u, v0.lastEventSeq);
+            std::uint64_t cursor = initEv.nextCursor;
+
+            // Play Lainly's lainly_defend -> exact +4 temporary block (single cast, 0 ChainCast)
+            const auto defInst = findHandCard(v0.hand, "lainly_defend");
+            CHECK_TRUE(defInst.has_value());
+            if (!defInst) return;
+            CHECK_EQ(data->playCard(v0.battleId, v0.revision, *defInst, std::nullopt).code,
+                     sts::Error::Ok);
+            const auto v1 = data->battleView();
+            CHECK_EQ(v1.revision, v0.revision + 1u);
+            CHECK_EQ(v1.energy, v0.energy - 1);
+            CHECK_EQ(v1.player.block - v0.player.block, 4);
+
+            const auto evDef = data->eventsAfter(v1.battleId, cursor);
+            verifyIncrementalBatch(evDef, cursor, v1.lastEventSeq);
+            int cardPlayedCount = 0;
+            int chainCount = 0;
+            int blockEventCount = 0;
+            int blockGainSum = 0;
+            for (const auto& e : evDef.events) {
+                if (e.kind == sts::EventKind::CardPlayed) ++cardPlayedCount;
+                if (e.kind == sts::EventKind::ChainCast) ++chainCount;
+                if (e.kind == sts::EventKind::Block && e.target == v1.player.id && e.value > 0) {
+                    ++blockEventCount;
+                    CHECK_EQ(e.value, 4);
+                    blockGainSum += e.value;
+                }
+            }
+            CHECK_EQ(cardPlayedCount, 1);
+            CHECK_EQ(chainCount, 0);
+            CHECK_EQ(blockEventCount, 1);
+            CHECK_EQ(blockGainSum, v1.player.block - v0.player.block);
+            cursor = evDef.nextCursor;
+
+            // Play Lainly's light_strike (0-cost, 2 + random 0..2 dmg) against enemy 0
+            const auto atkInst = findHandCard(v1.hand, "light_strike");
+            CHECK_TRUE(atkInst.has_value());
+            if (!atkInst || v1.enemies.empty()) return;
+            const int targetId = v1.enemies[0].id;
+            const int prevEnemyHp = v1.enemies[0].hp;
+            CHECK_EQ(data->playCard(v1.battleId, v1.revision, *atkInst, targetId).code,
+                     sts::Error::Ok);
+            const auto v2 = data->battleView();
+            CHECK_EQ(v2.revision, v1.revision + 1u);
+            const auto enemyIt = std::find_if(v2.enemies.begin(), v2.enemies.end(),
+                                              [targetId](const sts::Unit& u) { return u.id == targetId; });
+            CHECK_TRUE(enemyIt != v2.enemies.end());
+            if (enemyIt != v2.enemies.end()) {
+                const int hpLost = prevEnemyHp - enemyIt->hp;
+                CHECK_IN_RANGE(hpLost, 2, 4);
+
+                const auto evAtk = data->eventsAfter(v2.battleId, cursor);
+                verifyIncrementalBatch(evAtk, cursor, v2.lastEventSeq);
+                int atkCardCount = 0;
+                int dmgEventCount = 0;
+                int dmgSum = 0;
+                for (const auto& e : evAtk.events) {
+                    if (e.kind == sts::EventKind::CardPlayed) ++atkCardCount;
+                    if (e.kind == sts::EventKind::Damage && e.target == targetId) {
+                        ++dmgEventCount;
+                        dmgSum += e.value;
+                    }
+                }
+                CHECK_EQ(atkCardCount, 1);
+                CHECK_TRUE(dmgEventCount >= 1);
+                CHECK_EQ(dmgSum, hpLost);
+                cursor = evAtk.nextCursor;
+            }
+            CHECK_EQ(data->abandonBattle(in.battleId).code, sts::Error::Ok);
+        }
+    }
+
     // Part 2: Real single-player makeBattleGameData() + RunState end-to-end battle,
     // event cursor sync, victory->reward transition & abandonBattle retirement
     {
@@ -2023,9 +2386,7 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
 
         std::uint64_t cursor = 0u;
         const auto initBatch = data->eventsAfter(view.battleId, cursor);
-        CHECK_EQ(initBatch.code, sts::Error::Ok);
-        CHECK_FALSE(initBatch.gap);
-        CHECK_EQ(initBatch.nextCursor, view.lastEventSeq);
+        verifyIncrementalBatch(initBatch, cursor, view.lastEventSeq);
         cursor = initBatch.nextCursor;
 
         // Play multiple turns cleanly until battle finishes (Hayek beats floor-1 Fight)
@@ -2038,9 +2399,11 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
                 playedAny = false;
                 view = data->battleView();
                 int targetEnemyId = -1;
+                int targetPrevHp = 0;
                 for (const auto& e : view.enemies) {
                     if (e.hp > 0) {
                         targetEnemyId = e.id;
+                        targetPrevHp = e.hp;
                         break;
                     }
                 }
@@ -2056,9 +2419,30 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
                         const auto after = data->battleView();
                         CHECK_EQ(after.revision, view.revision + 1u);
                         const auto ev = data->eventsAfter(after.battleId, cursor);
-                        CHECK_EQ(ev.code, sts::Error::Ok);
-                        CHECK_FALSE(ev.gap);
-                        CHECK_EQ(ev.nextCursor, after.lastEventSeq);
+                        verifyIncrementalBatch(ev, cursor, after.lastEventSeq);
+                        bool sawCardPlayed = false;
+                        int targetDmgSum = 0;
+                        int playerBlockDelta = 0;
+                        for (const auto& item : ev.events) {
+                            if (item.kind == sts::EventKind::CardPlayed) sawCardPlayed = true;
+                            if (item.kind == sts::EventKind::Damage && item.target == targetEnemyId) {
+                                targetDmgSum += item.value;
+                            }
+                            if (item.kind == sts::EventKind::Block && item.target == after.player.id) {
+                                playerBlockDelta += item.value;
+                            }
+                        }
+                        CHECK_TRUE(sawCardPlayed);
+                        CHECK_EQ(playerBlockDelta,
+                                 (after.player.block + after.player.persistentBlock) -
+                                 (view.player.block + view.player.persistentBlock));
+                        if (target.has_value()) {
+                            const auto it = std::find_if(after.enemies.begin(), after.enemies.end(),
+                                [targetEnemyId](const sts::Unit& u) { return u.id == targetEnemyId; });
+                            if (it != after.enemies.end()) {
+                                CHECK_EQ(targetDmgSum, targetPrevHp - it->hp);
+                            }
+                        }
                         cursor = ev.nextCursor;
                         playedAny = true;
                         break;
@@ -2070,9 +2454,7 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
                 CHECK_EQ(data->endTurn(view.battleId, view.revision).code, sts::Error::Ok);
                 const auto after = data->battleView();
                 const auto ev = data->eventsAfter(after.battleId, cursor);
-                CHECK_EQ(ev.code, sts::Error::Ok);
-                CHECK_FALSE(ev.gap);
-                CHECK_EQ(ev.nextCursor, after.lastEventSeq);
+                verifyIncrementalBatch(ev, cursor, after.lastEventSeq);
                 cursor = ev.nextCursor;
             }
         }
@@ -2186,7 +2568,7 @@ void registerStageABridgeTests() {
         "A5", "disconnect/leave abandonBattle, keep published snapshot & save_slot1.json isolation",
         &testA5_AbandonKeepSnapshotAndSaveSlotIsolation, "A");
     sts_test::registerTest(
-        "A6", "protocol payload/fields/detail>256 limits & malformed encounter guards",
+        "A6", "protocol payload/detail>256 limits, combined malformed frame & encounter guards",
         &testA6_ProtocolLimitsAndMalformedInputs, "A");
     sts_test::registerTest(
         "A7", "DefaultContentSource (defend=5/lainly_defend=4), makeBattleGameData & 1/2-arg startBattle",
