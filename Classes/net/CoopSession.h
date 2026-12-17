@@ -45,8 +45,11 @@ struct CoopNotice {
     std::uint64_t battleId = 0, revision = 0;
     Result result;
     std::vector<CoopEvent> events;
+    // Started/Updated own the state paired with this batch, even across later polls.
+    bool gap = false; // Replace the log (possibly empty) without replaying old effects.
+    std::shared_ptr<const CoopSnapshot> snapshot{};
 };
-// Configures a host-owned encounter until A/B supply the real battle engine.
+// Explicit fixed-intent encounters for deterministic sessions.
 struct CoopEnemy {
     int baseHp = 17;
     std::string name = "Slime";
@@ -71,7 +74,8 @@ public:
     Result join(const std::string& ipv4, std::uint16_t port);
     Result selectCharacter(const std::string& id);
     Result ready(bool value);
-    Result startBattle(std::uint32_t seed, const CoopEncounter& encounter = {});
+    Result startBattle(std::uint32_t seed);
+    Result startBattle(std::uint32_t seed, const CoopEncounter& encounter);
     // Client Ok means queued; host verdict arrives via poll(). Read state after polling.
     Result playCard(std::uint64_t battleId, std::uint64_t revision,
                     std::uint64_t instance, std::optional<int> targetId);
