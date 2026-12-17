@@ -25,7 +25,7 @@ std::shared_ptr<AdventureSession> readAdventure(sts::SaveStatus& status)
         return nullptr;
     }
     auto session = std::make_shared<AdventureSession>();
-    status = session->run.restore(*saved.snapshot);
+    status = session->restore(*saved.snapshot);
     return status == sts::SaveStatus::Ok ? session : nullptr;
 }
 
