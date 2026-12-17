@@ -99,9 +99,19 @@ public:
             {
                 continue;
             }
+            if (!notice.snapshot ||
+                notice.snapshot->battleId != notice.battleId ||
+                notice.snapshot->revision != notice.revision)
+            {
+                continue;
+            }
+            if (notice.gap)
+            {
+                events.clear();
+            }
             for (const auto& entry : notice.events)
             {
-                append(entry, *latest, notice.revision);
+                append(entry, *notice.snapshot, notice.revision);
             }
             updated = true;
         }
