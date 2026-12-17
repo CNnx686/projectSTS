@@ -1,0 +1,70 @@
+#include "Battle.h"
+#include <cassert>
+#include <iostream>
+
+Card powerCard(const std::string& id, int amount, int cost=1) {
+    Card c; c.id=id; c.name=id; c.cost=cost; c.type=CardType::Power; c.target=TargetType::Self;
+    CardEffect e; e.kind=EffectKind::AddPower; e.powerId=id; e.value=amount; c.effects={e}; return c;
+}
+Card guardCard() {
+    Card c; c.id="guard"; c.type=CardType::Skill; c.target=TargetType::Self; c.cost=1;
+    CardEffect e; e.kind=EffectKind::Block; e.value=5; c.effects={e}; return c;
+}
+void play(Battle& b, int player, const std::string& id) {
+    for (const auto& h : b.getPlayer(player).deck.getHand()) if (h.card.id==id) {
+        assert(b.playCardByInstance(player,h.instance)==PlayCardResult::Success); return;
+    }
+    assert(false && "missing card");
+}
+void next(Battle& b, int player=0) {
+    assert(b.endTurn(player)==PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+}
+int main() {
+    {
+        Battle b(42); assert(b.addPlayer(80,{powerCard("metallicize",3),guardCard()}));
+        CoreEnemyIntent a; a.kind=CoreIntentKind::Attack; a.damage=8;
+        assert(b.addEnemy(std::make_unique<Combatant>(40),{a})); assert(b.startBattle());
+        play(b,0,"metallicize"); assert(b.getPlayer(0).deck.getExhaustPileCount()==1);
+        assert(b.getPlayer(0).unit.getBlock()==0); assert(b.endTurn(0)==PlayCardResult::Success);
+        assert(b.getPlayer(0).unit.getBlock()==3); assert(b.resolveEnemyTurn());
+        assert(b.getPlayer(0).unit.getHp()==75); next(b); assert(b.getPlayer(0).unit.getHp()==70);
+        assert(b.getPlayer(0).deck.getExhaustPileCount()==1); assert(b.getPlayer(0).deck.getHandCount()==1);
+        std::cout<<"Metallicize and exhaust PASS\n";
+    }
+    {
+        Battle b; assert(b.addPlayer(80,{powerCard("blood_rage",2)})); assert(b.addEnemy(std::make_unique<Combatant>(40))); assert(b.startBattle());
+        play(b,0,"blood_rage"); assert(b.getPlayer(0).unit.getStatus(StatusType::Strength)==0);
+        next(b); assert(b.getPlayer(0).unit.getStatus(StatusType::Strength)==2);
+        next(b); assert(b.getPlayer(0).unit.getStatus(StatusType::Strength)==4);
+        std::cout<<"Blood rage PASS\n";
+    }
+    {
+        Battle b(42); assert(b.addPlayer(80,{powerCard("thousand_blades",1,2),guardCard()}));
+        assert(b.addEnemy(std::make_unique<Combatant>(2))); assert(b.startBattle());
+        play(b,0,"thousand_blades"); assert(b.getEnemy(0).getHp()==1);
+        play(b,0,"guard"); assert(b.getPhase()==BattlePhase::Victory);
+        std::cout<<"Thousand blades and victory PASS\n";
+    }
+    {
+        Battle b(42); assert(b.addPlayer(80,{powerCard("metallicize",3),powerCard("metallicize",3)}));
+        assert(b.addPlayer(65,{guardCard()})); assert(b.addEnemy(std::make_unique<Combatant>(40))); assert(b.startBattle());
+        play(b,0,"metallicize"); play(b,0,"metallicize"); assert(b.endTurn(0)==PlayCardResult::Success);
+        assert(b.getPlayer(0).unit.getBlock()==6 && b.getPlayer(1).unit.getBlock()==0);
+        assert(b.getPlayer(1).powers.empty()); std::cout<<"Stacking and coop isolation PASS\n";
+    }
+    {
+        Battle b; assert(b.addPlayer(80,{powerCard("invalid",3)})); assert(b.addEnemy(std::make_unique<Combatant>(40))); assert(b.startBattle());
+        assert(b.playCard(0,0)==PlayCardResult::UnsupportedCard);
+        assert(b.getPlayer(0).getEnergy()==3 && b.getPlayer(0).deck.getHandCount()==1 && b.getPlayer(0).powers.empty());
+        std::cout<<"Unsupported power atomic rejection PASS\n";
+    }
+    {
+        auto run=[](){Battle b(123); assert(b.addPlayer(80,{powerCard("thousand_blades",1,2),guardCard()}));
+            for(int i=0;i<3;++i) assert(b.addEnemy(std::make_unique<Combatant>(40))); assert(b.startBattle());
+            play(b,0,"thousand_blades"); play(b,0,"guard"); return std::vector<int>{b.getEnemy(0).getHp(),b.getEnemy(1).getHp(),b.getEnemy(2).getHp()};};
+        auto hp=run(); assert(hp==run()); assert(hp[0]+hp[1]+hp[2]==118);
+        std::cout<<"Seeded random target PASS\n";
+    }
+    std::cout<<"All Battle power tests passed!\n";
+}

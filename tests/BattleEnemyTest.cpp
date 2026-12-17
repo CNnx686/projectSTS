@@ -1,0 +1,228 @@
+#include "Battle.h"
+#include <cassert>
+#include <iostream>
+
+// 仅用于单元测试的固定数值意图，不是正式敌人配置。
+CoreEnemyIntent attack(int damage, int hits = 1)
+{
+    CoreEnemyIntent i;
+    i.kind = CoreIntentKind::Attack;
+    i.damage = damage;
+    i.hits = hits;
+    return i;
+}
+CoreEnemyIntent defend(int block)
+{
+    CoreEnemyIntent i;
+    i.kind = CoreIntentKind::Defend;
+    i.block = block;
+    return i;
+}
+CoreEnemyIntent statusIntent(CoreIntentKind kind, StatusType status, int stacks)
+{
+    CoreEnemyIntent i;
+    i.kind = kind;
+    i.status = status;
+    i.stacks = stacks;
+    return i;
+}
+Card guard()
+{
+    Card c;
+    c.cost = 1;
+    c.type = CardType::Skill;
+    c.target = TargetType::Self;
+    c.effects.push_back({EffectKind::Block, 5});
+    return c;
+}
+Card strike(int damage)
+{
+    Card c;
+    c.cost = 1;
+    c.type = CardType::Attack;
+    c.target = TargetType::Enemy;
+    c.effects.push_back({EffectKind::Damage, damage});
+    return c;
+}
+
+void testRoundLoop()
+{
+    Battle b(42);
+    assert(b.addPlayer(80, std::vector<Card>(10, guard())));
+    assert(b.addEnemy(std::make_unique<Combatant>(40), {attack(8), defend(6)}));
+    assert(!b.getEnemyIntent(0));
+    assert(!b.resolveEnemyTurn());
+    assert(b.startBattle());
+    assert(b.getEnemyIntent(0)->damage == 8);
+    assert(!b.resolveEnemyTurn());
+    assert(b.playCard(0, 0) == PlayCardResult::Success);
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.getPhase() == BattlePhase::EnemyTurn);
+    assert(b.resolveEnemyTurn());
+    assert(b.getTurn() == 2 && b.getCurrentPlayerIndex() == 0);
+    assert(b.getPhase() == BattlePhase::PlayerTurn);
+    assert(b.getPlayer(0).unit.getHp() == 77);
+    assert(b.getPlayer(0).unit.getBlock() == 0);
+    assert(b.getPlayer(0).deck.getHandCount() == 5);
+    assert(b.getPlayer(0).getEnergy() == 3);
+    assert(b.getEnemyIntent(0)->kind == CoreIntentKind::Defend);
+    assert(!b.resolveEnemyTurn());
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(b.getTurn() == 3);
+    assert(b.getEnemy(0).getBlock() == 6);
+    assert(b.getEnemyIntent(0)->kind == CoreIntentKind::Attack);
+    // 防御获得的盾能吸收下一轮玩家的攻击；到敌人自身回合才清除。
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(b.getEnemy(0).getBlock() == 0);
+    assert(b.getPlayer(0).unit.getHp() == 69);
+    std::cout << "Round loop and intent cycle PASS\n";
+}
+
+void testCoopMultiHit()
+{
+    Battle b(42);
+    assert(b.addPlayer(80, {guard()}));
+    assert(b.addPlayer(65, {}));
+    auto e = std::make_unique<Combatant>(40);
+    e->addStatus(StatusType::Strength, 2);
+    assert(b.addEnemy(std::move(e), {attack(3, 2)}));
+    assert(b.startBattle());
+    assert(b.playCard(0, 0) == PlayCardResult::Success);
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(!b.resolveEnemyTurn());
+    assert(b.getTurn() == 1 && b.getCurrentPlayerIndex() == 1);
+    assert(b.endTurn(1) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(b.getPlayer(0).unit.getHp() == 75);
+    assert(b.getPlayer(1).unit.getHp() == 55);
+    assert(b.getTurn() == 2 && b.getCurrentPlayerIndex() == 0);
+    assert(b.getEnemy(0).getStatus(StatusType::Strength) == 2);
+    std::cout << "Coop multi-hit and independent shields PASS\n";
+}
+
+void testLeftToRightAndDecay()
+{
+    Battle b(42);
+    assert(b.addPlayer(80, {}));
+    assert(b.addEnemy(std::make_unique<Combatant>(40),
+        {statusIntent(CoreIntentKind::Debuff, StatusType::Vulnerable, 2)}));
+    auto e = std::make_unique<Combatant>(40);
+    e->addStatus(StatusType::Weak, 2);
+    assert(b.addEnemy(std::move(e), {attack(8)}));
+    assert(b.startBattle());
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    // 先施加脆弱，再攻击：floor(8 * .75 * 1.5) = 9
+    assert(b.getPlayer(0).unit.getHp() == 71);
+    assert(b.getPlayer(0).unit.getStatus(StatusType::Vulnerable) == 1);
+    assert(b.getEnemy(1).getStatus(StatusType::Weak) == 1);
+    std::cout << "Enemy order and once-per-round decay PASS\n";
+}
+
+void testPoisonVictory()
+{
+    Battle b(42);
+    assert(b.addPlayer(80, {}));
+    auto e = std::make_unique<Combatant>(3);
+    e->addPersistentBlock(10);
+    e->addStatus(StatusType::Poison, 5);
+    assert(b.addEnemy(std::move(e), {attack(100)}));
+    assert(b.startBattle());
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(b.getPhase() == BattlePhase::Victory);
+    assert(b.getEnemy(0).getHp() == 0);
+    assert(b.getEnemy(0).getPersistentBlock() == 10);
+    assert(b.getPlayer(0).unit.getHp() == 80);
+    assert(!b.getEnemyIntent(0));
+    assert(!b.resolveEnemyTurn());
+    std::cout << "Poison kills before action PASS\n";
+}
+
+void testSkipDeadEnemy()
+{
+    Battle b(42);
+    assert(b.addPlayer(80, {strike(10)}));
+    assert(b.addEnemy(std::make_unique<Combatant>(5), {attack(100)}));
+    assert(b.addEnemy(std::make_unique<Combatant>(40), {attack(6)}));
+    assert(b.startBattle());
+    assert(b.playCard(0, 0, 0) == PlayCardResult::Success);
+    assert(!b.getEnemyIntent(0));
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(b.getPlayer(0).unit.getHp() == 74);
+    std::cout << "Dead enemy skipped PASS\n";
+}
+
+void testSurvivorAndDefeat()
+{
+    Battle b(42);
+    assert(b.addPlayer(80, 3, {}));
+    assert(b.addPlayer(65, 10, {}));
+    assert(b.addEnemy(std::make_unique<Combatant>(40), {attack(5)}));
+    assert(b.startBattle());
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.endTurn(1) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(!b.getPlayer(0).unit.isAlive());
+    assert(b.getPlayer(1).unit.getHp() == 5);
+    assert(b.getCurrentPlayerIndex() == 1 && b.getTurn() == 2);
+    assert(b.endTurn(1) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(b.getPhase() == BattlePhase::Defeat);
+    assert(b.getCurrentPlayerIndex() == -1);
+    assert(b.getTurn() == 2);
+    assert(!b.resolveEnemyTurn());
+    std::cout << "Coop survivor and team defeat PASS\n";
+}
+
+void testPlayerPoisonDeath()
+{
+    Battle b(42);
+    assert(b.addPlayer(80, 3, {}));
+    assert(b.addEnemy(std::make_unique<Combatant>(40),
+        {statusIntent(CoreIntentKind::Debuff, StatusType::Poison, 4)}));
+    assert(b.startBattle());
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(b.getPhase() == BattlePhase::Defeat);
+    assert(b.getPlayer(0).unit.getHp() == 0);
+    assert(b.getPlayer(0).getEnergy() == 0);
+    assert(b.getPlayer(0).deck.getHandCount() == 0);
+    std::cout << "Player poison death before draw PASS\n";
+}
+
+void testBuffCapAndValidation()
+{
+    Battle b(42);
+    assert(b.addPlayer(80, {}));
+    assert(!b.addEnemy(std::make_unique<Combatant>(40), {}));
+    assert(!b.addEnemy(std::make_unique<Combatant>(40), {attack(3, 0)}));
+    assert(b.getEnemyCount() == 0);
+    auto buff = statusIntent(CoreIntentKind::Buff, StatusType::Strength, 2);
+    buff.strengthCap = 4;
+    assert(b.addEnemy(std::make_unique<Combatant>(40), {buff}));
+    assert(b.startBattle());
+    for (int n = 0; n < 3; ++n)
+    {
+        assert(b.endTurn(0) == PlayCardResult::Success);
+        assert(b.resolveEnemyTurn());
+        assert(b.getEnemy(0).getStatus(StatusType::Strength) == (n == 0 ? 2 : 4));
+    }
+    std::cout << "Buff cap and invalid intent rejection PASS\n";
+}
+
+int main()
+{
+    testRoundLoop();
+    testCoopMultiHit();
+    testLeftToRightAndDecay();
+    testPoisonVictory();
+    testSkipDeadEnemy();
+    testSurvivorAndDefeat();
+    testPlayerPoisonDeath();
+    testBuffCapAndValidation();
+    std::cout << "\nAll Battle enemy tests passed!\n";
+}

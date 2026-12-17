@@ -1,0 +1,110 @@
+#include "Deck.h"
+
+#include <cassert>
+#include <iostream>
+
+// T11：弃牌堆洗回
+void testT11()
+{
+    Deck deck;
+
+    // 创建7张测试卡牌
+    std::vector<Card> cards(7);
+    deck.initialize(cards, 42);
+
+    // 先抽5张
+    int drawn = deck.drawCards(5);
+    assert(drawn == 5);
+
+    // 将5张手牌全部弃掉
+    deck.discardHand();
+
+    assert(deck.getDrawPileCount() == 2);
+    assert(deck.getDiscardPileCount() == 5);
+
+    // 再抽5张，触发自动洗回
+    drawn = deck.drawCards(5);
+
+    assert(drawn == 5);
+    assert(deck.getHandCount() == 5);
+    assert(deck.getDiscardPileCount() == 0);
+    assert(deck.getDrawPileCount() == 2);
+}
+
+// T12：抽牌堆和弃牌堆皆空
+void testT12()
+{
+    Deck deck;
+    deck.initialize({}, 42);
+
+    bool success = deck.draw();
+
+    assert(success == false);
+    assert(deck.getHandCount() == 0);
+}
+
+// T13：手牌上限
+void testT13()
+{
+    Deck deck;
+
+    std::vector<Card> cards(12);
+    deck.initialize(cards, 42);
+
+    int drawn = deck.drawCards(10);
+    assert(drawn == 10);
+
+    // 手牌已满，尝试继续抽牌
+    bool success = deck.draw();
+
+    assert(success == false);
+    assert(deck.getHandCount() == 10);
+    assert(deck.getDrawPileCount() == 2);
+}
+
+// T15：能力牌进入消耗堆
+void testT15()
+{
+    Deck deck;
+
+    Card power;
+    power.type = CardType::Power;
+
+    deck.initialize({ power }, 42);
+
+    // 抽取能力牌
+    bool drawn = deck.draw();
+    assert(drawn == true);
+
+    // 模拟打出能力牌后的转移
+    bool moved = deck.movePlayedCard(0);
+    assert(moved == true);
+
+    assert(deck.getHandCount() == 0);
+    assert(deck.getExhaustPileCount() == 1);
+    assert(deck.getDrawPileCount() == 0);
+    assert(deck.getDiscardPileCount() == 0);
+
+    // 确认消耗堆中的牌不会被抽到
+    drawn = deck.draw();
+    assert(drawn == false);
+}
+
+int main()
+{
+    testT11();
+    std::cout << "T11 PASS\n";
+
+    testT12();
+    std::cout << "T12 PASS\n";
+
+    testT13();
+    std::cout << "T13 PASS\n";
+
+    testT15();
+    std::cout << "T15 Deck-only PASS\n";
+
+    std::cout << "All Deck tests passed!\n";
+
+    return 0;
+}
