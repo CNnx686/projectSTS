@@ -98,7 +98,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>libcurl.lib;%(AdditionalDependencies);$(_COCOS_LIB_WIN32_BEGIN);$(_COCOS_LIB_WIN32_END)</AdditionalDependencies>
+      <AdditionalDependencies>Ws2_32.lib;libcurl.lib;%(AdditionalDependencies);$(_COCOS_LIB_WIN32_BEGIN);$(_COCOS_LIB_WIN32_END)</AdditionalDependencies>
       <OutputFile>$(OutDir)$(ProjectName).exe</OutputFile>
       <AdditionalLibraryDirectories>$(OutDir);%(AdditionalLibraryDirectories);$(_COCOS_LIB_PATH_WIN32_BEGIN);$(_COCOS_LIB_PATH_WIN32_END)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -141,7 +141,7 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>libcurl.lib;%(AdditionalDependencies);$(_COCOS_LIB_WIN32_BEGIN);$(_COCOS_LIB_WIN32_END)</AdditionalDependencies>
+      <AdditionalDependencies>Ws2_32.lib;libcurl.lib;%(AdditionalDependencies);$(_COCOS_LIB_WIN32_BEGIN);$(_COCOS_LIB_WIN32_END)</AdditionalDependencies>
       <OutputFile>$(OutDir)$(ProjectName).exe</OutputFile>
       <AdditionalLibraryDirectories>$(OutDir);%(AdditionalLibraryDirectories);$(_COCOS_LIB_PATH_WIN32_BEGIN);$(_COCOS_LIB_PATH_WIN32_END)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -169,6 +169,11 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClCompile Include="..\Classes\Views\BattleLogView.cpp" />
     <ClCompile Include="..\Classes\Views\EnemyView.cpp" />
     <ClCompile Include="..\Classes\Scenes\BattleScene.cpp" />
+    <ClCompile Include="..\Classes\Scenes\LobbyScene.cpp" />
+    <ClCompile Include="..\Classes\net\CoopSession.cpp" />
+    <ClCompile Include="..\Classes\net\NetProtocol.cpp" />
+    <ClCompile Include="..\Classes\net\TcpClient.cpp" />
+    <ClCompile Include="..\Classes\net\TcpServer.cpp" />
     <ClCompile Include="..\Classes\Scenes\ResultScene.cpp" />
     <ClCompile Include="..\Classes\adapters\MockGameData.cpp" />
     <ClCompile Include="..\Classes\Scenes\CharacterSelectScene.cpp" />
@@ -194,6 +199,11 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClInclude Include="..\Classes\Views\BattleLogView.h" />
     <ClInclude Include="..\Classes\Views\EnemyView.h" />
     <ClInclude Include="..\Classes\Scenes\BattleScene.h" />
+    <ClInclude Include="..\Classes\Scenes\LobbyScene.h" />
+    <ClInclude Include="..\Classes\net\CoopSession.h" />
+    <ClInclude Include="..\Classes\net\NetProtocol.h" />
+    <ClInclude Include="..\Classes\net\TcpClient.h" />
+    <ClInclude Include="..\Classes\net\TcpServer.h" />
     <ClInclude Include="..\Classes\Scenes\ResultScene.h" />
     <ClInclude Include="..\Classes\adapters\GameData.h" />
     <ClInclude Include="..\Classes\adapters\MockGameData.h" />

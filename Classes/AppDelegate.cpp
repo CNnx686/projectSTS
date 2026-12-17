@@ -26,6 +26,7 @@
 
 #include "Audio/GameAudio.h"
 #include "Scenes/CharacterSelectScene.h"
+#include "Scenes/LobbyScene.h"
 #include "Scenes/MainMenuScene.h"
 
 USING_NS_CC;
@@ -76,6 +77,11 @@ bool AppDelegate::applicationDidFinishLaunching()
         if (auto select = CharacterSelectScene::create())
         {
             Director::getInstance()->pushScene(select);
+        }
+    }, {}, [] {
+        if (auto lobby = LobbyScene::createScene())
+        {
+            Director::getInstance()->pushScene(lobby);
         }
     });
     if (!menu)
