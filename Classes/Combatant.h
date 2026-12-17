@@ -9,20 +9,20 @@ class Combatant
 {
 public:
 
-    // ¹¹Ôìº¯Êı£ºÄ¬ÈÏÂúÑª
+    // æ„é€ å‡½æ•°ï¼šé»˜è®¤æ»¡è¡€
     Combatant(int maxHp)
         : Combatant(maxHp, maxHp)
     {
     }
 
-    // ¹¹Ôìº¯Êı£ºÖ¸¶¨×î´óÉúÃüºÍµ±Ç°ÉúÃü
+    // æ„é€ å‡½æ•°ï¼šæŒ‡å®šæœ€å¤§ç”Ÿå‘½å’Œå½“å‰ç”Ÿå‘½
     Combatant(int maxHp, int currentHp)
         : maxHp_(maxHp),
         hp_(currentHp),
         block_(0),
         persistentBlock_(0)
     {
-        // ¼ì²éÉúÃüÖµÊÇ·ñºÏ·¨
+        // æ£€æŸ¥ç”Ÿå‘½å€¼æ˜¯å¦åˆæ³•
         if (maxHp <= 0 ||
             currentHp < 0 ||
             currentHp > maxHp)
@@ -31,34 +31,34 @@ public:
         }
     }
 
-    // ĞéÎö¹¹º¯Êı
+    // è™šææ„å‡½æ•°
     virtual ~Combatant() = default;
 
-    // »ñÈ¡µ±Ç°ÉúÃüÖµ
+    // è·å–å½“å‰ç”Ÿå‘½å€¼
     int getHp() const
     {
         return hp_;
     }
 
-    // »ñÈ¡×î´óÉúÃüÖµ
+    // è·å–æœ€å¤§ç”Ÿå‘½å€¼
     int getMaxHp() const
     {
         return maxHp_;
     }
 
-    // »ñÈ¡ÁÙÊ±»¤¶Ü
+    // è·å–ä¸´æ—¶æŠ¤ç›¾
     int getBlock() const
     {
         return block_;
     }
 
-    // »ñÈ¡³Ö¾Ã»¤¶Ü
+    // è·å–æŒä¹…æŠ¤ç›¾
     int getPersistentBlock() const
     {
         return persistentBlock_;
     }
 
-    // Ôö¼ÓÁÙÊ±»¤¶Ü
+    // å¢åŠ ä¸´æ—¶æŠ¤ç›¾
     void addBlock(int amount)
     {
         if (amount <= 0)
@@ -69,7 +69,7 @@ public:
         block_ += amount;
     }
 
-    // Ôö¼Ó³Ö¾Ã»¤¶Ü
+    // å¢åŠ æŒä¹…æŠ¤ç›¾
     void addPersistentBlock(int amount)
     {
         if (amount <= 0)
@@ -80,7 +80,7 @@ public:
         persistentBlock_ += amount;
     }
 
-    // ÊÜµ½ÉËº¦
+    // å—åˆ°ä¼¤å®³
     void takeDamage(int damage)
     {
         if (damage <= 0)
@@ -90,7 +90,7 @@ public:
 
         int remainingDamage = damage;
 
-        // µÚÒ»½×¶Î£º¿Û³ıÁÙÊ±»¤¶Ü
+        // ç¬¬ä¸€é˜¶æ®µï¼šæ‰£é™¤ä¸´æ—¶æŠ¤ç›¾
         if (block_ >= remainingDamage)
         {
             block_ -= remainingDamage;
@@ -102,7 +102,7 @@ public:
             block_ = 0;
         }
 
-        // µÚ¶ş½×¶Î£º¿Û³ı³Ö¾Ã»¤¶Ü
+        // ç¬¬äºŒé˜¶æ®µï¼šæ‰£é™¤æŒä¹…æŠ¤ç›¾
         if (persistentBlock_ >= remainingDamage)
         {
             persistentBlock_ -= remainingDamage;
@@ -114,7 +114,7 @@ public:
             persistentBlock_ = 0;
         }
 
-        // µÚÈı½×¶Î£º¿Û³ıÉúÃüÖµ
+        // ç¬¬ä¸‰é˜¶æ®µï¼šæ‰£é™¤ç”Ÿå‘½å€¼
         hp_ -= remainingDamage;
 
         if (hp_ < 0)
@@ -123,7 +123,7 @@ public:
         }
     }
 
-    // Ìí¼Ó×´Ì¬
+    // æ·»åŠ çŠ¶æ€
     void addStatus(StatusType type, int amount)
     {
         if (amount == 0)
@@ -131,67 +131,67 @@ public:
             return;
         }
 
-        // Á¦Á¿ÒÔÍâµÄ×´Ì¬²»ÔÊĞí¼õÉÙ²ãÊı
+        // åŠ›é‡ä»¥å¤–çš„çŠ¶æ€ä¸å…è®¸å‡å°‘å±‚æ•°
         if (type != StatusType::Strength && amount < 0)
         {
             return;
         }
 
-        // »ñÈ¡µ±Ç°×´Ì¬²ãÊı£¬²¢Ôö¼ÓÖ¸¶¨ÊıÁ¿
+        // è·å–å½“å‰çŠ¶æ€å±‚æ•°ï¼Œå¹¶å¢åŠ æŒ‡å®šæ•°é‡
         int& current = statuses_[type];
 
         current += amount;
 
-        // Á¦Á¿×îµÍ²»ÄÜµÍÓÚ -3
+        // åŠ›é‡æœ€ä½ä¸èƒ½ä½äº -3
         if (type == StatusType::Strength && current < -3)
         {
             current = -3;
         }
 
-        // ²ãÊıÎª 0 Ê±ÒÆ³ı×´Ì¬
+        // å±‚æ•°ä¸º 0 æ—¶ç§»é™¤çŠ¶æ€
         if (current == 0)
         {
             statuses_.erase(type);
         }
     }
 
-    // »ñÈ¡Ö¸¶¨×´Ì¬µÄ²ãÊı
+    // è·å–æŒ‡å®šçŠ¶æ€çš„å±‚æ•°
     int getStatus(StatusType type) const
     {
-        // ÔÚ×´Ì¬±íÖĞ²éÕÒÖ¸¶¨×´Ì¬
+        // åœ¨çŠ¶æ€è¡¨ä¸­æŸ¥æ‰¾æŒ‡å®šçŠ¶æ€
         auto it = statuses_.find(type);
 
-        // Èç¹ûÕÒµ½ÁË
+        // å¦‚æœæ‰¾åˆ°äº†
         if (it != statuses_.end())
         {
             return it->second;
         }
 
-        // Èç¹ûÃ»ÓĞÕÒµ½£¬·µ»Ø0
+        // å¦‚æœæ²¡æœ‰æ‰¾åˆ°ï¼Œè¿”å›0
         return 0;
     }
 
-    // »ñÈ¡ËùÓĞ×´Ì¬
+    // è·å–æ‰€æœ‰çŠ¶æ€
     const std::map<StatusType, int>& getStatuses() const
     {
         return statuses_;
     }
 
-    // »ØºÏ½áÊøÊ±¼õÉÙ×´Ì¬²ãÊı
+    // å›åˆç»“æŸæ—¶å‡å°‘çŠ¶æ€å±‚æ•°
     void reduceTurnEndStatuses()
     {
         auto it = statuses_.begin();
 
         while (it != statuses_.end())
         {
-            // Ö»´¦ÀíĞéÈõºÍ´àÈõ
+            // åªå¤„ç†è™šå¼±å’Œè„†å¼±
             if (it->first == StatusType::Weak ||
                 it->first == StatusType::Vulnerable)
             {
-                // ¼õÉÙÒ»²ã
+                // å‡å°‘ä¸€å±‚
                 --it->second;
 
-                // Èç¹û²ãÊı±ä³É0£¬É¾³ı×´Ì¬
+                // å¦‚æœå±‚æ•°å˜æˆ0ï¼Œåˆ é™¤çŠ¶æ€
                 if (it->second <= 0)
                 {
                     it = statuses_.erase(it);
@@ -203,28 +203,28 @@ public:
             }
             else
             {
-                // ÆäËû×´Ì¬²»´¦Àí£¬¼ÌĞø±éÀú
+                // å…¶ä»–çŠ¶æ€ä¸å¤„ç†ï¼Œç»§ç»­éå†
                 ++it;
             }
         }
     }
 
-    // »ØºÏ¿ªÊ¼Ê±½áËãÖĞ¶¾
+    // å›åˆå¼€å§‹æ—¶ç»“ç®—ä¸­æ¯’
     int applyPoison()
     {
-        // ²éÕÒÖĞ¶¾×´Ì¬
+        // æŸ¥æ‰¾ä¸­æ¯’çŠ¶æ€
         auto it = statuses_.find(StatusType::Poison);
 
-        // Èç¹ûÃ»ÓĞÖĞ¶¾£¬·µ»Ø0
+        // å¦‚æœæ²¡æœ‰ä¸­æ¯’ï¼Œè¿”å›0
         if (it == statuses_.end())
         {
             return 0;
         }
 
-        // ¼ÇÂ¼µ±Ç°ÖĞ¶¾²ãÊı
+        // è®°å½•å½“å‰ä¸­æ¯’å±‚æ•°
         int damage = it->second;
 
-        // ÖĞ¶¾Ö±½Ó¿Û³ıÉúÃü£¬ÈÆ¹ı»¤¶Ü
+        // ä¸­æ¯’ç›´æ¥æ‰£é™¤ç”Ÿå‘½ï¼Œç»•è¿‡æŠ¤ç›¾
         hp_ -= damage;
 
         if (hp_ < 0)
@@ -232,26 +232,26 @@ public:
             hp_ = 0;
         }
 
-        // ÖĞ¶¾²ãÊı¼õÉÙ1
+        // ä¸­æ¯’å±‚æ•°å‡å°‘1
         --it->second;
 
-        // Èç¹ûÖĞ¶¾²ãÊı±ä³É0£¬É¾³ı×´Ì¬
+        // å¦‚æœä¸­æ¯’å±‚æ•°å˜æˆ0ï¼Œåˆ é™¤çŠ¶æ€
         if (it->second <= 0)
         {
             statuses_.erase(it);
         }
 
-        // ·µ»Ø±¾´ÎÖĞ¶¾ÉËº¦
+        // è¿”å›æœ¬æ¬¡ä¸­æ¯’ä¼¤å®³
         return damage;
     }
 
-    // Çå³ıÁÙÊ±»¤¶Ü
+    // æ¸…é™¤ä¸´æ—¶æŠ¤ç›¾
     void clearBlock()
     {
         block_ = 0;
     }
 
-    // ÅĞ¶ÏÕ½¶·µ¥Î»ÊÇ·ñ´æ»î
+    // åˆ¤æ–­æˆ˜æ–—å•ä½æ˜¯å¦å­˜æ´»
     bool isAlive() const
     {
         return hp_ > 0;

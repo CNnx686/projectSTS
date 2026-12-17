@@ -6,67 +6,67 @@
 #include <vector>
 #include <cstdint>
 
-// ÈıÖÖ¿¨ÅÆÀàĞÍ
+// ä¸‰ç§å¡ç‰Œç±»å‹
 enum class CardType
 {
-    Attack,     // ´ò»÷ÅÆ
-    Skill,      // ¼¼ÄÜÅÆ
-    Power       // ÄÜÁ¦ÅÆ
+    Attack,     // æ‰“å‡»ç‰Œ
+    Skill,      // æŠ€èƒ½ç‰Œ
+    Power       // èƒ½åŠ›ç‰Œ
 };
 
-// ¾ÅÖÖ¿¨ÅÆĞ§¹û
+// ä¹ç§å¡ç‰Œæ•ˆæœ
 enum class EffectKind
 {
-    Damage,         // Ôì³ÉÉËº¦
-    Block,          // »ñµÃ»¤¶Ü
-    Poison,         // Ê©¼ÓÖĞ¶¾
-    Draw,           // ³éÅÆ
-    GainEnergy,     // »ñµÃÄÜÁ¿
-    ApplyStatus,    // Ê©¼ÓÁ¦Á¿¡¢ĞéÈõ¡¢´àÈõ
-    AddPower,       // Ìí¼ÓÄÜÁ¦
-    DamageRandom,   // Ëæ»úÉËº¦£º0 ~ value
-    ExecuteDamage   // Ä¿±êÉúÃüÑÏ¸ñµÍÓÚ30%Ê±Ê¹ÓÃ lowHpDamage
+    Damage,         // é€ æˆä¼¤å®³
+    Block,          // è·å¾—æŠ¤ç›¾
+    Poison,         // æ–½åŠ ä¸­æ¯’
+    Draw,           // æŠ½ç‰Œ
+    GainEnergy,     // è·å¾—èƒ½é‡
+    ApplyStatus,    // æ–½åŠ åŠ›é‡ã€è™šå¼±ã€è„†å¼±
+    AddPower,       // æ·»åŠ èƒ½åŠ›
+    DamageRandom,   // éšæœºä¼¤å®³ï¼š0 ~ value
+    ExecuteDamage   // ç›®æ ‡ç”Ÿå‘½ä¸¥æ ¼ä½äº30%æ—¶ä½¿ç”¨ lowHpDamage
 };
 
-// ×´Ì¬ÀàĞÍ
+// çŠ¶æ€ç±»å‹
 enum class StatusType
 {
-    Poison,         // ÖĞ¶¾
-    Strength,       // Á¦Á¿
-    Weak,           // ĞéÈõ
-    Vulnerable      // ´àÈõ
+    Poison,         // ä¸­æ¯’
+    Strength,       // åŠ›é‡
+    Weak,           // è™šå¼±
+    Vulnerable      // è„†å¼±
 };
 
-// ¿¨ÅÆÄ¿±êÀàĞÍ
+// å¡ç‰Œç›®æ ‡ç±»å‹
 enum class TargetType
 {
-    Enemy,          // µ¥¸öµĞÈË
-    Self,           // ×Ô¼º
-    AllEnemies,     // ËùÓĞµĞÈË
-    None            // ²»ĞèÒªÄ¿±ê
+    Enemy,          // å•ä¸ªæ•Œäºº
+    Self,           // è‡ªå·±
+    AllEnemies,     // æ‰€æœ‰æ•Œäºº
+    None            // ä¸éœ€è¦ç›®æ ‡
 };
 
-// Ò»Ìõ¿¨ÅÆĞ§¹û
+// ä¸€æ¡å¡ç‰Œæ•ˆæœ
 struct CardEffect
 {
     EffectKind kind = EffectKind::Damage;
 
     int value = 0;
 
-    // Damage µÄ¹¥»÷¶ÎÊı£¬Ä¬ÈÏÒ»´Î
+    // Damage çš„æ”»å‡»æ®µæ•°ï¼Œé»˜è®¤ä¸€æ¬¡
     int times = 1;
 
-    // ApplyStatus Ê¹ÓÃ
+    // ApplyStatus ä½¿ç”¨
     StatusType status = StatusType::Strength;
 
-    // AddPower Ê¹ÓÃ
+    // AddPower ä½¿ç”¨
     std::string powerId;
 
-    // ExecuteDamage Ê¹ÓÃ£»ÆÕÍ¨Ğ§¹ûºöÂÔ´Ë×Ö¶Î¡£
+    // ExecuteDamage ä½¿ç”¨ï¼›æ™®é€šæ•ˆæœå¿½ç•¥æ­¤å­—æ®µã€‚
     int lowHpDamage = 0;
 };
 
-// Ò»ÕÅ¿¨ÅÆµÄÊı¾İ
+// ä¸€å¼ å¡ç‰Œçš„æ•°æ®
 struct Card
 {
     std::string id;
@@ -77,7 +77,7 @@ struct Card
     CardType type = CardType::Attack;
     TargetType target = TargetType::None;
 
-    // °´ÕÕ vector ÖĞµÄË³ĞòÒÀ´Î½áËãĞ§¹û
+    // æŒ‰ç…§ vector ä¸­çš„é¡ºåºä¾æ¬¡ç»“ç®—æ•ˆæœ
     std::vector<CardEffect> effects;
 };
 

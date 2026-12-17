@@ -6,44 +6,23 @@ namespace sts {
 // A -> D 的桥接层。不拥有 socket，不负责发包或房间状态。
 // D 在同一线程调用 start/act，然后取 snapshot/events。
 class CoopNetworkBridge final {
-    class EncounterSource final : public BattleContentSource {
-    public:
-        explicit EncounterSource(std::shared_ptr<const BattleContentSource> src) : base(std::move(src)) {
-            if (!base) throw std::invalid_argument("Missing content source");
-        }
-        std::vector<Character> characters() const override { return base->characters(); }
-        std::optional<Card> card(const CardId& id) const override { return base->card(id); }
-        Pools rewardPools(const std::string& id) const override { return base->rewardPools(id); }
-        std::optional<::Card> coreCard(const CardId& id) const override { return base->coreCard(id); }
-        std::optional<std::string> relicName(const std::string& id) const override { return base->relicName(id); }
-        std::optional<std::vector<CoreEncounterEnemy>> encounter(const BattleInput& in) const override {
-            return overrideEnemies ? overrideEnemies : base->encounter(in);
-        }
-        std::shared_ptr<const BattleContentSource> base;
-        std::optional<std::vector<CoreEncounterEnemy>> overrideEnemies;
-    };
 public:
     struct NetworkEvents {
         EventBatch core; // 保留完整 A 事件，gap 为 true 时 D 必须重载日志
         std::vector<net::CoopEvent> events;
     };
     explicit CoopNetworkBridge(std::shared_ptr<const BattleContentSource> source)
-        : source_(std::make_shared<EncounterSource>(std::move(source))), host_(source_) {}
+        : host_(std::move(source)) {}
 
     // 无 config 时使用 B/A 内容源提供的规则敌人；传 config 时采用 D 的固定意图。
     // 开战 ID 由 D 分配；新的 start 请求必须使用新 ID。
     Result start(const CoopBattleInput& in, const std::optional<net::CoopEncounter>& config = std::nullopt) {
         auto s = host_.snapshot();
         if (s.battleId && !s.won.has_value()) return {Error::WrongPhase, "上一场战斗尚未结束"};
-        std::optional<std::vector<CoreEncounterEnemy>> converted;
-        if (config) {
-            converted = convertEncounter(*config);
-            if (!converted) return {Error::BadResult, "Invalid encounter configuration"};
-        }
-        source_->overrideEnemies = std::move(converted);
-        auto result = host_.beginBattle(in);
-        source_->overrideEnemies.reset();
-        return result;
+        if (!config) return host_.beginBattle(in);
+        auto converted = convertEncounter(*config);
+        if (!converted) return {Error::BadResult, "Invalid encounter configuration"};
+        return host_.beginBattleWithEncounter(in, std::move(converted));
     }
     Result playCard(int slot, std::uint64_t id, std::uint64_t rev,
                     CardInstanceId instance, std::optional<int> target) {
@@ -123,7 +102,7 @@ public:
             // 旧 wire 只允许 strength debuff 为负；保留其它带符号值在 core 中。
             if(v.amount<0 && !(v.kind=="debuff" && v.detail=="strength")) v.amount=0;
             // D Reader::str 最长 256 字节。超长内容保留在 core 中，wire 用简短说明。
-            if(v.detail.size()>256) v.detail="See core event log";
+            if(v.detail.size()>CoopBattleHost::maxWireBytes) v.detail="See core event log";
             out.events.push_back(std::move(v));
         }
         // 仅首次读取胜利事件时追加 D 的复活动画；重复轮询同一 cursor 可重复返回同一批。
@@ -148,10 +127,10 @@ private:
         if(specs.size()>4)return std::nullopt;
         std::vector<CoreEncounterEnemy> out;
         for(const auto& spec:specs) {
-            if(spec.baseHp<1 || spec.baseHp>500000 || spec.name.empty() || spec.name.size()>256 || spec.pattern.empty() || spec.pattern.size()>64)return std::nullopt;
+            if(spec.pattern.empty() || spec.pattern.size()>64)return std::nullopt;
             CoreEncounterEnemy e; e.name=spec.name; e.maxHp=spec.baseHp;
             for(const auto& i:spec.pattern) {
-                if(i.damage<0 || i.damage>1000000 || i.hits<0 || i.hits>16 || i.block<0 || i.block>1000000 || i.stacks < -1000000 || i.stacks>1000000 || i.status.size()>256)return std::nullopt;
+                if(i.status.size()>CoopBattleHost::maxWireBytes)return std::nullopt;
                 CoreEnemyIntent c; c.damage=i.damage; c.hits=i.hits; c.block=i.block; c.stacks=i.stacks;
                 switch(i.kind) {
                 case IntentKind::Attack:
@@ -177,7 +156,6 @@ private:
         }
         return out;
     }
-    std::shared_ptr<EncounterSource> source_;
     CoopBattleHost host_;
 };
 } // namespace sts

@@ -148,6 +148,27 @@ void testRevision() {
     assert(g.beginBattle(input(*s,102)).code==Error::WrongPhase); sameView(after,g.battleView());
     std::cout << "Revision and replay PASS\n";
 }
+void testSelfTarget() {
+    auto source = std::make_shared<TestContent>();
+    sts::BattleGameData game(source);
+    assert(game.beginBattle(input(*source)).code == Error::Ok);
+    auto view = game.battleView();
+    const auto guard = find(view, "guard");
+    assert(view.player.id == 0);
+    for (int invalid : {-1, view.enemies.front().id, 999}) {
+        assert(game.playCard(view.battleId, view.revision, guard, invalid).code == Error::BadTarget);
+        sameView(view, game.battleView());
+    }
+    assert(game.playCard(view.battleId, view.revision, find(view, "strike"), view.player.id).code == Error::BadTarget);
+    sameView(view, game.battleView());
+    assert(game.playCard(view.battleId, view.revision, guard, view.player.id).code == Error::Ok);
+    view = game.battleView();
+    assert(view.player.block == 5 && view.energy == 2 && view.revision == 2);
+    assert(game.playCard(view.battleId, view.revision, find(view, "guard"), std::nullopt).code == Error::Ok);
+    view = game.battleView();
+    assert(view.player.block == 10 && view.energy == 1 && view.revision == 3);
+    std::cout << "Self accepts player ID or nullopt only PASS\n";
+}
 void testTurn() {
     auto s=std::make_shared<TestContent>(); sts::BattleGameData g(s);
     assert(g.beginBattle(input(*s)).code==Error::Ok);
@@ -349,5 +370,5 @@ void testEventCursor() {
     assert(g.eventsAfter(102,0).firstAvailable==1);
     std::cout<<"Event cursor, revisions, gap and reset PASS\n";
 }
-int main(){testEventCursor();testRuleEnemyAdapter();testSpecialAdapter();testChainAdapter();testRelicAdapter();
+int main(){testSelfTarget();testEventCursor();testRuleEnemyAdapter();testSpecialAdapter();testChainAdapter();testRelicAdapter();
     testPowerAdapter();testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}

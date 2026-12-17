@@ -3,16 +3,17 @@
 #include <iostream>
 
 using sts::Error;
-using sts::CoopBattleHost;
 class CoopContent final : public sts::BattleContentSource {
 public:
     bool valid=true;
     int enemyCount=1;
+    std::string guestName = "Guest";
+    std::string lastEnemyName = "enemy";
     CoreEnemyKind enemyKind=CoreEnemyKind::Generic;
     std::vector<sts::Character> characters() const override {
         sts::Character a; a.id="hayek"; a.name="Warrior"; a.maxHp=80; a.energy=3;
         a.deck={"strike","strike","guard","finish"}; a.relics={"veteran_gloves"};
-        auto b=a; b.id="small"; b.maxHp=5; b.relics.clear();
+        auto b=a; b.id="small"; b.name=guestName; b.maxHp=5; b.relics.clear();
         auto c=a; c.id="lyanli"; c.maxHp=65; c.relics={"star_poker"};
         auto d=c; d.id="lainly"; return {a,b,c,d};
     }
@@ -35,22 +36,80 @@ public:
     sts::Pools rewardPools(const std::string&) const override {return {};}
     std::optional<std::vector<sts::CoreEncounterEnemy>> encounter(const sts::BattleInput&) const override {
         if(!valid) return std::nullopt;
-        if(enemyKind!=CoreEnemyKind::Generic) return std::vector<sts::CoreEncounterEnemy>{{"rule",0,{},enemyKind}};
+        if(enemyKind!=CoreEnemyKind::Generic) return std::vector<sts::CoreEncounterEnemy>{{lastEnemyName,0,{},enemyKind}};
         CoreEnemyIntent attack; attack.kind=CoreIntentKind::Attack;attack.damage=8;
-        return std::vector<sts::CoreEncounterEnemy>(enemyCount, {"enemy",24,{attack}});
+        std::vector<sts::CoreEncounterEnemy> enemies(enemyCount, {"enemy",24,{attack}});
+        if (!enemies.empty()) enemies.back().name = lastEnemyName;
+        return enemies;
     }
 };
 static sts::CoopBattleInput input(std::uint64_t id=1, std::string a="hayek", std::string b="hayek") {
     sts::CoopBattleInput in;in.battleId=id;in.seed=42;in.characterIds={a,b};return in;
 }
-static CardInstanceId find(const sts::CoopPlayerView& p,const std::string& id) {
-    for(auto c:p.hand) if(c.card==id) return c.instance;
-    assert(false);return 0;
+static void testStartNames(bool explicitEncounter) {
+    auto source = std::make_shared<CoopContent>();
+    sts::CoopNetworkBridge bridge(source);
+    sts::net::CoopEncounter config;
+    const auto start = [&](const sts::CoopBattleInput& in) {
+        return explicitEncounter ? bridge.start(in, config) : bridge.start(in);
+    };
+    // Exercise the legacy single-enemy fields and a content-provided rule enemy.
+    source->enemyKind = CoreEnemyKind::SkeletonMage;
+    auto& singleName = explicitEncounter ? config.name : source->lastEnemyName;
+    singleName.clear();
+    assert(start(input(40)).code == Error::BadResult && !bridge.snapshot());
+    const auto limit = std::string(253, 'x') + u8"敌";
+    assert(limit.size() == 256);
+    singleName = limit + "!";
+    assert(start(input(40)).code == Error::BadResult && !bridge.snapshot());
+    singleName = limit;
+    assert(start(input(40)).code == Error::Ok);
+    const auto initial = *bridge.snapshot();
+    assert(initial.enemy.name == limit);
+    CardInstanceId finish = 0;
+    for (const auto& c : initial.players[0].hand) if (c.card == "finish") finish = c.instance;
+    assert(finish && bridge.playCard(0, 40, 1, finish, 2).code == Error::Ok);
+    const auto previous = *bridge.snapshot();
+    const auto cursor = bridge.eventsAfter(40, 0).core.nextCursor;
+    assert(previous.won == true && cursor > 0);
+
+    source->enemyKind = CoreEnemyKind::Generic;
+    source->enemyCount = 2;
+    config.enemies.resize(2);
+    auto& lastName = explicitEncounter ? config.enemies.back().name : source->lastEnemyName;
+    const auto next = input(41, "hayek", "small");
+    const auto reject = [&](const sts::CoopBattleInput& in, Error expected) {
+        assert(start(in).code == expected);
+        const auto saved = *bridge.snapshot();
+        assert(saved.battleId == 40 && saved.revision == previous.revision && saved.won == true);
+        assert(saved.enemies.size() == 1 && saved.enemy.name == limit && saved.enemy.hp == 0);
+        assert(saved.players[1].unit.name == previous.players[1].unit.name);
+        assert(bridge.outcome()->battleId == 40 && bridge.outcome()->won);
+        const auto batch = bridge.eventsAfter(40, cursor);
+        assert(batch.core.code == Error::Ok && batch.core.nextCursor == cursor && batch.events.empty());
+        assert(bridge.eventsAfter(41, 0).core.code == Error::Stale);
+    };
+    for (const auto& invalid : {std::string{}, limit + "!"}) {
+        lastName = invalid;
+        reject(next, Error::BadResult);
+        lastName = limit;
+        source->guestName = invalid;
+        reject(next, Error::BadCharacter);
+        reject(input(41, "small", "hayek"), Error::BadCharacter);
+        source->guestName = limit;
+    }
+    assert(start(next).code == Error::Ok);
+    const auto fresh = *bridge.snapshot();
+    assert(fresh.battleId == 41 && fresh.revision == 1 && !fresh.won);
+    assert(fresh.players[1].unit.name == limit && fresh.enemies.size() == 2 && fresh.enemies.back().name == limit);
+    std::cout << (explicitEncounter ? "Explicit encounter" : "Content source")
+              << " name bounds, preserved settlement and same-ID retry PASS\n";
 }
 int main() {
+    testStartNames(false);
+    testStartNames(true);
     auto source=std::make_shared<CoopContent>();
     using sts::net::CoopEncounter;
-    using sts::net::CoopEnemy;
     using sts::IntentKind;
     {
         sts::CoopNetworkBridge bridge(source);

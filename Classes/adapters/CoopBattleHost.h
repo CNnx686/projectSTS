@@ -45,6 +45,25 @@ public:
         if (!source_) throw std::invalid_argument("Missing content source");
     }
     Result beginBattle(const CoopBattleInput& in) {
+        return beginBattleWithEncounter(in, std::nullopt);
+    }
+private:
+    friend class CoopNetworkBridge;
+    // 与 CoopSession::start、Reader::str 和 unpack 的字段限制一致，长度按字节计。
+    static constexpr std::size_t maxWireBytes = 256;
+    static constexpr int wireCap = 1'000'000;
+    static bool requiredText(const std::string& value) {
+        return !value.empty() && value.size() <= maxWireBytes;
+    }
+    static bool validWireIntent(const ::CoreEnemyIntent& i) {
+        const bool signedStrength = i.kind == ::CoreIntentKind::Debuff && i.status == ::StatusType::Strength;
+        return i.damage >= 0 && i.damage <= wireCap && i.hits >= 0 && i.hits <= 16 &&
+               i.block >= 0 && i.block <= wireCap && i.shieldLoss >= 0 && i.shieldLoss <= wireCap &&
+               i.stacks >= (signedStrength ? -wireCap : 0) && i.stacks <= wireCap;
+    }
+    // 显式遭遇仅在本次调用生效。两种来源共用下方的校验和提交步骤。
+    Result beginBattleWithEncounter(const CoopBattleInput& in,
+                                    std::optional<std::vector<CoreEncounterEnemy>> enemies) {
         if (!in.battleId || (usedIds_.count(in.battleId) &&
             (!battle_ || battle_->isFinished() || input_.battleId != in.battleId)))
             return {Error::Stale, "无效或已结束的战斗编号"};
@@ -62,11 +81,15 @@ public:
                 auto it = std::find_if(catalog.begin(), catalog.end(), [&](const Character& c) {
                     return c.id == in.characterIds[slot];
                 });
-                if (it == catalog.end() || it->maxHp <= 0 || it->energy != 3 || it->deck.empty())
+                if (it == catalog.end() || !requiredText(it->id) || !requiredText(it->name) ||
+                    it->maxHp <= 0 || it->maxHp > wireCap || it->energy != 3 ||
+                    it->deck.empty() || it->deck.size() > 128 || it->relics.size() > 16 ||
+                    !std::all_of(it->relics.begin(), it->relics.end(), requiredText))
                     return {Error::BadCharacter, "角色或初始牌组配置错误"};
                 selected[slot] = *it;
                 std::vector<::Card> deck;
                 for (const auto& id : it->deck) {
+                    if (!requiredText(id)) return {Error::BadCard, "初始牌组卡牌编号无效"};
                     auto c = source_->coreCard(id);
                     auto display = source_->card(id);
                     if (!c || !display || c->id != id || display->id != id || c->cost != display->cost ||
@@ -80,17 +103,22 @@ public:
                 for (const auto& id : it->relics)
                     if (!candidate->addRelic(slot,id)) return {Error::BadResult,"无效或重复遗物："+id};
             }
-            // 现有内容源是单机输入契约，临时以房主角色查询遭遇；D/B 需确认联机选敌接口。
-            BattleInput encounterInput;
-            encounterInput.battleId=in.battleId; encounterInput.nodeId=in.nodeId;
-            encounterInput.kind=in.kind; encounterInput.seed=in.seed;
-            encounterInput.character=selected[0]; encounterInput.hp=selected[0].maxHp;
-            encounterInput.deck=selected[0].deck; encounterInput.relics=selected[0].relics;
-            auto enemies=source_->encounter(encounterInput);
+            if (!enemies) {
+                // 现有内容源是单机输入契约，临时以房主角色查询遭遇。
+                BattleInput encounterInput;
+                encounterInput.battleId=in.battleId; encounterInput.nodeId=in.nodeId;
+                encounterInput.kind=in.kind; encounterInput.seed=in.seed;
+                encounterInput.character=selected[0]; encounterInput.hp=selected[0].maxHp;
+                encounterInput.deck=selected[0].deck; encounterInput.relics=selected[0].relics;
+                enemies=source_->encounter(encounterInput);
+            }
             if (!enemies || enemies->empty() || enemies->size() > 4)
                 return {Error::BadResult,"敌人遭遇无效"};
             std::vector<std::string> names;
             for (const auto& e : *enemies) {
+                if (!requiredText(e.name) || e.maxHp > wireCap / 2 || e.pattern.size() > 64 ||
+                    !std::all_of(e.pattern.begin(), e.pattern.end(), validWireIntent))
+                    return {Error::BadResult, "敌人名称、生命或意图超出联机协议范围"};
                 bool added=false;
                 if (e.kind==::CoreEnemyKind::Generic) {
                     const auto hp=::Battle::coopEnemyHp(e.maxHp);
@@ -109,6 +137,7 @@ public:
             return {};
         } catch (const std::exception&) { return {Error::BadResult,"初始化失败"}; }
     }
+public:
     CoopBattleSnapshot snapshot() const {
         CoopBattleSnapshot out;
         if (!battle_) return out;
@@ -140,12 +169,8 @@ public:
                     CardInstanceId instance, std::optional<int> targetId) {
         auto check=validate(slot,id,revision); if(check.code!=Error::Ok) return check;
         // D 允许 Self 显式传当前玩家 ID；仅 Self 卡转换为无目标。
-        if (targetId && *targetId == slot) {
-            for (const auto& c : battle_->getPlayer(slot).deck.getHand())
-                if (c.instance == instance && c.card.target == ::TargetType::Self) {
-                    targetId.reset(); break;
-                }
-        }
+        if (targetId == slot && BattleGameData::isSelfCard(battle_->getPlayer(slot).deck, instance))
+            targetId.reset();
         if (targetId && (*targetId<2 || *targetId-2>=battle_->getEnemyCount()))
             return {Error::BadTarget,"无效敌人编号"};
         battle_->setEventRevision(revision_+1);

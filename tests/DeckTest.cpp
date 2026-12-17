@@ -3,26 +3,26 @@
 #include <cassert>
 #include <iostream>
 
-// T11£ºÆúÅÆ¶ÑÏ´»Ø
+// T11ï¼šå¼ƒç‰Œå †æ´—å›
 void testT11()
 {
     Deck deck;
 
-    // ´´½¨7ÕÅ²âÊÔ¿¨ÅÆ
+    // åˆ›å»º7å¼ æµ‹è¯•å¡ç‰Œ
     std::vector<Card> cards(7);
     deck.initialize(cards, 42);
 
-    // ÏÈ³é5ÕÅ
+    // å…ˆæŠ½5å¼ 
     int drawn = deck.drawCards(5);
     assert(drawn == 5);
 
-    // ½«5ÕÅÊÖÅÆÈ«²¿Æúµô
+    // å°†5å¼ æ‰‹ç‰Œå…¨éƒ¨å¼ƒæ‰
     deck.discardHand();
 
     assert(deck.getDrawPileCount() == 2);
     assert(deck.getDiscardPileCount() == 5);
 
-    // ÔÙ³é5ÕÅ£¬´¥·¢×Ô¶¯Ï´»Ø
+    // å†æŠ½5å¼ ï¼Œè§¦å‘è‡ªåŠ¨æ´—å›
     drawn = deck.drawCards(5);
 
     assert(drawn == 5);
@@ -31,7 +31,7 @@ void testT11()
     assert(deck.getDrawPileCount() == 2);
 }
 
-// T12£º³éÅÆ¶ÑºÍÆúÅÆ¶Ñ½Ô¿Õ
+// T12ï¼šæŠ½ç‰Œå †å’Œå¼ƒç‰Œå †çš†ç©º
 void testT12()
 {
     Deck deck;
@@ -43,7 +43,7 @@ void testT12()
     assert(deck.getHandCount() == 0);
 }
 
-// T13£ºÊÖÅÆÉÏÏŞ
+// T13ï¼šæ‰‹ç‰Œä¸Šé™
 void testT13()
 {
     Deck deck;
@@ -54,7 +54,7 @@ void testT13()
     int drawn = deck.drawCards(10);
     assert(drawn == 10);
 
-    // ÊÖÅÆÒÑÂú£¬³¢ÊÔ¼ÌĞø³éÅÆ
+    // æ‰‹ç‰Œå·²æ»¡ï¼Œå°è¯•ç»§ç»­æŠ½ç‰Œ
     bool success = deck.draw();
 
     assert(success == false);
@@ -62,7 +62,7 @@ void testT13()
     assert(deck.getDrawPileCount() == 2);
 }
 
-// T15£ºÄÜÁ¦ÅÆ½øÈëÏûºÄ¶Ñ
+// T15ï¼šèƒ½åŠ›ç‰Œè¿›å…¥æ¶ˆè€—å †
 void testT15()
 {
     Deck deck;
@@ -72,11 +72,11 @@ void testT15()
 
     deck.initialize({ power }, 42);
 
-    // ³éÈ¡ÄÜÁ¦ÅÆ
+    // æŠ½å–èƒ½åŠ›ç‰Œ
     bool drawn = deck.draw();
     assert(drawn == true);
 
-    // Ä£Äâ´ò³öÄÜÁ¦ÅÆºóµÄ×ªÒÆ
+    // æ¨¡æ‹Ÿæ‰“å‡ºèƒ½åŠ›ç‰Œåçš„è½¬ç§»
     bool moved = deck.movePlayedCard(0);
     assert(moved == true);
 
@@ -85,7 +85,7 @@ void testT15()
     assert(deck.getDrawPileCount() == 0);
     assert(deck.getDiscardPileCount() == 0);
 
-    // È·ÈÏÏûºÄ¶ÑÖĞµÄÅÆ²»»á±»³éµ½
+    // ç¡®è®¤æ¶ˆè€—å †ä¸­çš„ç‰Œä¸ä¼šè¢«æŠ½åˆ°
     drawn = deck.draw();
     assert(drawn == false);
 }

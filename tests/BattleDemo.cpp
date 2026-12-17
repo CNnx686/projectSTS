@@ -176,12 +176,15 @@ int main(int argc, char* argv[])
         return 1;
     }
     Battle battle(42);
-    // Test encounter HP: 24/16, or 43/28 (floor of x1.8) for the demo coop mode.
+    // Scale each co-op enemy independently, just like the host (24 -> 44, 16 -> 29).
+    const auto enemyHp = [coop](int base) {
+        return coop ? Battle::coopEnemyHp(base).value() : base;
+    };
     if (!battle.addPlayer(80, makeDemoDeck()) ||
         (coop && !battle.addPlayer(65, makeDemoDeck())) ||
-        !battle.addEnemy(std::make_unique<Combatant>(coop ? 43 : 24),
+        !battle.addEnemy(std::make_unique<Combatant>(enemyHp(24)),
                          {attackIntent(7), defendIntent(4)}) ||
-        !battle.addEnemy(std::make_unique<Combatant>(coop ? 28 : 16),
+        !battle.addEnemy(std::make_unique<Combatant>(enemyHp(16)),
                          {attackIntent(3, 2)}) || !battle.startBattle())
     {
         std::cerr << "Battle initialization failed.\n";

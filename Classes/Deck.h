@@ -17,12 +17,12 @@ public:
 
     Deck() = default;
 
-    // ³õÊ¼»¯±¾³¡Õ½¶·µÄÅÆ×é
+    // åˆå§‹åŒ–æœ¬åœºæˆ˜æ–—çš„ç‰Œç»„
     void initialize(const std::vector<Card>& initialDeck,
         unsigned int seed,
         CardInstanceId firstInstance = 1)
     {
-        // ¼ì²é±àºÅ·¶Î§ÊÇ·ñºÏ·¨
+        // æ£€æŸ¥ç¼–å·èŒƒå›´æ˜¯å¦åˆæ³•
         if (firstInstance == 0 ||
             initialDeck.size() >
             (std::numeric_limits<CardInstanceId>::max)()
@@ -31,17 +31,17 @@ public:
             throw std::invalid_argument("Invalid instance range");
         }
 
-        // ÉèÖÃËæ»úÖÖ×Ó
+        // è®¾ç½®éšæœºç§å­
         rng_.seed(seed);
 
-        // Çå¿Õ¾ÉÕ½¶·Êı¾İ
+        // æ¸…ç©ºæ—§æˆ˜æ–—æ•°æ®
         drawPile_.clear();
         hand_.clear();
         discardPile_.clear();
         exhaustPile_.clear();
         resolvingCard_.reset();
 
-        // ÎªÃ¿ÕÅ¿¨ÅÆ·ÖÅäÊµÀı±àºÅ
+        // ä¸ºæ¯å¼ å¡ç‰Œåˆ†é…å®ä¾‹ç¼–å·
         CardInstanceId nextInstance = firstInstance;
 
         for (const Card& card : initialDeck)
@@ -56,11 +56,11 @@ public:
             ++nextInstance;
         }
 
-        // Ï´ÅÆ
+        // æ´—ç‰Œ
         shuffle();
     }
 
-    // Ï´ÅÆ
+    // æ´—ç‰Œ
     void shuffle()
     {
         std::shuffle(
@@ -69,28 +69,28 @@ public:
             rng_);
     }
 
-    // ³éÈ¡Ò»ÕÅ¿¨ÅÆ
+    // æŠ½å–ä¸€å¼ å¡ç‰Œ
     bool draw()
     {
-        // ÊÖÅÆÉÏÏŞÎª10ÕÅ
+        // æ‰‹ç‰Œä¸Šé™ä¸º10å¼ 
         if (hand_.size() >= 10)
         {
             return false;
         }
 
-        // ³éÅÆ¶ÑÎª¿ÕÊ±£¬³¢ÊÔÏ´»ØÆúÅÆ¶Ñ
+        // æŠ½ç‰Œå †ä¸ºç©ºæ—¶ï¼Œå°è¯•æ´—å›å¼ƒç‰Œå †
         if (drawPile_.empty())
         {
             reshuffle();
         }
 
-        // Á½¸öÅÆ¶Ñ¶¼Îª¿Õ
+        // ä¸¤ä¸ªç‰Œå †éƒ½ä¸ºç©º
         if (drawPile_.empty())
         {
             return false;
         }
 
-        // ½«³éÅÆ¶Ñ×îºóÒ»¸öÊµÀıÒÆÈëÊÖÅÆ
+        // å°†æŠ½ç‰Œå †æœ€åä¸€ä¸ªå®ä¾‹ç§»å…¥æ‰‹ç‰Œ
         hand_.push_back(drawPile_.back());
 
         drawPile_.pop_back();
@@ -98,7 +98,7 @@ public:
         return true;
     }
 
-    // Á¬Ğø³éÈ¡Ö¸¶¨ÊıÁ¿µÄ¿¨ÅÆ
+    // è¿ç»­æŠ½å–æŒ‡å®šæ•°é‡çš„å¡ç‰Œ
     int drawCards(int count)
     {
         int drawn = 0;
@@ -116,7 +116,7 @@ public:
         return drawn;
     }
 
-    // ¸ù¾İÊµÀı±àºÅ²éÕÒÊÖÅÆÏÂ±ê
+    // æ ¹æ®å®ä¾‹ç¼–å·æŸ¥æ‰¾æ‰‹ç‰Œä¸‹æ ‡
     int findHandIndex(CardInstanceId instance) const
     {
         for (int i = 0;
@@ -129,39 +129,39 @@ public:
             }
         }
 
-        // Î´ÕÒµ½¶ÔÓ¦¿¨ÅÆ
+        // æœªæ‰¾åˆ°å¯¹åº”å¡ç‰Œ
         return -1;
     }
 
-    // ¿ªÊ¼½áËãÒ»ÕÅ¿¨ÅÆ
+    // å¼€å§‹ç»“ç®—ä¸€å¼ å¡ç‰Œ
     bool beginPlay(int index)
     {
-        // ²»ÔÊĞíÍ¬Ê±½áËãÁ½ÕÅ²»Í¬µÄÅÆ
+        // ä¸å…è®¸åŒæ—¶ç»“ç®—ä¸¤å¼ ä¸åŒçš„ç‰Œ
         if (resolvingCard_.has_value())
         {
             return false;
         }
 
-        // ¼ì²éÊÖÅÆÏÂ±ê
+        // æ£€æŸ¥æ‰‹ç‰Œä¸‹æ ‡
         if (index < 0 ||
             index >= static_cast<int>(hand_.size()))
         {
             return false;
         }
 
-        // Ôİ´æÕıÔÚ½áËãµÄ¿¨ÅÆ
+        // æš‚å­˜æ­£åœ¨ç»“ç®—çš„å¡ç‰Œ
         resolvingCard_ = hand_[index];
 
-        // ´ÓÊÖÅÆÖĞÒÆ³ı
+        // ä»æ‰‹ç‰Œä¸­ç§»é™¤
         hand_.erase(hand_.begin() + index);
 
         return true;
     }
 
-    // Íê³É¿¨ÅÆ½áËã
+    // å®Œæˆå¡ç‰Œç»“ç®—
     bool finishPlay()
     {
-        // Ã»ÓĞÕıÔÚ½áËãµÄ¿¨ÅÆ
+        // æ²¡æœ‰æ­£åœ¨ç»“ç®—çš„å¡ç‰Œ
         if (!resolvingCard_.has_value())
         {
             return false;
@@ -169,30 +169,30 @@ public:
 
         const CardInstance& instance = resolvingCard_.value();
 
-        // ÄÜÁ¦ÅÆ½øÈëÏûºÄ¶Ñ
+        // èƒ½åŠ›ç‰Œè¿›å…¥æ¶ˆè€—å †
         if (instance.card.type == CardType::Power)
         {
             exhaustPile_.push_back(instance);
         }
         else
         {
-            // ¹¥»÷ÅÆºÍ¼¼ÄÜÅÆ½øÈëÆúÅÆ¶Ñ
+            // æ”»å‡»ç‰Œå’ŒæŠ€èƒ½ç‰Œè¿›å…¥å¼ƒç‰Œå †
             discardPile_.push_back(instance);
         }
 
-        // Çå³ıÔİ´æµÄ¿¨ÅÆ
+        // æ¸…é™¤æš‚å­˜çš„å¡ç‰Œ
         resolvingCard_.reset();
 
         return true;
     }
 
-    // ²éÑ¯ÊÇ·ñÓĞ¿¨ÅÆÕıÔÚ½áËã
+    // æŸ¥è¯¢æ˜¯å¦æœ‰å¡ç‰Œæ­£åœ¨ç»“ç®—
     bool isResolving() const
     {
         return resolvingCard_.has_value();
     }
 
-    // ±£ÁôÔ­ÓĞ½Ó¿Ú£¬¼æÈİ¾É²âÊÔ
+    // ä¿ç•™åŸæœ‰æ¥å£ï¼Œå…¼å®¹æ—§æµ‹è¯•
     bool movePlayedCard(int index)
     {
         if (!beginPlay(index))
@@ -203,7 +203,7 @@ public:
         return finishPlay();
     }
 
-    // ½«Ê£ÓàÊÖÅÆÈ«²¿·ÅÈëÆúÅÆ¶Ñ
+    // å°†å‰©ä½™æ‰‹ç‰Œå…¨éƒ¨æ”¾å…¥å¼ƒç‰Œå †
     void discardHand()
     {
         discardPile_.insert(
@@ -214,7 +214,7 @@ public:
         hand_.clear();
     }
 
-    // »ñÈ¡¸÷ÅÆ¶ÑÊıÁ¿
+    // è·å–å„ç‰Œå †æ•°é‡
     int getDrawPileCount() const
     {
         return static_cast<int>(drawPile_.size());
@@ -235,7 +235,7 @@ public:
         return static_cast<int>(exhaustPile_.size());
     }
 
-    // »ñÈ¡¸÷ÅÆ¶ÑµÄÖ»¶ÁÒıÓÃ
+    // è·å–å„ç‰Œå †çš„åªè¯»å¼•ç”¨
     const std::vector<CardInstance>& getHand() const
     {
         return hand_;
@@ -258,7 +258,7 @@ public:
 
 private:
 
-    // ½«ÆúÅÆ¶ÑÏ´»Ø³éÅÆ¶Ñ
+    // å°†å¼ƒç‰Œå †æ´—å›æŠ½ç‰Œå †
     void reshuffle()
     {
         if (!drawPile_.empty() ||
@@ -272,16 +272,16 @@ private:
         shuffle();
     }
 
-    // ËÄ¸öÅÆ¶Ñ
+    // å››ä¸ªç‰Œå †
     std::vector<CardInstance> drawPile_;
     std::vector<CardInstance> hand_;
     std::vector<CardInstance> discardPile_;
     std::vector<CardInstance> exhaustPile_;
 
-    // ÕıÔÚ½áËãµÄ¿¨ÅÆ
+    // æ­£åœ¨ç»“ç®—çš„å¡ç‰Œ
     std::optional<CardInstance> resolvingCard_;
 
-    // Ëæ»úÊıÉú³ÉÆ÷
+    // éšæœºæ•°ç”Ÿæˆå™¨
     std::mt19937 rng_;
 };
 

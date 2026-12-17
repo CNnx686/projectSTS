@@ -132,7 +132,7 @@ public:
         view.playerTurn = battle_->getPhase() == ::BattlePhase::PlayerTurn;
         const auto& p = battle_->getPlayer(0);
         view.energy = p.getEnergy();
-        view.player = toUnit(p.unit, 0, playerName_);
+        view.player = toUnit(p.unit, playerId, playerName_);
         for (int i = 0; i < battle_->getEnemyCount(); ++i) {
             auto unit = toUnit(battle_->getEnemy(i), i + 1, enemyNames_.at(i));
             auto intent = battle_->getEnemyIntent(i);
@@ -153,7 +153,10 @@ public:
         const auto check = validateRequest(id, revision);
         if (check.code != Error::Ok) return check;
         int targetIndex = -1;
-        // 暂定玩家 ID=0，敌人 ID=1..N；战斗中不删除死亡敌人的槽位。
+        // 仅 Self 卡可显式指向玩家；内核用 -1 表示无敌人目标。
+        if (targetId == playerId && isSelfCard(battle_->getPlayer(0).deck, instance))
+            targetId.reset();
+        // 敌人 ID=1..N；战斗中不删除死亡敌人的槽位。
         if (targetId) {
             if (*targetId <= 0 || *targetId > battle_->getEnemyCount())
                 return {Error::BadTarget, "目标编号无效"};
@@ -226,6 +229,11 @@ public:
 
 private:
     friend class CoopBattleHost; // 共用纯转换函数，不访问单机战斗实例
+    static constexpr int playerId = 0;
+    static bool isSelfCard(const ::Deck& deck, CardInstanceId instance) {
+        const int index = deck.findHandIndex(instance);
+        return index >= 0 && deck.getHand()[index].card.target == ::TargetType::Self;
+    }
     static EventKind toEventKind(::CoreEventKind kind) {
         switch (kind) {
         case ::CoreEventKind::TurnStart: return EventKind::TurnStart;

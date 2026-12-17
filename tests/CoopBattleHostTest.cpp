@@ -8,10 +8,12 @@ class CoopContent final : public sts::BattleContentSource {
 public:
     bool valid=true;
     int enemyCount=1;
+    std::string playerId="hayek", strikeId="strike", relicId="veteran_gloves";
+    int enemyHp=24, hits=1;
     CoreEnemyKind enemyKind=CoreEnemyKind::Generic;
     std::vector<sts::Character> characters() const override {
-        sts::Character a; a.id="hayek"; a.name="Warrior"; a.maxHp=80; a.energy=3;
-        a.deck={"strike","strike","guard","finish"}; a.relics={"veteran_gloves"};
+        sts::Character a; a.id=playerId; a.name="Warrior"; a.maxHp=80; a.energy=3;
+        a.deck={strikeId,strikeId,"guard","finish"}; a.relics={relicId};
         auto b=a; b.id="small"; b.maxHp=5; b.relics.clear();
         auto c=a; c.id="lyanli"; c.maxHp=65; c.relics={"star_poker"};
         return {a,b,c};
@@ -19,8 +21,8 @@ public:
     std::optional<::Card> coreCard(const sts::CardId& id) const override {
         ::Card c; c.id=id; c.name=id; c.cost=1;
         CardEffect e;
-        if(id=="strike" || id=="finish") { c.type=CardType::Attack; c.target=TargetType::Enemy;
-            e.kind=EffectKind::Damage; e.value=id=="strike"?6:100; }
+        if(id==strikeId || id=="finish") { c.type=CardType::Attack; c.target=TargetType::Enemy;
+            e.kind=EffectKind::Damage; e.value=id==strikeId?6:100; }
         else if(id=="guard") { c.type=CardType::Skill; c.target=TargetType::Self; e.kind=EffectKind::Block; e.value=5; }
         else return std::nullopt;
         c.effects={e}; return c;
@@ -36,8 +38,8 @@ public:
     std::optional<std::vector<sts::CoreEncounterEnemy>> encounter(const sts::BattleInput&) const override {
         if(!valid) return std::nullopt;
         if(enemyKind!=CoreEnemyKind::Generic) return std::vector<sts::CoreEncounterEnemy>{{"rule",0,{},enemyKind}};
-        CoreEnemyIntent attack; attack.kind=CoreIntentKind::Attack;attack.damage=8;
-        return std::vector<sts::CoreEncounterEnemy>(enemyCount, {"enemy",24,{attack}});
+        CoreEnemyIntent attack; attack.kind=CoreIntentKind::Attack;attack.damage=8;attack.hits=hits;
+        return std::vector<sts::CoreEncounterEnemy>(enemyCount, {"enemy",enemyHp,{attack}});
     }
 };
 static sts::CoopBattleInput input(std::uint64_t id=1, std::string a="hayek", std::string b="hayek") {
@@ -48,6 +50,35 @@ static CardInstanceId find(const sts::CoopPlayerView& p,const std::string& id) {
     assert(false);return 0;
 }
 int main() {
+    {
+        auto content = std::make_shared<CoopContent>();
+        CoopBattleHost host(content);
+        const std::string limit(256, 'x');
+        for (const auto& invalid : {std::string{}, limit + "x"}) {
+            content->playerId = invalid;
+            assert(host.beginBattle(input(10, invalid, "small")).code == Error::BadCharacter);
+            content->playerId = "hayek";
+            content->strikeId = invalid;
+            assert(host.beginBattle(input(10)).code == Error::BadCard);
+            content->strikeId = "strike";
+            content->relicId = invalid;
+            assert(host.beginBattle(input(10)).code == Error::BadCharacter);
+            content->relicId = "veteran_gloves";
+        }
+        content->enemyHp = 500001;
+        assert(host.beginBattle(input(10)).code == Error::BadResult);
+        content->enemyHp = 500000;
+        content->hits = 17;
+        assert(host.beginBattle(input(10)).code == Error::BadResult);
+        assert(host.snapshot().battleId == 0);
+        content->hits = 16;
+        content->playerId = content->strikeId = limit;
+        assert(host.beginBattle(input(10, limit, "small")).code == Error::Ok);
+        const auto result = host.snapshot();
+        assert(result.players[0].characterId == limit && find(result.players[0], limit));
+        assert(result.enemies[0].hp == 900000 && result.enemies[0].intent->hits == 16);
+        std::cout << "Required wire IDs, HP and intent limits PASS\n";
+    }
     auto source=std::make_shared<CoopContent>();
     {
         CoopBattleHost host(source);assert(host.beginBattle(input()).code==Error::Ok);
