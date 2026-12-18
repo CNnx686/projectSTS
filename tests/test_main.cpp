@@ -26,10 +26,15 @@
 //   ceil(HP*1.8), turn authority & multi-enemy 2+i IDs, independent shields,
 //   death/revive/wipe, injected clock 4999/5000ms timeout, save isolation,
 //   NetProtocol framing/fragmentation/sticky/corrupt guards).
+// - tests/test_stage_a_bridge.cpp: A1-A7 (Stage A A->C+D bridge & real battle
+//   regression: corrosion/block_loss, absorbed damage, revive/Unknown intent,
+//   EventList.gap compat & single-poll ordering, abandonBattle/save isolation,
+//   protocol limits, DefaultContentSource & makeBattleGameData).
 void registerMapGeneratorTests();
 void registerRunStateRewardTests();
 void registerSaveRestTests();
 void registerNetCoopTests();
+void registerStageABridgeTests();
 
 namespace {
 
@@ -213,6 +218,7 @@ void registerAllSuites() {
     registerRunStateRewardTests();
     registerSaveRestTests();
     registerNetCoopTests();
+    registerStageABridgeTests();
 }
 
 }  // namespace
