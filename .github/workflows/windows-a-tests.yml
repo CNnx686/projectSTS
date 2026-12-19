@@ -1,0 +1,35 @@
+name: Windows A Tests
+
+on:
+  push:
+    branches:
+      - fix/coop-event-notice-snapshot-gap
+  pull_request:
+    branches:
+      - feat/20-a-core-bridge
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  a-tests:
+    name: MSVC A module tests
+    runs-on: windows-2025
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Initialize x86 MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x86
+
+      - name: Verify compiler is available
+        shell: cmd
+        run: where.exe cl.exe
+
+      - name: Run A module tests
+        shell: cmd
+        run: run_a_tests.cmd
