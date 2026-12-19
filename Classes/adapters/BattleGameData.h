@@ -88,8 +88,9 @@ public:
             auto candidate = std::make_unique<::Battle>(in.seed);
             if (!candidate->addPlayer(it->maxHp, in.hp, cards))
                 return {Error::BadCharacter, "无法创建玩家"};
-            // GameData::Character 尚无概率字段；暂按交接文档的角色 ID 配置。
-            if ((it->id == "lyanli" || it->id == "lainly") && !candidate->configureChainCast(0, 0.6, 3))
+            // Chain behavior comes from characters.json instead of a character-ID branch.
+            if (it->chainChance > 0.0 &&
+                !candidate->configureChainCast(0, it->chainChance, it->maxChain))
                 return {Error::BadCharacter, "无法配置连锁施法"};
             // 以冒险传入的当前遗物列表为准，不重复添加角色初始遗物。
             for (const auto& id : in.relics)

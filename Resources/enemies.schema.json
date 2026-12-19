@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "enemies": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": ["slime", "skeleton_mage", "rock_beast", "gatekeeper"]
+          },
+          "name": { "type": "string", "minLength": 1 },
+          "kind": {
+            "type": "string",
+            "enum": ["slime", "skeleton_mage", "rock_beast", "gatekeeper"]
+          },
+          "maxHp": { "type": "integer", "minimum": 1 },
+          "maxHpMax": { "type": "integer", "minimum": 1 },
+          "pattern": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
+                },
+                "damage": { "type": "integer", "minimum": 0 },
+                "hits": { "type": "integer", "minimum": 1 },
+                "block": { "type": "integer", "minimum": 0 },
+                "stacks": { "type": "integer" },
+                "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
+                "strengthCap": { "type": "integer", "minimum": 0 },
+                "shieldLoss": { "type": "integer", "minimum": 0 },
+                "damageMin": { "type": "integer", "minimum": 0 },
+                "damageMax": { "type": "integer", "minimum": 0 },
+                "blockMin": { "type": "integer", "minimum": 0 },
+                "blockMax": { "type": "integer", "minimum": 0 },
+                "stacksMin": { "type": "integer" },
+                "stacksMax": { "type": "integer" }
+              },
+              "required": ["type"],
+              "additionalProperties": false
+            }
+          },
+          "special": {
+            "type": "object",
+            "properties": {
+              "maxRoars": { "type": "integer", "minimum": 0 },
+              "roarFallback": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
+                  },
+                  "damage": { "type": "integer", "minimum": 0 },
+                  "hits": { "type": "integer", "minimum": 1 },
+                  "block": { "type": "integer", "minimum": 0 },
+                  "stacks": { "type": "integer" },
+                  "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
+                  "strengthCap": { "type": "integer", "minimum": 0 },
+                  "shieldLoss": { "type": "integer", "minimum": 0 },
+                  "damageMin": { "type": "integer", "minimum": 0 },
+                  "damageMax": { "type": "integer", "minimum": 0 },
+                  "blockMin": { "type": "integer", "minimum": 0 },
+                  "blockMax": { "type": "integer", "minimum": 0 },
+                  "stacksMin": { "type": "integer" },
+                  "stacksMax": { "type": "integer" }
+                },
+                "required": ["type"],
+                "additionalProperties": false
+              },
+              "burrow": {
+                "type": "object",
+                "properties": {
+                  "hpPercent": { "type": "integer", "minimum": 0, "maximum": 100 },
+                  "intent": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
+                      },
+                      "damage": { "type": "integer", "minimum": 0 },
+                      "hits": { "type": "integer", "minimum": 1 },
+                      "block": { "type": "integer", "minimum": 0 },
+                      "stacks": { "type": "integer" },
+                      "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
+                      "strengthCap": { "type": "integer", "minimum": 0 },
+                      "shieldLoss": { "type": "integer", "minimum": 0 },
+                      "damageMin": { "type": "integer", "minimum": 0 },
+                      "damageMax": { "type": "integer", "minimum": 0 },
+                      "blockMin": { "type": "integer", "minimum": 0 },
+                      "blockMax": { "type": "integer", "minimum": 0 },
+                      "stacksMin": { "type": "integer" },
+                      "stacksMax": { "type": "integer" }
+                    },
+                    "required": ["type"],
+                    "additionalProperties": false
+                  },
+                  "text": { "type": "string", "minLength": 1 }
+                },
+                "required": ["hpPercent", "intent", "text"],
+                "additionalProperties": false
+              },
+              "stun": {
+                "type": "object",
+                "properties": {
+                  "hpPercent": { "type": "integer", "minimum": 0, "maximum": 100 },
+                  "intent": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
+                      },
+                      "damage": { "type": "integer", "minimum": 0 },
+                      "hits": { "type": "integer", "minimum": 1 },
+                      "block": { "type": "integer", "minimum": 0 },
+                      "stacks": { "type": "integer" },
+                      "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
+                      "strengthCap": { "type": "integer", "minimum": 0 },
+                      "shieldLoss": { "type": "integer", "minimum": 0 },
+                      "damageMin": { "type": "integer", "minimum": 0 },
+                      "damageMax": { "type": "integer", "minimum": 0 },
+                      "blockMin": { "type": "integer", "minimum": 0 },
+                      "blockMax": { "type": "integer", "minimum": 0 },
+                      "stacksMin": { "type": "integer" },
+                      "stacksMax": { "type": "integer" }
+                    },
+                    "required": ["type"],
+                    "additionalProperties": false
+                  },
+                  "text": { "type": "string", "minLength": 1 }
+                },
+                "required": ["hpPercent", "intent", "text"],
+                "additionalProperties": false
+              },
+              "phaseTwoPattern": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
+                    },
+                    "damage": { "type": "integer", "minimum": 0 },
+                    "hits": { "type": "integer", "minimum": 1 },
+                    "block": { "type": "integer", "minimum": 0 },
+                    "stacks": { "type": "integer" },
+                    "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
+                    "strengthCap": { "type": "integer", "minimum": 0 },
+                    "shieldLoss": { "type": "integer", "minimum": 0 },
+                    "damageMin": { "type": "integer", "minimum": 0 },
+                    "damageMax": { "type": "integer", "minimum": 0 },
+                    "blockMin": { "type": "integer", "minimum": 0 },
+                    "blockMax": { "type": "integer", "minimum": 0 },
+                    "stacksMin": { "type": "integer" },
+                    "stacksMax": { "type": "integer" }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "name", "kind", "maxHp", "pattern"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["enemies"],
+  "additionalProperties": false
+}

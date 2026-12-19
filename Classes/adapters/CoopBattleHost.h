@@ -98,7 +98,8 @@ private:
                     deck.push_back(*c);
                 }
                 if (!candidate->addPlayer(it->maxHp, deck)) return {Error::BadCharacter,"创建玩家失败"};
-                if ((it->id == "lyanli" || it->id == "lainly") && !candidate->configureChainCast(slot,0.6,3))
+                if (it->chainChance > 0.0 &&
+                    !candidate->configureChainCast(slot, it->chainChance, it->maxChain))
                     return {Error::BadCharacter,"配置连锁失败"};
                 for (const auto& id : it->relics)
                     if (!candidate->addRelic(slot,id)) return {Error::BadResult,"无效或重复遗物："+id};

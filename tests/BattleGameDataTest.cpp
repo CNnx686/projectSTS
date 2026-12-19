@@ -20,6 +20,7 @@ public:
     std::vector<sts::Character> characters() const override {
         sts::Character c;
         c.id = gambler ? "lyanli" : "demo"; c.name = "Demo"; c.maxHp = 80; c.energy = 3;
+        c.chainChance = gambler ? 0.6 : 0.0; c.maxChain = gambler ? 3 : 0;
         c.deck = {"strike", "guard"};
         return {c};
     }

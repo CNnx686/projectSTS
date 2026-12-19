@@ -1,0 +1,854 @@
+#include "content/CardLibrary.h"
+#include "adapters/DefaultContentSource.h"
+#include "adapters/BattleGameData.h"
+
+#include <cassert>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <algorithm>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+using content::CardLibrary;
+
+#define CHECK_TRUE(value) do { if (!(value)) { \
+    std::cerr << "CHECK failed at line " << __LINE__ << ": " #value "\n"; \
+    assert(value); \
+} } while (false)
+
+static std::string readText(const fs::path& path) {
+    std::ifstream input(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+}
+static void writeText(const fs::path& path, const std::string& text) {
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    output << text;
+}
+static void replaceFirst(std::string& text, const std::string& from, const std::string& to) {
+    const std::size_t at = text.find(from);
+    CHECK_TRUE(at != std::string::npos);
+    text.replace(at, from.size(), to);
+}
+static void replaceAll(std::string& text, const std::string& from, const std::string& to) {
+    std::size_t at = text.find(from);
+    CHECK_TRUE(at != std::string::npos);
+    while (at != std::string::npos) {
+        text.replace(at, from.size(), to);
+        at = text.find(from, at + to.size());
+    }
+}
+static void replaceAfter(std::string& text, const std::string& anchor,
+                         const std::string& from, const std::string& to) {
+    const std::size_t start = text.find(anchor);
+    CHECK_TRUE(start != std::string::npos);
+    const std::size_t at = text.find(from, start + anchor.size());
+    CHECK_TRUE(at != std::string::npos);
+    text.replace(at, from.size(), to);
+}
+
+struct TempContent {
+    fs::path root;
+    TempContent() { reset(); }
+    ~TempContent() { std::error_code ec; fs::remove_all(root, ec); }
+    void reset() {
+        std::error_code ec;
+        if (!root.empty()) fs::remove_all(root, ec);
+        root = fs::temp_directory_path() /
+            ("projectSTS-partB-" + std::to_string(
+                std::chrono::steady_clock::now().time_since_epoch().count()));
+        fs::create_directories(root);
+        for (const auto& entry : fs::directory_iterator("Resources")) {
+            if (entry.path().extension() == ".json")
+                fs::copy_file(entry.path(), root / entry.path().filename());
+        }
+    }
+    fs::path file(const std::string& name) const { return root / name; }
+};
+
+static void load(CardLibrary& library, const std::string& directory) {
+    std::string error;
+    const bool ok = library.loadDirectory(directory, error);
+    if (!ok) std::cerr << error << '\n';
+    CHECK_TRUE(ok);
+}
+static void expectFailure(CardLibrary& library, const std::string& directory) {
+    std::string error;
+    CHECK_TRUE(!library.loadDirectory(directory, error));
+    CHECK_TRUE(!error.empty());
+    std::cout << "Expected rejection: " << error << '\n';
+}
+static void expectFailureContaining(CardLibrary& library, const std::string& directory,
+                                    const std::string& needle) {
+    std::string error;
+    CHECK_TRUE(!library.loadDirectory(directory, error));
+    CHECK_TRUE(!error.empty());
+    CHECK_TRUE(error.find(needle) != std::string::npos);
+    std::cout << "Expected rejection: " << error << '\n';
+}
+
+static Card damageCard(int amount) {
+    Card card;
+    card.id = "test_strike";
+    card.name = card.id;
+    card.cost = 0;
+    card.type = CardType::Attack;
+    card.target = TargetType::Enemy;
+    card.effects.push_back({EffectKind::Damage, amount});
+    return card;
+}
+static Card poisonCard(bool attack = false) {
+    Card card;
+    card.id = attack ? "poison_blade" : "corrode";
+    card.name = card.id;
+    card.cost = 0;
+    card.type = attack ? CardType::Attack : CardType::Skill;
+    card.target = TargetType::Enemy;
+    if (attack) card.effects.push_back({EffectKind::Damage, 4});
+    card.effects.push_back({EffectKind::Poison, 3});
+    return card;
+}
+static void nextRound(Battle& battle) {
+    while (battle.getPhase() == BattlePhase::PlayerTurn)
+        CHECK_TRUE(battle.endTurn(battle.getCurrentPlayerIndex()) == PlayCardResult::Success);
+    if (battle.getPhase() == BattlePhase::EnemyTurn) CHECK_TRUE(battle.resolveEnemyTurn());
+}
+static int handIndex(const Battle& battle, const std::string& id) {
+    const auto& hand = battle.getPlayer(0).deck.getHand();
+    for (int i = 0; i < static_cast<int>(hand.size()); ++i)
+        if (hand[i].card.id == id) return i;
+    return -1;
+}
+static void playById(Battle& battle, const std::string& id, int target = -1) {
+    const int index = handIndex(battle, id);
+    CHECK_TRUE(index >= 0);
+    CHECK_TRUE(battle.playCard(0, index, target) == PlayCardResult::Success);
+}
+static void playByDamage(Battle& battle, int amount) {
+    const auto& hand = battle.getPlayer(0).deck.getHand();
+    for (int i = 0; i < static_cast<int>(hand.size()); ++i) {
+        if (hand[i].card.effects[0].value == amount) {
+            CHECK_TRUE(battle.playCard(0, i, 0) == PlayCardResult::Success);
+            return;
+        }
+    }
+    CHECK_TRUE(false);
+}
+
+static void testOfficialCatalog() {
+    CardLibrary library;
+    load(library, "Resources");
+    CHECK_TRUE(library.cards().size() == 20);
+    CHECK_TRUE(library.variants().size() == 1);
+    CHECK_TRUE(library.characters().size() == 2);
+    CHECK_TRUE(library.enemies().size() == 4);
+    CHECK_TRUE(library.relics().size() == 5);
+
+    std::set<EffectKind> kinds;
+    int zeroCost = 0;
+    for (const auto& definition : library.cards()) {
+        if (definition.card.cost == 0) ++zeroCost;
+        for (const auto& effect : definition.card.effects) kinds.insert(effect.kind);
+    }
+    CHECK_TRUE(zeroCost >= 2);
+    CHECK_TRUE(kinds.size() >= 8);
+    CHECK_TRUE(kinds.count(EffectKind::Damage));
+    CHECK_TRUE(kinds.count(EffectKind::Block));
+    CHECK_TRUE(kinds.count(EffectKind::Poison));
+    CHECK_TRUE(kinds.count(EffectKind::Draw));
+    CHECK_TRUE(kinds.count(EffectKind::ApplyStatus));
+    CHECK_TRUE(kinds.count(EffectKind::AddPower));
+    CHECK_TRUE(kinds.count(EffectKind::DamageRandom));
+    CHECK_TRUE(kinds.count(EffectKind::ExecuteDamage));
+    CHECK_TRUE(library.findCard("lainly_defend")->card.effects[0].value == 4);
+
+    const auto* hayek = library.findCharacter("hayek");
+    const auto* lainly = library.findCharacter("lainly");
+    CHECK_TRUE(hayek && hayek->maxHp == 80 && hayek->initialDeck.size() == 10);
+    CHECK_TRUE(hayek->chainChance == 0.0 && hayek->maxChain == 0);
+    CHECK_TRUE(lainly && lainly->maxHp == 65 && lainly->initialDeck.size() == 9);
+    CHECK_TRUE(lainly->chainChance == 0.6 && lainly->maxChain == 3);
+    CHECK_TRUE(library.findEnemy("rock_beast")->pattern.size() == 2);
+    CHECK_TRUE(library.findEnemy("skeleton_mage")->pattern.size() == 4);
+    CHECK_TRUE(library.findEnemy("slime")->pattern.size() == 5);
+    CHECK_TRUE(library.findEnemy("gatekeeper")->phaseTwoPattern.size() == 6);
+    CHECK_TRUE(library.findRelic("iron_wall")->value == 6);
+    CHECK_TRUE(library.findRelic("poison_coating")->value == 1);
+    CHECK_TRUE(library.findRelic("embers")->value == 2);
+    CHECK_TRUE(hayek->rewardExclusions.size() == 1 && hayek->rewardExclusions[0] == "lainly_defend");
+    CHECK_TRUE(lainly->rewardExclusions.size() == 2);
+    std::cout << "Official catalog counts, variant, references and eight effect kinds PASS\n";
+}
+
+static void testRewardPoolDataDriven() {
+    auto source = sts::makeDefaultContentSource();
+    const auto hayek = source->rewardPools("hayek");
+    const auto lainly = source->rewardPools("lainly");
+    const auto contains = [](const std::vector<std::string>& list, const std::string& id) {
+        return std::find(list.begin(), list.end(), id) != list.end();
+    };
+    // Hayek excludes the gambler-only defend variant.
+    CHECK_TRUE(!contains(hayek.common, "lainly_defend"));
+    // Lainly excludes strike and defend from the common pool.
+    CHECK_TRUE(!contains(lainly.common, "strike"));
+    CHECK_TRUE(!contains(lainly.common, "defend"));
+    // Character-exclusive cards go to their own exclusive pool.
+    CHECK_TRUE(contains(hayek.exclusive, "execute"));
+    CHECK_TRUE(contains(lainly.exclusive, "all_in"));
+    CHECK_TRUE(!contains(hayek.common, "execute"));
+    std::cout << "Reward pool exclusions come from character JSON PASS\n";
+}
+
+static void testEnemyJsonExecution() {
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "\"damageMin\": 9", "\"damageMin\": 21");
+        replaceFirst(json, "\"damageMax\": 13", "\"damageMax\": 21");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary changed;
+        load(changed, temp.root.string());
+        changed.activate();
+        Battle battle(1);
+        CHECK_TRUE(battle.addPlayer(500, {}));
+        CHECK_TRUE(battle.addRuleEnemy(CoreEnemyKind::RockBeast));
+        CHECK_TRUE(battle.startBattle());
+        CHECK_TRUE(battle.getEnemyIntent(0)->damage == 21);
+        std::cout << "Changed JSON range drives the real next-intent value PASS\n";
+    }
+    {
+        CardLibrary library;
+        load(library, "Resources");
+        library.activate();
+        Battle battle(4);
+        CHECK_TRUE(battle.addPlayer(500, {}));
+        CHECK_TRUE(battle.addRuleEnemy(CoreEnemyKind::Slime));
+        CHECK_TRUE(battle.startBattle());
+        const CoreIntentKind expected[] = {
+            CoreIntentKind::Attack, CoreIntentKind::Attack, CoreIntentKind::Defend,
+            CoreIntentKind::Attack, CoreIntentKind::Debuff
+        };
+        for (int i = 0; i < 5; ++i) {
+            CHECK_TRUE(battle.getEnemyIntent(0)->kind == expected[i]);
+            nextRound(battle);
+        }
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Attack);
+        std::cout << "JSON pattern cycles and refreshes after every action PASS\n";
+    }
+    {
+        CardLibrary library;
+        load(library, "Resources");
+        library.activate();
+        Battle battle(1);
+        CHECK_TRUE(battle.addPlayer(500, {damageCard(27), damageCard(1)}));
+        CHECK_TRUE(battle.addRuleEnemy(CoreEnemyKind::RockBeast));
+        CHECK_TRUE(battle.startBattle());
+        playByDamage(battle, 27);
+        playByDamage(battle, 1);
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Burrow);
+        nextRound(battle);
+        CHECK_TRUE(battle.getEnemy(0).getPersistentBlock() == 8);
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Attack);
+        std::cout << "Rock beast JSON burrow threshold, shield and insertion PASS\n";
+    }
+    {
+        CardLibrary library;
+        load(library, "Resources");
+        library.activate();
+        Battle battle(3);
+        CHECK_TRUE(battle.addPlayer(500, {damageCard(59), damageCard(1)}));
+        CHECK_TRUE(battle.addRuleEnemy(CoreEnemyKind::Gatekeeper));
+        CHECK_TRUE(battle.startBattle());
+        playByDamage(battle, 59);
+        playByDamage(battle, 1);
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Stunned);
+        nextRound(battle);
+        CHECK_TRUE(battle.getPlayer(0).unit.getHp() == 500);
+        CHECK_TRUE(battle.getEnemyIntent(0)->damage == 10);
+        nextRound(battle);
+        CHECK_TRUE(battle.getEnemyIntent(0)->damage == 18);
+        CHECK_TRUE(battle.getEnemyIntent(0)->stacks == 2);
+        std::cout << "Boss JSON half-HP stun and phase-two pattern PASS\n";
+    }
+}
+
+static void testRelicJsonExecution() {
+    CardLibrary library;
+    load(library, "Resources");
+    library.activate();
+    {
+        Battle battle;
+        CHECK_TRUE(battle.addPlayer(80, {poisonCard()}));
+        CHECK_TRUE(battle.addRelic(0, "relic_poison"));
+        CHECK_TRUE(dynamic_cast<DataRelic*>(battle.getPlayer(0).relics[0].get()) != nullptr);
+        CHECK_TRUE(battle.addEnemy(std::make_unique<Combatant>(40)));
+        CHECK_TRUE(battle.startBattle());
+        playById(battle, "corrode", 0);
+        CHECK_TRUE(battle.getEnemy(0).getStatus(StatusType::Poison) == 4);
+    }
+    {
+        Battle battle;
+        CHECK_TRUE(battle.addPlayer(80, {}));
+        CHECK_TRUE(battle.addRelic(0, "relic_ember"));
+        CHECK_TRUE(battle.addEnemy(std::make_unique<Combatant>(10)));
+        CHECK_TRUE(battle.startBattle());
+        CHECK_TRUE(battle.endTurn(0) == PlayCardResult::Success);
+        CHECK_TRUE(battle.getEnemy(0).getHp() == 8);
+    }
+    {
+        Battle battle(42);
+        CHECK_TRUE(battle.addPlayer(80, {}));
+        CHECK_TRUE(battle.addRelic(0, "star_poker"));
+        CHECK_TRUE(battle.addEnemy(std::make_unique<Combatant>(40)));
+        CHECK_TRUE(battle.startBattle());
+        CHECK_TRUE(battle.getPlayer(0).getEnergy() >= 3 && battle.getPlayer(0).getEnergy() <= 5);
+    }
+    {
+        Battle battle;
+        CHECK_TRUE(battle.addPlayer(80, {damageCard(6), damageCard(6)}));
+        CHECK_TRUE(battle.addRelic(0, "veteran_gloves"));
+        CHECK_TRUE(battle.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(battle.startBattle());
+        playByDamage(battle, 6);
+        CHECK_TRUE(battle.getEnemy(0).getHp() == 88);
+        playByDamage(battle, 6);
+        CHECK_TRUE(battle.getEnemy(0).getHp() == 82);
+    }
+    {
+        Battle battle;
+        CHECK_TRUE(battle.addPlayer(80, {poisonCard(true)}));
+        CHECK_TRUE(battle.addRelic(0, "veteran_gloves"));
+        CHECK_TRUE(battle.addRelic(0, "relic_poison"));
+        CHECK_TRUE(battle.addRelic(0, "relic_iron_wall"));
+        CHECK_TRUE(battle.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(battle.startBattle());
+        CHECK_TRUE(battle.getPlayer(0).unit.getBlock() == 0); // v1.28 first-turn clear
+        playById(battle, "poison_blade", 0);
+        CHECK_TRUE(battle.getEnemy(0).getHp() == 92);
+        CHECK_TRUE(battle.getEnemy(0).getStatus(StatusType::Poison) == 4);
+        int glove = -1, venom = -1, sequence = 0;
+        for (const auto& event : battle.getEventLog().entries()) {
+            if (event.kind != CoreEventKind::RelicTriggered) continue;
+            if (event.detail == "veteran_gloves x2.000000") glove = sequence;
+            if (event.detail == "relic_poison") venom = sequence;
+            ++sequence;
+        }
+        CHECK_TRUE(glove >= 0 && venom > glove);
+    }
+    std::cout << "Five JSON relics, aliases, ordering and poison/glove interaction PASS\n";
+}
+
+static void testCardEffectExecution() {
+    CardLibrary library;
+    load(library, "Resources");
+    library.activate();
+    const auto card = [&](const char* id) { return library.findCard(id)->card; };
+    {
+        Battle b;
+        CHECK_TRUE(b.addPlayer(80, {card("strike")}));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        playById(b, "strike", 0);
+        CHECK_TRUE(b.getEnemy(0).getHp() == 94);
+    }
+    {
+        Battle b;
+        CHECK_TRUE(b.addPlayer(80, {card("defend")}));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        playById(b, "defend");
+        CHECK_TRUE(b.getPlayer(0).unit.getBlock() == 5);
+    }
+    {
+        Battle b;
+        CHECK_TRUE(b.addPlayer(80, {card("corrode")}));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        playById(b, "corrode", 0);
+        CHECK_TRUE(b.getEnemy(0).getStatus(StatusType::Poison) == 4);
+    }
+    {
+        Battle b;
+        CHECK_TRUE(b.addPlayer(80, std::vector<Card>(8, card("insight"))));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        playById(b, "insight");
+        CHECK_TRUE(b.getPlayer(0).deck.getHandCount() == 6);
+    }
+    {
+        Battle b;
+        CHECK_TRUE(b.addPlayer(80, {card("battle_spirit")}));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        playById(b, "battle_spirit");
+        CHECK_TRUE(b.getPlayer(0).unit.getStatus(StatusType::Strength) == 1);
+    }
+    {
+        Battle b;
+        CHECK_TRUE(b.addPlayer(80, {card("metallicize")}));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        playById(b, "metallicize");
+        CHECK_TRUE(b.getPlayer(0).powers.size() == 1);
+        CHECK_TRUE(b.getPlayer(0).deck.getExhaustPileCount() == 1);
+        CHECK_TRUE(b.endTurn(0) == PlayCardResult::Success);
+        CHECK_TRUE(b.getPlayer(0).unit.getBlock() == 3);
+    }
+    {
+        Battle b(7);
+        CHECK_TRUE(b.addPlayer(80, {card("light_strike")}));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        playById(b, "light_strike", 0);
+        CHECK_TRUE(b.getEnemy(0).getHp() >= 96 && b.getEnemy(0).getHp() <= 98);
+    }
+    {
+        Battle b;
+        CHECK_TRUE(b.addPlayer(80, {card("execute")}));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        playById(b, "execute", 0);
+        CHECK_TRUE(b.getEnemy(0).getHp() == 76);
+        Battle low;
+        CHECK_TRUE(low.addPlayer(80, {card("execute")}));
+        CHECK_TRUE(low.addEnemy(std::make_unique<Combatant>(20)));
+        CHECK_TRUE(low.startBattle());
+        playById(low, "execute", 0);
+        CHECK_TRUE(low.getPhase() == BattlePhase::Victory);
+    }
+    {
+        Battle b;
+        CHECK_TRUE(b.addPlayer(80, {card("battle_spirit"), card("break_guard"),
+                                    card("light_strike"), card("heavy_slash")}));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        playById(b, "battle_spirit");
+        playById(b, "break_guard", 0);
+        playById(b, "light_strike", 0);
+        CHECK_TRUE(b.getPlayer(0).getEnergy() == 3);
+        playById(b, "heavy_slash", 0);
+        CHECK_TRUE(b.getPlayer(0).getEnergy() == 1);
+    }
+    {
+        Card expensive = card("strike");
+        expensive.cost = 4;
+        Battle b;
+        CHECK_TRUE(b.addPlayer(80, {expensive}));
+        CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(b.startBattle());
+        CHECK_TRUE(b.playCard(0, 0, 0) == PlayCardResult::NotEnoughEnergy);
+        CHECK_TRUE(b.getPlayer(0).getEnergy() == 3);
+        CHECK_TRUE(b.getPlayer(0).deck.getHandCount() == 1);
+        CHECK_TRUE(b.getPlayer(0).deck.getDiscardPileCount() == 0);
+    }
+    std::cout << "Eight effect kinds, zero-cost, power exhaust and energy rejection PASS\n";
+}
+
+static void testDefaultSourceSentinel() {
+    TempContent temp;
+    std::string json = readText(temp.file("cards.json"));
+    replaceFirst(json, "\"kind\": \"damage\", \"value\": 6",
+                 "\"kind\": \"damage\", \"value\": 23");
+    writeText(temp.file("cards.json"), json);
+    auto source = sts::makeContentSource(temp.root.string());
+    sts::BattleGameData data(source);
+    const auto roster = data.characters();
+    CHECK_TRUE(roster.size() == 2);
+    sts::BattleInput input;
+    input.battleId = 1;
+    input.kind = sts::NodeKind::Boss;
+    input.seed = 7;
+    input.character = roster[0];
+    input.hp = 80;
+    input.deck = {"strike"};
+    CHECK_TRUE(data.beginBattle(input).code == sts::Error::Ok);
+    auto view = data.battleView();
+    CHECK_TRUE(view.hand.size() == 1 && view.enemies.size() == 1);
+    CHECK_TRUE(view.enemies[0].hp == 120);
+    CHECK_TRUE(data.playCard(1, 1, view.hand[0].instance, 1).code == sts::Error::Ok);
+    view = data.battleView();
+    CHECK_TRUE(view.enemies[0].hp == 97);
+    CHECK_TRUE(view.revision == 2);
+    std::cout << "DefaultContentSource JSON sentinel reaches real GameData battle PASS\n";
+}
+
+static void testDataDrivenSentinels() {
+    // A: changing the JSON pattern order changes the executed enemy sequence.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "{ \"type\": \"attack\", \"damage\": 3, \"hits\": 2 }",
+                     "{ \"type\": \"defend\", \"block\": 4 }");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        load(library, temp.root.string());
+        library.activate();
+        Battle battle(4);
+        CHECK_TRUE(battle.addPlayer(500, {}));
+        CHECK_TRUE(battle.addRuleEnemy(CoreEnemyKind::Slime));
+        CHECK_TRUE(battle.startBattle());
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Defend);
+        CHECK_TRUE(battle.getEnemyIntent(0)->block == 4);
+        nextRound(battle);
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Attack);
+        CHECK_TRUE(battle.getEnemyIntent(0)->damage == 3);
+        std::cout << "A changed pattern order drives executed intents PASS\n";
+    }
+    // B: changing an enemy action parameter changes the real damage dealt.
+    {
+        CardLibrary official;
+        load(official, "Resources");
+        official.activate();
+        Battle before(11);
+        CHECK_TRUE(before.addPlayer(500, {}));
+        CHECK_TRUE(before.addRuleEnemy(CoreEnemyKind::SkeletonMage));
+        CHECK_TRUE(before.startBattle());
+        nextRound(before);
+        nextRound(before);
+        CHECK_TRUE(before.getPlayer(0).unit.getHp() == 492);
+        official.deactivate();
+
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"id\": \"skeleton_mage\"", "\"damage\": 8", "\"damage\": 15");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary changed;
+        load(changed, temp.root.string());
+        changed.activate();
+        Battle after(11);
+        CHECK_TRUE(after.addPlayer(500, {}));
+        CHECK_TRUE(after.addRuleEnemy(CoreEnemyKind::SkeletonMage));
+        CHECK_TRUE(after.startBattle());
+        nextRound(after);
+        nextRound(after);
+        CHECK_TRUE(after.getPlayer(0).unit.getHp() == 485);
+        std::cout << "B changed enemy damage 8->15 changes dealt HP 492->485 PASS\n";
+    }
+    // C: changing one relic parameter changes its result; the other relic is unchanged.
+    {
+        CardLibrary official;
+        load(official, "Resources");
+        official.activate();
+        Battle before;
+        CHECK_TRUE(before.addPlayer(80, {poisonCard()}));
+        CHECK_TRUE(before.addRelic(0, "relic_ember"));
+        CHECK_TRUE(before.addRelic(0, "relic_poison"));
+        CHECK_TRUE(before.addEnemy(std::make_unique<Combatant>(40)));
+        CHECK_TRUE(before.startBattle());
+        playById(before, "corrode", 0);
+        CHECK_TRUE(before.getEnemy(0).getStatus(StatusType::Poison) == 4);
+        CHECK_TRUE(before.endTurn(0) == PlayCardResult::Success);
+        CHECK_TRUE(before.getEnemy(0).getHp() == 38);
+        official.deactivate();
+
+        TempContent temp;
+        std::string json = readText(temp.file("relics.json"));
+        replaceFirst(json, "{ \"type\": \"damage_all\", \"value\": 2 }",
+                     "{ \"type\": \"damage_all\", \"value\": 5 }");
+        writeText(temp.file("relics.json"), json);
+        CardLibrary changed;
+        load(changed, temp.root.string());
+        changed.activate();
+        Battle after;
+        CHECK_TRUE(after.addPlayer(80, {poisonCard()}));
+        CHECK_TRUE(after.addRelic(0, "relic_ember"));
+        CHECK_TRUE(after.addRelic(0, "relic_poison"));
+        CHECK_TRUE(after.addEnemy(std::make_unique<Combatant>(40)));
+        CHECK_TRUE(after.startBattle());
+        playById(after, "corrode", 0);
+        CHECK_TRUE(after.getEnemy(0).getStatus(StatusType::Poison) == 4); // unchanged relic
+        CHECK_TRUE(after.endTurn(0) == PlayCardResult::Success);
+        CHECK_TRUE(after.getEnemy(0).getHp() == 35); // ember 2 -> 5
+        std::cout << "C changed ember 2->5 changes enemy HP 38->35, poison relic unchanged PASS\n";
+    }
+    // D: changing a relic trigger moves the effect to the new timing.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("relics.json"));
+        replaceFirst(json,
+            "\"trigger\": \"card_played\",\n      \"effect\": { \"type\": \"poison_bonus\", \"value\": 1 },",
+            "\"trigger\": \"turn_end\",\n      \"effect\": { \"type\": \"damage_all\", \"value\": 3 },");
+        writeText(temp.file("relics.json"), json);
+        CardLibrary changed;
+        load(changed, temp.root.string());
+        changed.activate();
+        Battle battle;
+        CHECK_TRUE(battle.addPlayer(80, {poisonCard()}));
+        CHECK_TRUE(battle.addRelic(0, "relic_poison"));
+        CHECK_TRUE(battle.addEnemy(std::make_unique<Combatant>(40)));
+        CHECK_TRUE(battle.startBattle());
+        playById(battle, "corrode", 0);
+        CHECK_TRUE(battle.getEnemy(0).getStatus(StatusType::Poison) == 3); // bonus no longer fires
+        CHECK_TRUE(battle.endTurn(0) == PlayCardResult::Success);
+        CHECK_TRUE(battle.getEnemy(0).getHp() == 37); // new turn_end effect fires
+        std::cout << "D changed relic trigger stops card bonus and fires at turn end PASS\n";
+    }
+    // E: changing a card parameter changes the real battle result.
+    {
+        CardLibrary official;
+        load(official, "Resources");
+        official.activate();
+        Battle before;
+        CHECK_TRUE(before.addPlayer(80, {official.findCard("defend")->card}));
+        CHECK_TRUE(before.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(before.startBattle());
+        playById(before, "defend");
+        CHECK_TRUE(before.getPlayer(0).unit.getBlock() == 5);
+        official.deactivate();
+
+        TempContent temp;
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"kind\": \"block\", \"value\": 5",
+                     "\"kind\": \"block\", \"value\": 9");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary changed;
+        load(changed, temp.root.string());
+        changed.activate();
+        Battle after;
+        CHECK_TRUE(after.addPlayer(80, {changed.findCard("defend")->card}));
+        CHECK_TRUE(after.addEnemy(std::make_unique<Combatant>(100)));
+        CHECK_TRUE(after.startBattle());
+        playById(after, "defend");
+        CHECK_TRUE(after.getPlayer(0).unit.getBlock() == 9);
+        std::cout << "E changed card block 5->9 changes real shield PASS\n";
+    }
+    // F: changing the character deck changes the deck used by the real battle.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("characters.json"));
+        replaceAll(json, "\"strike\"", "\"insight\"");
+        replaceAll(json, "\"defend\"", "\"insight\"");
+        replaceAll(json, "\"battle_spirit\"", "\"insight\"");
+        replaceAll(json, "\"break_guard\"", "\"insight\"");
+        replaceAll(json, "\"heavy_slash\"", "\"insight\"");
+        writeText(temp.file("characters.json"), json);
+        auto source = sts::makeContentSource(temp.root.string());
+        sts::BattleGameData data(source);
+        const auto roster = data.characters();
+        CHECK_TRUE(roster[0].deck.size() == 10);
+        int insights = 0;
+        for (const auto& id : roster[0].deck) if (id == "insight") ++insights;
+        CHECK_TRUE(insights == 10);
+        sts::BattleInput input;
+        input.battleId = 1;
+        input.kind = sts::NodeKind::Boss;
+        input.seed = 7;
+        input.character = roster[0];
+        input.hp = 80;
+        input.deck = roster[0].deck;
+        CHECK_TRUE(data.beginBattle(input).code == sts::Error::Ok);
+        const auto view = data.battleView();
+        CHECK_TRUE(view.hand.size() == 5);
+        for (const auto& card : view.hand) CHECK_TRUE(card.card == "insight");
+        std::cout << "F changed character deck (10 insight) reaches real battle hand PASS\n";
+    }
+}
+
+static void testSpecialThresholdSentinels() {
+    // Burrow threshold moved from 30% to 80% changes the real trigger point.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"id\": \"rock_beast\"", "\"hpPercent\": 30", "\"hpPercent\": 80");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary changed;
+        load(changed, temp.root.string());
+        changed.activate();
+        Battle battle(1);
+        CHECK_TRUE(battle.addPlayer(500, {damageCard(9)}));
+        CHECK_TRUE(battle.addRuleEnemy(CoreEnemyKind::RockBeast));
+        CHECK_TRUE(battle.startBattle());
+        playByDamage(battle, 9);
+        CHECK_TRUE(battle.getEnemy(0).getHp() == 31);
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Burrow);
+        const int hp = battle.getPlayer(0).unit.getHp();
+        nextRound(battle);
+        CHECK_TRUE(battle.getPlayer(0).unit.getHp() == hp); // burrowed turn does not attack
+        CHECK_TRUE(battle.getEnemy(0).getPersistentBlock() == 8);
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Attack);
+        std::cout << "Burrow threshold 30->80 triggers at HP 31 and skips the attack PASS\n";
+    }
+    // Stun threshold moved from 50% to 25%, and phase two comes from JSON.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"id\": \"gatekeeper\"", "\"hpPercent\": 50", "\"hpPercent\": 25");
+        replaceAfter(json, "\"phaseTwoPattern\"", "{ \"type\": \"attack\", \"damage\": 10 }",
+                     "{ \"type\": \"attack\", \"damage\": 14 }");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary changed;
+        load(changed, temp.root.string());
+        changed.activate();
+        Battle battle(3);
+        CHECK_TRUE(battle.addPlayer(500, {damageCard(59), damageCard(31)}));
+        CHECK_TRUE(battle.addRuleEnemy(CoreEnemyKind::Gatekeeper));
+        CHECK_TRUE(battle.startBattle());
+        playByDamage(battle, 59);
+        CHECK_TRUE(battle.getEnemy(0).getHp() == 61);
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Attack); // 61 > 30
+        playByDamage(battle, 31);
+        CHECK_TRUE(battle.getEnemy(0).getHp() == 30);
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Stunned);
+        nextRound(battle);
+        CHECK_TRUE(battle.getPlayer(0).unit.getHp() == 500);
+        CHECK_TRUE(battle.getEnemyIntent(0)->damage == 14); // JSON phase two
+        nextRound(battle);
+        CHECK_TRUE(battle.getEnemyIntent(0)->kind == CoreIntentKind::Attack);
+        CHECK_TRUE(battle.getEnemyIntent(0)->stacks == 2); // heavy strike follows
+        std::cout << "Stun threshold 50->25 and JSON phase-two pattern PASS\n";
+    }
+}
+
+static void testProviderScoping() {
+    CHECK_TRUE(relicDefinitionProvider().find == nullptr);
+    CHECK_TRUE(ruleEnemyProvider().load == nullptr);
+    {
+        CardLibrary library;
+        load(library, "Resources");
+        library.activate();
+        CHECK_TRUE(relicDefinitionProvider().find != nullptr);
+        CHECK_TRUE(ruleEnemyProvider().load != nullptr);
+        std::unique_ptr<Relic> relic = makeRelic("embers");
+        CHECK_TRUE(relic && dynamic_cast<DataRelic*>(relic.get()) != nullptr);
+        CHECK_TRUE(relic->id() == "relic_ember");
+    }
+    // The scoped providers must not outlive their catalog.
+    CHECK_TRUE(relicDefinitionProvider().find == nullptr);
+    CHECK_TRUE(ruleEnemyProvider().load == nullptr);
+    std::unique_ptr<Relic> legacy = makeRelic("relic_ember");
+    CHECK_TRUE(legacy && dynamic_cast<EmberRelic*>(legacy.get()) != nullptr);
+    std::cout << "Scoped providers deactivate and legacy factory still works PASS\n";
+}
+
+static void testValidationFailures() {
+    TempContent temp;
+    {
+        writeText(temp.file("cards.json"), "{");
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"cost\": 1,", "\"cost_disabled\": 1,");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"cost\": 1", "\"cost\": \"one\"");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"id\": \"strike\"", "\"id\": \"heavy_slash\"");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"kind\": \"damage\"", "\"kind\": \"not_a_kind\"");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    temp.reset();
+    {
+        std::string json = readText(temp.file("characters.json"));
+        replaceFirst(json, "\"battle_spirit\"", "\"missing_card\"");
+        writeText(temp.file("characters.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    temp.reset();
+    {
+        CardLibrary library;
+        load(library, temp.root.string());
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"id\": \"strike\"", "\"id\": \"heavy_slash\"");
+        writeText(temp.file("cards.json"), json);
+        expectFailure(library, temp.root.string());
+        CHECK_TRUE(library.isLoaded() && library.cards().size() == 20);
+        CHECK_TRUE(library.findCard("strike") != nullptr);
+    }
+    // Missing data file.
+    temp.reset();
+    {
+        std::error_code ec;
+        fs::remove(temp.file("cards.json"), ec);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "cards.json");
+    }
+    // Missing required field: a card with no "cost".
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"cost\": 1,\n", "");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "cost");
+    }
+    // Invalid enemy intent: unknown intent type.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "\"type\": \"debuff\", \"shieldLoss\": 6",
+                     "\"type\": \"explode\", \"shieldLoss\": 6");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "enemies.json");
+    }
+    // Duplicate relic ID (also collides with alias table).
+    temp.reset();
+    {
+        std::string json = readText(temp.file("relics.json"));
+        replaceFirst(json, "\"id\": \"veteran_gloves\"", "\"id\": \"relic_ember\"");
+        writeText(temp.file("relics.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "relics.json");
+    }
+    // Out-of-range numeric value: negative card cost.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"cost\": 1,", "\"cost\": -1,");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "cards.json");
+    }
+    // Unknown extra field rejected by additionalProperties:false.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"pool\": \"common\"", "\"pool\": \"common\", \"hidden\": true");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "hidden");
+    }
+    std::cout << "Malformed JSON, schema errors, duplicate IDs and bad references PASS\n";
+}
+
+int main() {
+    testOfficialCatalog();
+    testRewardPoolDataDriven();
+    testEnemyJsonExecution();
+    testRelicJsonExecution();
+    testCardEffectExecution();
+    testDefaultSourceSentinel();
+    testDataDrivenSentinels();
+    testSpecialThresholdSentinels();
+    testProviderScoping();
+    testValidationFailures();
+    std::cout << "All Part B content tests passed (10 groups).\n";
+    return 0;
+}

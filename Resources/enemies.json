@@ -1,0 +1,81 @@
+{
+  "enemies": [
+    {
+      "id": "slime",
+      "name": "史莱姆",
+      "kind": "slime",
+      "maxHp": 17,
+      "maxHpMax": 18,
+      "pattern": [
+        { "type": "attack", "damage": 3, "hits": 2 },
+        { "type": "attack", "damage": 3, "hits": 2 },
+        { "type": "defend", "block": 6, "blockMin": 6, "blockMax": 9 },
+        { "type": "attack", "damage": 3, "hits": 2 },
+        { "type": "debuff", "shieldLoss": 6 }
+      ]
+    },
+    {
+      "id": "skeleton_mage",
+      "name": "骷髅法师",
+      "kind": "skeleton_mage",
+      "maxHp": 24,
+      "pattern": [
+        { "type": "debuff", "stacks": -2, "status": "strength", "stacksMin": -2, "stacksMax": -1 },
+        { "type": "attack", "damage": 8 },
+        { "type": "defend", "block": 8, "blockMin": 8, "blockMax": 11 },
+        { "type": "attack", "damage": 8 }
+      ]
+    },
+    {
+      "id": "rock_beast",
+      "name": "岩甲兽",
+      "kind": "rock_beast",
+      "maxHp": 40,
+      "pattern": [
+        { "type": "attack", "damage": 9, "damageMin": 9, "damageMax": 13 },
+        { "type": "buff", "stacks": 2, "status": "strength", "strengthCap": 4 }
+      ],
+      "special": {
+        "maxRoars": 2,
+        "roarFallback": {
+          "type": "attack",
+          "damage": 9,
+          "damageMin": 9,
+          "damageMax": 13
+        },
+        "burrow": {
+          "hpPercent": 30,
+          "intent": { "type": "burrow", "block": 8 },
+          "text": "岩甲兽准备遁地"
+        }
+      }
+    },
+    {
+      "id": "gatekeeper",
+      "name": "守门者",
+      "kind": "gatekeeper",
+      "maxHp": 120,
+      "pattern": [
+        { "type": "attack", "damage": 10 },
+        { "type": "defend", "block": 12 },
+        { "type": "attack", "damage": 10 },
+        { "type": "debuff", "stacks": -2, "status": "strength" }
+      ],
+      "special": {
+        "stun": {
+          "hpPercent": 50,
+          "intent": { "type": "stunned" },
+          "text": "首领进入眩晕"
+        },
+        "phaseTwoPattern": [
+          { "type": "attack", "damage": 10 },
+          { "type": "attack", "damage": 18, "stacks": 2, "status": "vulnerable" },
+          { "type": "defend", "block": 12 },
+          { "type": "attack", "damage": 10 },
+          { "type": "attack", "damage": 18, "stacks": 2, "status": "vulnerable" },
+          { "type": "debuff", "stacks": -2, "status": "strength" }
+        ]
+      }
+    }
+  ]
+}

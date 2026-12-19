@@ -1,0 +1,808 @@
+#include "CardLibrary.h"
+
+#include <json/document.h>
+#include <json/error/en.h>
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <set>
+#include <sstream>
+
+namespace content {
+namespace {
+
+using Json = rapidjson::Value;
+using Document = rapidjson::Document;
+
+std::string joinPath(const std::string& left, const std::string& right) {
+    if (left.empty() || left == ".") return left.empty() ? right : left + "/" + right;
+    const char last = left[left.size() - 1];
+    return (last == '/' || last == '\\') ? left + right : left + "/" + right;
+}
+
+bool readFile(const std::string& path, std::string& bytes, std::string& error) {
+    std::ifstream input(path.c_str(), std::ios::binary);
+    if (!input) {
+        error = path + ": cannot open file";
+        return false;
+    }
+    input.seekg(0, std::ios::end);
+    const std::streamoff length = input.tellg();
+    if (length < 0 || length > 4 * 1024 * 1024) {
+        error = path + ": invalid or oversized JSON file";
+        return false;
+    }
+    input.seekg(0, std::ios::beg);
+    bytes.resize(static_cast<std::size_t>(length));
+    if (length && !input.read(&bytes[0], length)) {
+        error = path + ": failed to read file";
+        return false;
+    }
+    return true;
+}
+
+void lineColumn(const std::string& bytes, std::size_t offset,
+                std::size_t& line, std::size_t& column) {
+    line = 1;
+    column = 1;
+    for (std::size_t i = 0; i < offset && i < bytes.size(); ++i) {
+        if (bytes[i] == '\n') { ++line; column = 1; }
+        else ++column;
+    }
+}
+
+bool uniqueKeys(const Json& value, const std::string& path, std::string& error) {
+    if (value.IsObject()) {
+        std::set<std::string> names;
+        for (Json::ConstMemberIterator it = value.MemberBegin(); it != value.MemberEnd(); ++it) {
+            const std::string name(it->name.GetString(), it->name.GetStringLength());
+            if (!names.insert(name).second) {
+                error = path + ": duplicate key '" + name + "'";
+                return false;
+            }
+            if (!uniqueKeys(it->value, path + "." + name, error)) return false;
+        }
+    } else if (value.IsArray()) {
+        for (rapidjson::SizeType i = 0; i < value.Size(); ++i) {
+            std::ostringstream child;
+            child << path << "[" << i << "]";
+            if (!uniqueKeys(value[i], child.str(), error)) return false;
+        }
+    }
+    return true;
+}
+
+bool parseFile(const std::string& path, Document& document, std::string& error) {
+    std::string bytes;
+    if (!readFile(path, bytes, error)) return false;
+    if (bytes.size() >= 3 && static_cast<unsigned char>(bytes[0]) == 0xef &&
+        static_cast<unsigned char>(bytes[1]) == 0xbb &&
+        static_cast<unsigned char>(bytes[2]) == 0xbf)
+        bytes.erase(0, 3);
+    if (bytes.find('\0') != std::string::npos) {
+        error = path + ": embedded NUL byte";
+        return false;
+    }
+    document.Parse<rapidjson::kParseValidateEncodingFlag>(bytes.data(), bytes.size());
+    if (document.HasParseError()) {
+        std::size_t line = 1, column = 1;
+        lineColumn(bytes, document.GetErrorOffset(), line, column);
+        std::ostringstream message;
+        message << path << ":" << line << ":" << column << ": "
+                << rapidjson::GetParseError_En(document.GetParseError());
+        error = message.str();
+        return false;
+    }
+    return uniqueKeys(document, path, error);
+}
+
+bool scalarEqual(const Json& left, const Json& right) {
+    if (left.IsString() && right.IsString())
+        return std::string(left.GetString(), left.GetStringLength()) ==
+               std::string(right.GetString(), right.GetStringLength());
+    if (left.IsNumber() && right.IsNumber()) {
+        if (left.IsInt64() && right.IsInt64()) return left.GetInt64() == right.GetInt64();
+        if (left.IsUint64() && right.IsUint64()) return left.GetUint64() == right.GetUint64();
+        return std::fabs(left.GetDouble() - right.GetDouble()) < 1e-12;
+    }
+    if (left.IsBool() && right.IsBool()) return left.GetBool() == right.GetBool();
+    return left.IsNull() && right.IsNull();
+}
+
+bool typeMatches(const Json& value, const std::string& type) {
+    if (type == "object") return value.IsObject();
+    if (type == "array") return value.IsArray();
+    if (type == "string") return value.IsString();
+    if (type == "integer") return value.IsInt() || value.IsUint();
+    if (type == "number") return value.IsNumber();
+    if (type == "boolean") return value.IsBool();
+    if (type == "null") return value.IsNull();
+    return false;
+}
+
+// Deliberately small, documented schema subset used by all four resource files.
+bool validateSchema(const Json& value, const Json& schema,
+                    const std::string& path, std::string& error) {
+    if (!schema.IsObject()) {
+        error = path + ": schema node is not an object";
+        return false;
+    }
+    if (schema.HasMember("type")) {
+        if (!schema["type"].IsString() || !typeMatches(value, schema["type"].GetString())) {
+            error = path + ": expected type " + std::string(schema["type"].GetString());
+            return false;
+        }
+    }
+    if (schema.HasMember("enum")) {
+        bool matched = false;
+        for (rapidjson::SizeType i = 0; i < schema["enum"].Size(); ++i)
+            if (scalarEqual(value, schema["enum"][i])) { matched = true; break; }
+        if (!matched) {
+            error = path + ": value is not in enum";
+            return false;
+        }
+    }
+    if (value.IsNumber()) {
+        if (schema.HasMember("minimum") && value.GetDouble() < schema["minimum"].GetDouble()) {
+            error = path + ": number is below minimum";
+            return false;
+        }
+        if (schema.HasMember("maximum") && value.GetDouble() > schema["maximum"].GetDouble()) {
+            error = path + ": number is above maximum";
+            return false;
+        }
+    }
+    if (value.IsString() && schema.HasMember("minLength") &&
+        value.GetStringLength() < schema["minLength"].GetUint()) {
+        error = path + ": string is shorter than minLength";
+        return false;
+    }
+    if (value.IsArray()) {
+        if (schema.HasMember("minItems") && value.Size() < schema["minItems"].GetUint()) {
+            error = path + ": too few array items";
+            return false;
+        }
+        if (schema.HasMember("maxItems") && value.Size() > schema["maxItems"].GetUint()) {
+            error = path + ": too many array items";
+            return false;
+        }
+        if (schema.HasMember("items")) {
+            for (rapidjson::SizeType i = 0; i < value.Size(); ++i) {
+                std::ostringstream child;
+                child << path << "[" << i << "]";
+                if (!validateSchema(value[i], schema["items"], child.str(), error)) return false;
+            }
+        }
+    }
+    if (value.IsObject()) {
+        if (schema.HasMember("required")) {
+            for (rapidjson::SizeType i = 0; i < schema["required"].Size(); ++i) {
+                const char* key = schema["required"][i].GetString();
+                if (!value.HasMember(key)) {
+                    error = path + ": missing required field '" + key + "'";
+                    return false;
+                }
+            }
+        }
+        if (schema.HasMember("properties")) {
+            for (Json::ConstMemberIterator it = schema["properties"].MemberBegin();
+                 it != schema["properties"].MemberEnd(); ++it) {
+                const char* key = it->name.GetString();
+                if (value.HasMember(key) &&
+                    !validateSchema(value[key], it->value, path + "." + key, error)) return false;
+            }
+            if (schema.HasMember("additionalProperties") &&
+                schema["additionalProperties"].IsBool() &&
+                !schema["additionalProperties"].GetBool()) {
+                for (Json::ConstMemberIterator it = value.MemberBegin(); it != value.MemberEnd(); ++it) {
+                    if (!schema["properties"].HasMember(it->name)) {
+                        error = path + ": unknown field '" +
+                                std::string(it->name.GetString(), it->name.GetStringLength()) + "'";
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+
+bool loadValidated(const std::string& directory, const std::string& stem,
+                   Document& document, std::string& error) {
+    const std::string dataPath = joinPath(directory, stem + ".json");
+    const std::string schemaPath = joinPath(directory, stem + ".schema.json");
+    Document schema;
+    if (!parseFile(dataPath, document, error) || !parseFile(schemaPath, schema, error)) return false;
+    if (!validateSchema(document, schema, dataPath, error)) return false;
+    return true;
+}
+
+std::string text(const Json& object, const char* key, const std::string& fallback = "") {
+    return object.HasMember(key) && object[key].IsString() ? object[key].GetString() : fallback;
+}
+int integer(const Json& object, const char* key, int fallback = 0) {
+    return object.HasMember(key) && (object[key].IsInt() || object[key].IsUint())
+        ? object[key].GetInt() : fallback;
+}
+double number(const Json& object, const char* key, double fallback = 0.0) {
+    return object.HasMember(key) && object[key].IsNumber() ? object[key].GetDouble() : fallback;
+}
+std::vector<std::string> strings(const Json& array) {
+    std::vector<std::string> result;
+    for (rapidjson::SizeType i = 0; i < array.Size(); ++i)
+        result.push_back(array[i].GetString());
+    return result;
+}
+
+bool effectKind(const std::string& value, EffectKind& out) {
+    if (value == "damage") out = EffectKind::Damage;
+    else if (value == "block") out = EffectKind::Block;
+    else if (value == "poison") out = EffectKind::Poison;
+    else if (value == "draw") out = EffectKind::Draw;
+    else if (value == "gain_energy") out = EffectKind::GainEnergy;
+    else if (value == "apply_status") out = EffectKind::ApplyStatus;
+    else if (value == "add_power") out = EffectKind::AddPower;
+    else if (value == "damage_random") out = EffectKind::DamageRandom;
+    else if (value == "execute_damage") out = EffectKind::ExecuteDamage;
+    else return false;
+    return true;
+}
+bool statusType(const std::string& value, StatusType& out) {
+    if (value == "poison") out = StatusType::Poison;
+    else if (value == "strength") out = StatusType::Strength;
+    else if (value == "weak") out = StatusType::Weak;
+    else if (value == "vulnerable") out = StatusType::Vulnerable;
+    else return false;
+    return true;
+}
+bool cardType(const std::string& value, CardType& out) {
+    if (value == "attack") out = CardType::Attack;
+    else if (value == "skill") out = CardType::Skill;
+    else if (value == "power") out = CardType::Power;
+    else return false;
+    return true;
+}
+bool targetType(const std::string& value, TargetType& out) {
+    if (value == "enemy") out = TargetType::Enemy;
+    else if (value == "self") out = TargetType::Self;
+    else if (value == "all_enemies") out = TargetType::AllEnemies;
+    else if (value == "none") out = TargetType::None;
+    else return false;
+    return true;
+}
+bool intentType(const std::string& value, CoreIntentKind& out) {
+    if (value == "attack") out = CoreIntentKind::Attack;
+    else if (value == "defend") out = CoreIntentKind::Defend;
+    else if (value == "buff") out = CoreIntentKind::Buff;
+    else if (value == "debuff") out = CoreIntentKind::Debuff;
+    else if (value == "burrow") out = CoreIntentKind::Burrow;
+    else if (value == "stunned") out = CoreIntentKind::Stunned;
+    else if (value == "unknown") out = CoreIntentKind::Unknown;
+    else return false;
+    return true;
+}
+bool enemyKind(const std::string& value, CoreEnemyKind& out) {
+    if (value == "rock_beast") out = CoreEnemyKind::RockBeast;
+    else if (value == "skeleton_mage") out = CoreEnemyKind::SkeletonMage;
+    else if (value == "slime") out = CoreEnemyKind::Slime;
+    else if (value == "gatekeeper") out = CoreEnemyKind::Gatekeeper;
+    else return false;
+    return true;
+}
+bool relicTrigger(const std::string& value, RelicTrigger& out) {
+    if (value == "battle_start") out = RelicTrigger::BattleStart;
+    else if (value == "turn_start") out = RelicTrigger::TurnStart;
+    else if (value == "turn_end") out = RelicTrigger::TurnEnd;
+    else if (value == "card_played") out = RelicTrigger::CardPlayed;
+    else return false;
+    return true;
+}
+bool relicEffect(const std::string& value, RelicEffectKind& out) {
+    if (value == "block") out = RelicEffectKind::Block;
+    else if (value == "poison_bonus") out = RelicEffectKind::PoisonBonus;
+    else if (value == "damage_all") out = RelicEffectKind::DamageAll;
+    else if (value == "first_attack_multiplier") out = RelicEffectKind::FirstAttackMultiplier;
+    else if (value == "random_energy") out = RelicEffectKind::RandomEnergy;
+    else return false;
+    return true;
+}
+
+bool parseEffect(const Json& value, CardEffect& effect) {
+    if (!effectKind(text(value, "kind"), effect.kind)) return false;
+    effect.value = integer(value, "value");
+    effect.times = integer(value, "times", 1);
+    effect.powerId = text(value, "powerId");
+    effect.lowHpDamage = integer(value, "lowHpDamage");
+    if (value.HasMember("status") && !statusType(text(value, "status"), effect.status)) return false;
+    return true;
+}
+
+bool enemyTarget(TargetType target) {
+    return target == TargetType::Enemy || target == TargetType::AllEnemies;
+}
+
+bool validateCard(const CardDefinition& definition, std::string& error) {
+    const ::Card& card = definition.card;
+    if (card.id.empty() || card.name.empty() || definition.description.empty() ||
+        definition.pool.empty() || card.cost < 0 || card.effects.empty()) {
+        error = card.id + ": incomplete card definition";
+        return false;
+    }
+    bool hasPower = false;
+    for (std::vector<CardEffect>::const_iterator it = card.effects.begin(); it != card.effects.end(); ++it) {
+        const CardEffect& effect = *it;
+        switch (effect.kind) {
+        case EffectKind::Damage:
+            if (!enemyTarget(card.target) || effect.value < 0 || effect.times <= 0) goto invalid;
+            break;
+        case EffectKind::ExecuteDamage:
+            if (card.type != CardType::Attack || card.target != TargetType::Enemy ||
+                effect.value <= 0 || effect.lowHpDamage < effect.value || effect.times != 1) goto invalid;
+            break;
+        case EffectKind::DamageRandom:
+            if (!enemyTarget(card.target) || effect.value < 0 || effect.times != 1) goto invalid;
+            break;
+        case EffectKind::Poison:
+            if (!enemyTarget(card.target) || effect.value < 0) goto invalid;
+            break;
+        case EffectKind::Block:
+        case EffectKind::Draw:
+        case EffectKind::GainEnergy:
+            if (effect.value < 0) goto invalid;
+            break;
+        case EffectKind::ApplyStatus:
+            if (effect.status == StatusType::Poison ||
+                (effect.status != StatusType::Strength && effect.value < 0) ||
+                (!enemyTarget(card.target) && card.target != TargetType::Self)) goto invalid;
+            break;
+        case EffectKind::AddPower:
+            if (card.type != CardType::Power || card.target != TargetType::Self ||
+                !isSupportedPower(effect.powerId, effect.value)) goto invalid;
+            hasPower = true;
+            break;
+        default:
+            goto invalid;
+        }
+    }
+    if (card.type == CardType::Power && !hasPower) {
+        error = card.id + ": power card has no AddPower effect";
+        return false;
+    }
+    return true;
+invalid:
+    error = card.id + ": effect/target/parameter combination is invalid";
+    return false;
+}
+
+bool parseCard(const Json& value, CardDefinition& definition, std::string& error) {
+    definition.card.id = text(value, "id");
+    definition.card.name = text(value, "name");
+    definition.description = text(value, "description");
+    definition.pool = text(value, "pool");
+    definition.card.cost = integer(value, "cost");
+    if (!cardType(text(value, "type"), definition.card.type) ||
+        !targetType(text(value, "target"), definition.card.target)) {
+        error = definition.card.id + ": unknown card type or target";
+        return false;
+    }
+    for (rapidjson::SizeType i = 0; i < value["effects"].Size(); ++i) {
+        CardEffect effect;
+        if (!parseEffect(value["effects"][i], effect)) {
+            error = definition.card.id + ": unknown effect or status";
+            return false;
+        }
+        definition.card.effects.push_back(effect);
+    }
+    return validateCard(definition, error);
+}
+
+CoreEnemyIntent parseIntent(const Json& value) {
+    CoreEnemyIntent intent;
+    intentType(text(value, "type"), intent.kind);
+    intent.damage = integer(value, "damage");
+    intent.hits = integer(value, "hits", 1);
+    intent.block = integer(value, "block");
+    intent.stacks = integer(value, "stacks");
+    intent.strengthCap = integer(value, "strengthCap", 4);
+    intent.shieldLoss = integer(value, "shieldLoss");
+    if (value.HasMember("status")) statusType(text(value, "status"), intent.status);
+    intent.damageMin = integer(value, "damageMin", -1);
+    intent.damageMax = integer(value, "damageMax", -1);
+    intent.blockMin = integer(value, "blockMin", -1);
+    intent.blockMax = integer(value, "blockMax", -1);
+    intent.stacksMin = integer(value, "stacksMin", -1);
+    intent.stacksMax = integer(value, "stacksMax", -1);
+    return intent;
+}
+
+std::vector<CoreEnemyIntent> parsePattern(const Json& array) {
+    std::vector<CoreEnemyIntent> pattern;
+    for (rapidjson::SizeType i = 0; i < array.Size(); ++i)
+        pattern.push_back(parseIntent(array[i]));
+    return pattern;
+}
+
+bool validIntent(const CoreEnemyIntent& intent) {
+    if ((intent.damageMin < 0) != (intent.damageMax < 0) ||
+        intent.damageMax < intent.damageMin) return false;
+    if ((intent.blockMin < 0) != (intent.blockMax < 0) ||
+        intent.blockMax < intent.blockMin) return false;
+    if ((intent.stacksMin < 0) != (intent.stacksMax < 0) ||
+        intent.stacksMax < intent.stacksMin) return false;
+    switch (intent.kind) {
+    case CoreIntentKind::Attack:
+        return intent.damage >= 0 && intent.hits > 0 && intent.shieldLoss == 0 &&
+            (intent.stacks == 0 || (intent.status == StatusType::Vulnerable && intent.stacks > 0));
+    case CoreIntentKind::Defend:
+        return intent.block >= 0;
+    case CoreIntentKind::Buff:
+        return intent.status == StatusType::Strength && intent.stacks >= 0 && intent.strengthCap >= 0;
+    case CoreIntentKind::Debuff:
+        if (intent.shieldLoss != 0) return intent.shieldLoss > 0 && intent.stacks == 0;
+        if (intent.status == StatusType::Strength) return intent.stacks <= 0;
+        return (intent.status == StatusType::Weak || intent.status == StatusType::Vulnerable ||
+                intent.status == StatusType::Poison) && intent.stacks >= 0;
+    case CoreIntentKind::Burrow:
+        return intent.block >= 0;
+    case CoreIntentKind::Stunned:
+    case CoreIntentKind::Unknown:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool validPattern(const std::vector<CoreEnemyIntent>& pattern) {
+    if (pattern.empty()) return false;
+    for (std::vector<CoreEnemyIntent>::const_iterator it = pattern.begin(); it != pattern.end(); ++it)
+        if (!validIntent(*it)) return false;
+    return true;
+}
+
+bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error) {
+    enemy.maxRoars = integer(value, "maxRoars");
+    if (enemy.maxRoars < 0 || (enemy.maxRoars > 0 && !value.HasMember("roarFallback"))) {
+        error = enemy.id + ": maxRoars requires a roarFallback";
+        return false;
+    }
+    if (value.HasMember("roarFallback")) enemy.roarFallback = parseIntent(value["roarFallback"]);
+    if (value.HasMember("burrow")) {
+        const Json& config = value["burrow"];
+        enemy.burrowAtPercent = integer(config, "hpPercent");
+        enemy.burrowIntent = parseIntent(config["intent"]);
+        enemy.burrowText = text(config, "text");
+        if (enemy.burrowAtPercent <= 0 || enemy.burrowAtPercent > 100 ||
+            enemy.burrowText.empty() || enemy.burrowIntent.kind != CoreIntentKind::Burrow) {
+            error = enemy.id + ": invalid burrow trigger";
+            return false;
+        }
+    }
+    if (value.HasMember("stun")) {
+        const Json& config = value["stun"];
+        enemy.stunAtPercent = integer(config, "hpPercent");
+        enemy.stunIntent = parseIntent(config["intent"]);
+        enemy.stunText = text(config, "text");
+        if (enemy.stunAtPercent <= 0 || enemy.stunAtPercent > 100 ||
+            enemy.stunText.empty() || enemy.stunIntent.kind != CoreIntentKind::Stunned) {
+            error = enemy.id + ": invalid stun trigger";
+            return false;
+        }
+    }
+    if (value.HasMember("phaseTwoPattern")) {
+        enemy.phaseTwoPattern = parsePattern(value["phaseTwoPattern"]);
+        if (!validPattern(enemy.phaseTwoPattern)) {
+            error = enemy.id + ": invalid phaseTwoPattern";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool parseEnemy(const Json& value, EnemyDefinition& enemy, std::string& error) {
+    enemy.id = text(value, "id");
+    enemy.name = text(value, "name");
+    enemy.maxHp = integer(value, "maxHp");
+    enemy.maxHpMax = integer(value, "maxHpMax");
+    if (!enemyKind(text(value, "kind"), enemy.kind) || enemy.id.empty() ||
+        enemy.name.empty() || enemy.maxHp <= 0 || (enemy.maxHpMax && enemy.maxHpMax < enemy.maxHp)) {
+        error = enemy.id + ": invalid enemy identity or HP";
+        return false;
+    }
+    enemy.pattern = parsePattern(value["pattern"]);
+    if (!validPattern(enemy.pattern)) {
+        error = enemy.id + ": invalid intent pattern";
+        return false;
+    }
+    return !value.HasMember("special") || parseSpecial(value["special"], enemy, error);
+}
+
+bool parseRelic(const Json& value, RelicDefinition& relic, std::string& error) {
+    relic.id = text(value, "id");
+    relic.name = text(value, "name");
+    relic.description = text(value, "description");
+    if (value.HasMember("aliases")) relic.aliases = strings(value["aliases"]);
+    const Json& effect = value["effect"];
+    if (!relicTrigger(text(value, "trigger"), relic.trigger) ||
+        !relicEffect(text(effect, "type"), relic.effect)) {
+        error = relic.id + ": unknown relic trigger or effect";
+        return false;
+    }
+    relic.value = integer(effect, "value");
+    relic.min = integer(effect, "min");
+    relic.max = integer(effect, "max");
+    if (relic.id.empty() || relic.name.empty() || relic.description.empty()) {
+        error = relic.id + ": incomplete relic definition";
+        return false;
+    }
+    switch (relic.effect) {
+    case RelicEffectKind::Block:
+        if (relic.trigger != RelicTrigger::BattleStart || relic.value <= 0) goto invalid;
+        break;
+    case RelicEffectKind::PoisonBonus:
+        if (relic.trigger != RelicTrigger::CardPlayed || relic.value <= 0) goto invalid;
+        break;
+    case RelicEffectKind::DamageAll:
+        if (relic.trigger != RelicTrigger::TurnEnd || relic.value <= 0) goto invalid;
+        break;
+    case RelicEffectKind::FirstAttackMultiplier:
+        if (relic.trigger != RelicTrigger::CardPlayed || relic.value <= 0) goto invalid;
+        break;
+    case RelicEffectKind::RandomEnergy:
+        if (relic.trigger != RelicTrigger::TurnStart || relic.min < 0 || relic.max < relic.min) goto invalid;
+        break;
+    default:
+        goto invalid;
+    }
+    return true;
+invalid:
+    error = relic.id + ": trigger/effect parameters are invalid";
+    return false;
+}
+
+bool duplicateId(const std::string& id, const std::set<std::string>& ids) {
+    return id.empty() || ids.find(id) != ids.end();
+}
+
+} // namespace
+
+CardLibrary::~CardLibrary() { deactivate(); }
+
+const CardDefinition* CardLibrary::findCard(const std::string& id) const {
+    for (std::vector<CardDefinition>::const_iterator it = cards_.begin(); it != cards_.end(); ++it)
+        if (it->card.id == id) return &*it;
+    for (std::vector<CardDefinition>::const_iterator it = variants_.begin(); it != variants_.end(); ++it)
+        if (it->card.id == id) return &*it;
+    return nullptr;
+}
+const CharacterDefinition* CardLibrary::findCharacter(const std::string& id) const {
+    for (std::vector<CharacterDefinition>::const_iterator it = characters_.begin(); it != characters_.end(); ++it)
+        if (it->id == id) return &*it;
+    return nullptr;
+}
+const EnemyDefinition* CardLibrary::findEnemy(const std::string& id) const {
+    for (std::vector<EnemyDefinition>::const_iterator it = enemies_.begin(); it != enemies_.end(); ++it)
+        if (it->id == id) return &*it;
+    return nullptr;
+}
+const EnemyDefinition* CardLibrary::findEnemy(CoreEnemyKind kind) const {
+    for (std::vector<EnemyDefinition>::const_iterator it = enemies_.begin(); it != enemies_.end(); ++it)
+        if (it->kind == kind) return &*it;
+    return nullptr;
+}
+const RelicDefinition* CardLibrary::findRelic(const std::string& id) const {
+    for (std::vector<RelicDefinition>::const_iterator it = relics_.begin(); it != relics_.end(); ++it) {
+        if (it->id == id) return &*it;
+        if (std::find(it->aliases.begin(), it->aliases.end(), id) != it->aliases.end()) return &*it;
+    }
+    return nullptr;
+}
+
+const RelicDefinition* CardLibrary::relicForProvider(const void* context,
+                                                     const std::string& id) {
+    return static_cast<const CardLibrary*>(context)->findRelic(id);
+}
+
+bool CardLibrary::enemyForProvider(const void* context, CoreEnemyKind kind,
+                                   EnemySlot& slot) {
+    const CardLibrary* library = static_cast<const CardLibrary*>(context);
+    const EnemyDefinition* definition = library->findEnemy(kind);
+    if (!definition) return false;
+    slot.unit = std::unique_ptr<Combatant>(new Combatant(definition->maxHp));
+    slot.pattern = definition->pattern;
+    slot.kind = definition->kind;
+    slot.maxHpMax = definition->maxHpMax;
+    slot.maxRoars = definition->maxRoars;
+    slot.roarFallback = definition->roarFallback;
+    slot.burrowAtPercent = definition->burrowAtPercent;
+    slot.burrowIntent = definition->burrowIntent;
+    slot.burrowText = definition->burrowText;
+    slot.stunAtPercent = definition->stunAtPercent;
+    slot.stunIntent = definition->stunIntent;
+    slot.stunText = definition->stunText;
+    slot.phaseTwoPattern = definition->phaseTwoPattern;
+    return true;
+}
+
+void CardLibrary::activate() {
+    if (!loaded_) return;
+    relicDefinitionProvider().context = this;
+    relicDefinitionProvider().find = &CardLibrary::relicForProvider;
+    ruleEnemyProvider().context = this;
+    ruleEnemyProvider().load = &CardLibrary::enemyForProvider;
+}
+void CardLibrary::deactivate() {
+    if (relicDefinitionProvider().context == this) {
+        relicDefinitionProvider().context = nullptr;
+        relicDefinitionProvider().find = nullptr;
+    }
+    if (ruleEnemyProvider().context == this) {
+        ruleEnemyProvider().context = nullptr;
+        ruleEnemyProvider().load = nullptr;
+    }
+}
+
+bool CardLibrary::loadDirectory(const std::string& directory, std::string& error) {
+    error.clear();
+    std::vector<CardDefinition> nextCards, nextVariants;
+    std::vector<CharacterDefinition> nextCharacters;
+    std::vector<EnemyDefinition> nextEnemies;
+    std::vector<RelicDefinition> nextRelics;
+
+    Document cardsDocument;
+    if (!loadValidated(directory, "cards", cardsDocument, error)) return false;
+    std::set<std::string> cardIds;
+    for (rapidjson::SizeType i = 0; i < cardsDocument["cards"].Size(); ++i) {
+        CardDefinition definition;
+        if (!parseCard(cardsDocument["cards"][i], definition, error)) {
+            error = directory + "/cards.json: " + error;
+            return false;
+        }
+        if (!cardIds.insert(definition.card.id).second) {
+            error = directory + "/cards.json: duplicate card ID '" + definition.card.id + "'";
+            return false;
+        }
+        nextCards.push_back(definition);
+    }
+    if (cardsDocument.HasMember("variants")) {
+        for (rapidjson::SizeType i = 0; i < cardsDocument["variants"].Size(); ++i) {
+            const Json& input = cardsDocument["variants"][i];
+            const std::string baseId = text(input, "base");
+            const CardDefinition* base = nullptr;
+            for (std::vector<CardDefinition>::const_iterator it = nextCards.begin(); it != nextCards.end(); ++it)
+                if (it->card.id == baseId) { base = &*it; break; }
+            if (!base) {
+                error = directory + "/cards.json: variant references unknown base '" + baseId + "'";
+                return false;
+            }
+            CardDefinition variant = *base;
+            variant.card.id = text(input, "id");
+            variant.card.name = text(input, "name");
+            variant.description = text(input, "description");
+            variant.pool = text(input, "pool", base->pool);
+            variant.card.effects.clear();
+            for (rapidjson::SizeType j = 0; j < input["effects"].Size(); ++j) {
+                CardEffect effect;
+                if (!parseEffect(input["effects"][j], effect)) {
+                    error = directory + "/cards.json: invalid variant effect";
+                    return false;
+                }
+                variant.card.effects.push_back(effect);
+            }
+            if (!validateCard(variant, error)) {
+                error = directory + "/cards.json: " + error;
+                return false;
+            }
+            if (duplicateId(variant.card.id, cardIds)) {
+                error = directory + "/cards.json: duplicate card/variant ID '" + variant.card.id + "'";
+                return false;
+            }
+            cardIds.insert(variant.card.id);
+            nextVariants.push_back(variant);
+        }
+    }
+
+    Document charactersDocument;
+    if (!loadValidated(directory, "characters", charactersDocument, error)) return false;
+    std::set<std::string> characterIds;
+    for (rapidjson::SizeType i = 0; i < charactersDocument["characters"].Size(); ++i) {
+        const Json& input = charactersDocument["characters"][i];
+        CharacterDefinition character;
+        character.id = text(input, "id");
+        character.name = text(input, "name");
+        character.description = text(input, "description");
+        character.maxHp = integer(input, "maxHp");
+        character.energy = integer(input, "energy", 3);
+        character.chainChance = number(input, "chainChance");
+        character.maxChain = integer(input, "maxChain");
+        character.initialDeck = strings(input["initialDeck"]);
+        character.relics = strings(input["relics"]);
+        if (input.HasMember("rewardExclusions"))
+            character.rewardExclusions = strings(input["rewardExclusions"]);
+        if (character.id.empty() || character.name.empty() || character.description.empty() ||
+            character.maxHp <= 0 || character.energy <= 0 || character.initialDeck.empty() ||
+            character.chainChance < 0.0 || character.chainChance > 1.0 ||
+            character.maxChain < 0 || character.maxChain > 3 ||
+            (character.chainChance > 0.0) != (character.maxChain > 0)) {
+            error = directory + "/characters.json: invalid character '" + character.id + "'";
+            return false;
+        }
+        if (!characterIds.insert(character.id).second) {
+            error = directory + "/characters.json: duplicate character ID '" + character.id + "'";
+            return false;
+        }
+        nextCharacters.push_back(character);
+    }
+
+    Document enemiesDocument;
+    if (!loadValidated(directory, "enemies", enemiesDocument, error)) return false;
+    std::set<std::string> enemyIds;
+    for (rapidjson::SizeType i = 0; i < enemiesDocument["enemies"].Size(); ++i) {
+        EnemyDefinition enemy;
+        if (!parseEnemy(enemiesDocument["enemies"][i], enemy, error)) {
+            error = directory + "/enemies.json: " + error;
+            return false;
+        }
+        if (!enemyIds.insert(enemy.id).second) {
+            error = directory + "/enemies.json: duplicate enemy ID '" + enemy.id + "'";
+            return false;
+        }
+        nextEnemies.push_back(enemy);
+    }
+
+    Document relicsDocument;
+    if (!loadValidated(directory, "relics", relicsDocument, error)) return false;
+    std::set<std::string> relicIds;
+    for (rapidjson::SizeType i = 0; i < relicsDocument["relics"].Size(); ++i) {
+        RelicDefinition relic;
+        if (!parseRelic(relicsDocument["relics"][i], relic, error)) {
+            error = directory + "/relics.json: " + error;
+            return false;
+        }
+        if (duplicateId(relic.id, relicIds)) {
+            error = directory + "/relics.json: duplicate relic ID or alias '" + relic.id + "'";
+            return false;
+        }
+        relicIds.insert(relic.id);
+        for (std::vector<std::string>::const_iterator alias = relic.aliases.begin();
+             alias != relic.aliases.end(); ++alias) {
+            if (duplicateId(*alias, relicIds)) {
+                error = directory + "/relics.json: duplicate relic ID or alias '" + *alias + "'";
+                return false;
+            }
+            relicIds.insert(*alias);
+        }
+        nextRelics.push_back(relic);
+    }
+
+    for (std::vector<CharacterDefinition>::const_iterator character = nextCharacters.begin();
+         character != nextCharacters.end(); ++character) {
+        for (std::vector<std::string>::const_iterator id = character->initialDeck.begin();
+             id != character->initialDeck.end(); ++id) {
+            if (cardIds.find(*id) == cardIds.end()) {
+                error = directory + "/characters.json: " + character->id +
+                        " references unknown card '" + *id + "'";
+                return false;
+            }
+        }
+        for (std::vector<std::string>::const_iterator id = character->relics.begin();
+             id != character->relics.end(); ++id) {
+            if (relicIds.find(*id) == relicIds.end()) {
+                error = directory + "/characters.json: " + character->id +
+                        " references unknown relic '" + *id + "'";
+                return false;
+            }
+        }
+    }
+
+    cards_.swap(nextCards);
+    variants_.swap(nextVariants);
+    characters_.swap(nextCharacters);
+    enemies_.swap(nextEnemies);
+    relics_.swap(nextRelics);
+    directory_ = directory;
+    loaded_ = true;
+    return true;
+}
+
+} // namespace content

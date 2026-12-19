@@ -1,0 +1,42 @@
+{
+  "relics": [
+    {
+      "id": "relic_iron_wall",
+      "name": "铁壁",
+      "description": "战斗开始时获得 6 点临时护盾",
+      "trigger": "battle_start",
+      "effect": { "type": "block", "value": 6 },
+      "aliases": ["iron_wall"]
+    },
+    {
+      "id": "relic_poison",
+      "name": "淬毒",
+      "description": "打出带中毒的牌时，额外施加 1 层中毒",
+      "trigger": "card_played",
+      "effect": { "type": "poison_bonus", "value": 1 },
+      "aliases": ["poison_coating"]
+    },
+    {
+      "id": "relic_ember",
+      "name": "余烬",
+      "description": "回合结束时对所有敌人造成 2 点伤害",
+      "trigger": "turn_end",
+      "effect": { "type": "damage_all", "value": 2 },
+      "aliases": ["embers"]
+    },
+    {
+      "id": "veteran_gloves",
+      "name": "老练手套",
+      "description": "本场第一张攻击牌伤害 ×2",
+      "trigger": "card_played",
+      "effect": { "type": "first_attack_multiplier", "value": 2 }
+    },
+    {
+      "id": "star_poker",
+      "name": "星空扑克牌",
+      "description": "每回合额外获得 0–2 点能量",
+      "trigger": "turn_start",
+      "effect": { "type": "random_energy", "min": 0, "max": 2 }
+    }
+  ]
+}

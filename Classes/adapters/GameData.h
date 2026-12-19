@@ -31,6 +31,9 @@ struct Character {
     int maxHp = 0, energy = 0;
     std::vector<CardId> deck;
     std::vector<std::string> relics;
+    // JSON-configured skill-chain behavior; zero disables chaining.
+    double chainChance = 0.0;
+    int maxChain = 0;
 };
 
 enum class IntentKind { Attack, Defend, Buff, Debuff, Burrow, Stunned, Unknown };
