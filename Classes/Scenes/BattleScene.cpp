@@ -68,39 +68,30 @@ public:
 
     sts::EventBatch eventsAfter(std::uint64_t id, std::uint64_t cursor) const override
     {
-        sts::EventBatch batch;
-        if (!state || state->battleId != id) return batch;
-        batch.code = sts::Error::Ok;
-        batch.battleId = state->battleId;
-        batch.revision = state->revision;
-        batch.firstAvailable = events.empty() ? 0 : events.front().sequence;
-        batch.nextCursor = sequence;
-        batch.gap = batch.firstAvailable && cursor < batch.firstAvailable - 1;
-        for (const auto& event : events)
-        {
-            if (event.sequence > cursor) batch.events.push_back(event);
-        }
-        return batch;
+        if (!state || state->battleId != id) return {};
+        return sts::net::makeCoopEventBatch(events, sequence, logResetPending_,
+            state->battleId, state->revision, cursor);
     }
 
     bool accept(const std::vector<sts::net::CoopNotice>& notices)
     {
         const auto& latest = room->connection.snapshot();
         if (!latest) return false;
-        const bool updated = sts::net::forEachAcceptedNotice(
+        const auto accepted = sts::net::forEachAcceptedNotice(
             notices, latest->battleId, state.has_value(),
             state ? state->battleId : 0, state ? state->revision : 0,
-            [this] { events.clear(); },
+            [this] {
+                events.clear();
+                logResetPending_ = true;
+            },
             [this](const sts::net::CoopEvent& entry, const sts::net::CoopSnapshot& snapshot,
                 std::uint64_t revision) {
                 append(entry, snapshot, revision);
             });
-        if (updated)
-        {
-            state = latest;
-            pending = false;
-        }
-        return updated;
+        if (!accepted) return false;
+        state = *accepted;
+        pending = false;
+        return true;
     }
 
     bool localDead() const { return state && state->players.at(slot).isDead; }
@@ -166,6 +157,8 @@ private:
     std::optional<sts::net::CoopSnapshot> state;
     std::vector<sts::BattleEvent> events;
     std::uint64_t sequence = 0;
+    // A successful read consumes this one-shot signal without rewinding sequence.
+    mutable bool logResetPending_ = false;
 };
 
 BattleScene* BattleScene::createScene(std::shared_ptr<sts::GameData> data, Complete onComplete)
