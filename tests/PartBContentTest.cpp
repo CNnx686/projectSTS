@@ -753,6 +753,26 @@ static void testStrictSemanticContracts() {
         CardLibrary library;
         expectFailure(library, temp.root.string());
     }
+    // apply_status must explicitly declare the status it applies.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"kind\": \"apply_status\", \"value\": 2, \"status\": \"vulnerable\"",
+                     "\"kind\": \"apply_status\", \"value\": 2");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // A rock-beast-only mechanic cannot be attached to a slime.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"id\": \"slime\"", "\"pattern\": [",
+                     "\"special\": { \"maxRoars\": 0 },\n      \"pattern\": [");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "wrong enemy");
+    }
     // A configured base value must lie inside its declared random interval.
     {
         TempContent temp;
