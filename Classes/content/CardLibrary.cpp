@@ -78,8 +78,10 @@ bool parseFile(const std::string& path, Document& document, std::string& error) 
     if (!readFile(path, bytes, error)) return false;
     if (bytes.size() >= 3 && static_cast<unsigned char>(bytes[0]) == 0xef &&
         static_cast<unsigned char>(bytes[1]) == 0xbb &&
-        static_cast<unsigned char>(bytes[2]) == 0xbf)
-        bytes.erase(0, 3);
+        static_cast<unsigned char>(bytes[2]) == 0xbf) {
+        error = path + ": UTF-8 BOM is not allowed";
+        return false;
+    }
     if (bytes.find('\0') != std::string::npos) {
         error = path + ": embedded NUL byte";
         return false;
@@ -310,6 +312,38 @@ bool relicEffect(const std::string& value, RelicEffectKind& out) {
 
 bool parseEffect(const Json& value, CardEffect& effect) {
     if (!effectKind(text(value, "kind"), effect.kind)) return false;
+
+    std::set<std::string> allowed = {"kind", "value"};
+    switch (effect.kind) {
+    case EffectKind::Damage:
+        allowed.insert("times");
+        break;
+    case EffectKind::ApplyStatus:
+        allowed.insert("status");
+        if (!value.HasMember("status")) return false;
+        break;
+    case EffectKind::AddPower:
+        allowed.insert("powerId");
+        if (!value.HasMember("powerId")) return false;
+        break;
+    case EffectKind::ExecuteDamage:
+        allowed.insert("lowHpDamage");
+        if (!value.HasMember("lowHpDamage")) return false;
+        break;
+    case EffectKind::Block:
+    case EffectKind::Poison:
+    case EffectKind::Draw:
+    case EffectKind::GainEnergy:
+    case EffectKind::DamageRandom:
+        break;
+    default:
+        return false;
+    }
+    for (Json::ConstMemberIterator it = value.MemberBegin(); it != value.MemberEnd(); ++it) {
+        const std::string key(it->name.GetString(), it->name.GetStringLength());
+        if (allowed.find(key) == allowed.end()) return false;
+    }
+
     effect.value = integer(value, "value");
     effect.times = integer(value, "times", 1);
     effect.powerId = text(value, "powerId");
@@ -430,6 +464,14 @@ bool validIntent(const CoreEnemyIntent& intent) {
         intent.blockMax < intent.blockMin) return false;
     if ((intent.stacksMin < 0) != (intent.stacksMax < 0) ||
         intent.stacksMax < intent.stacksMin) return false;
+    if (intent.damageMin >= 0 &&
+        (intent.damage < intent.damageMin || intent.damage > intent.damageMax)) return false;
+    if (intent.blockMin >= 0 &&
+        (intent.block < intent.blockMin || intent.block > intent.blockMax)) return false;
+    // -1 is the legacy "not randomized" sentinel; a negative range such as
+    // [-2, -1] is still a real range and must contain the configured base value.
+    if ((intent.stacksMin != -1 || intent.stacksMax != -1) &&
+        (intent.stacks < intent.stacksMin || intent.stacks > intent.stacksMax)) return false;
     switch (intent.kind) {
     case CoreIntentKind::Attack:
         return intent.damage >= 0 && intent.hits > 0 && intent.shieldLoss == 0 &&
@@ -496,6 +538,14 @@ bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error)
             return false;
         }
     }
+    const bool hasRockMechanic = value.HasMember("maxRoars") ||
+        value.HasMember("roarFallback") || value.HasMember("burrow");
+    const bool hasBossMechanic = value.HasMember("stun") || value.HasMember("phaseTwoPattern");
+    if ((hasRockMechanic && enemy.id != "rock_beast") ||
+        (hasBossMechanic && enemy.id != "gatekeeper")) {
+        error = enemy.id + ": special mechanics are assigned to the wrong enemy";
+        return false;
+    }
     return true;
 }
 
@@ -531,6 +581,16 @@ bool parseRelic(const Json& value, RelicDefinition& relic, std::string& error) {
     relic.value = integer(effect, "value");
     relic.min = integer(effect, "min");
     relic.max = integer(effect, "max");
+    const bool randomEnergy = relic.effect == RelicEffectKind::RandomEnergy;
+    if (randomEnergy) {
+        if (!effect.HasMember("min") || !effect.HasMember("max") || effect.HasMember("value")) {
+            error = relic.id + ": random_energy requires min/max and forbids value";
+            return false;
+        }
+    } else if (!effect.HasMember("value") || effect.HasMember("min") || effect.HasMember("max")) {
+        error = relic.id + ": relic effect requires value and forbids min/max";
+        return false;
+    }
     if (relic.id.empty() || relic.name.empty() || relic.description.empty()) {
         error = relic.id + ": incomplete relic definition";
         return false;
