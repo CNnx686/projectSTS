@@ -723,6 +723,68 @@ static void testProviderScoping() {
     std::cout << "Scoped providers deactivate and legacy factory still works PASS\n";
 }
 
+static void testStrictSemanticContracts() {
+    // The documented exchange format is UTF-8 without a BOM.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("cards.json"));
+        json.insert(0, "\xef\xbb\xbf");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "BOM");
+    }
+    // Schema-known fields that are meaningless for an effect kind must be rejected.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"kind\": \"damage\", \"value\": 6",
+                     "\"kind\": \"damage\", \"value\": 6, \"status\": \"weak\"");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // Enemy behavior kind must match its stable ID.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "\"id\": \"slime\",\n      \"name\": \"史莱姆\",\n      \"kind\": \"slime\"",
+                     "\"id\": \"slime\",\n      \"name\": \"史莱姆\",\n      \"kind\": \"rock_beast\"");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // A configured base value must lie inside its declared random interval.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"id\": \"rock_beast\"", "\"damage\": 9", "\"damage\": 15");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // rewardExclusions may reference only known common cards/variants.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("characters.json"));
+        replaceFirst(json, "\"rewardExclusions\": [\"lainly_defend\"]",
+                     "\"rewardExclusions\": [\"missing_card\"]");
+        writeText(temp.file("characters.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "rewardExclusions");
+    }
+    // random_energy requires min/max and does not accept a value field.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("relics.json"));
+        replaceFirst(json, "\"type\": \"random_energy\", \"min\": 0, \"max\": 2",
+                     "\"type\": \"random_energy\", \"value\": 1, \"min\": 0, \"max\": 2");
+        writeText(temp.file("relics.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    std::cout << "BOM, effect/relic parameter contracts, enemy identity, random bounds and reward exclusions PASS\n";
+}
+
 static void testValidationFailures() {
     TempContent temp;
     {
@@ -848,7 +910,8 @@ int main() {
     testDataDrivenSentinels();
     testSpecialThresholdSentinels();
     testProviderScoping();
+    testStrictSemanticContracts();
     testValidationFailures();
-    std::cout << "All Part B content tests passed (10 groups).\n";
+    std::cout << "All Part B content tests passed (11 groups).\n";
     return 0;
 }
