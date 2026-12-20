@@ -772,6 +772,15 @@ static void testStrictSemanticContracts() {
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "rewardExclusions");
     }
+    // A character may not start with another character's exclusive card.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("characters.json"));
+        replaceFirst(json, "\"battle_spirit\"", "\"spark\"");
+        writeText(temp.file("characters.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "another character");
+    }
     // random_energy requires min/max and does not accept a value field.
     {
         TempContent temp;
