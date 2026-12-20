@@ -1,0 +1,5 @@
+# AI 使用台账 · Issue #20 模块 B 正式内容系统
+
+| 日期 | 关联任务 | 工具与用途 | 验证及人工复核 |
+| --- | --- | --- | --- |
+| 2026-12-20 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB` | ChatGPT 辅助审阅 B JSON/Schema/加载器与《数据格式.md》的一致性，提出并协助实现严格语义校验及负向测试，整理 AI 使用报告。 | 本轮新增代码尚待 Windows/MSVC 原始 SDK 环境重新编译运行；此前 10 组 PASS 对应修改前版本，不作为本轮验收结论。需人工审阅代码差异并附最新 SHA 的测试日志。详见 [AI 使用报告](../issue-20-part-b-content.md)。 |
