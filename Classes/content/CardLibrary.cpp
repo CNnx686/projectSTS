@@ -886,6 +886,16 @@ bool CardLibrary::loadDirectory(const std::string& directory, std::string& error
                         " references unknown card '" + *id + "'";
                 return false;
             }
+            const CardDefinition* selected = nullptr;
+            for (const auto& card : nextCards)
+                if (card.card.id == *id) selected = &card;
+            for (const auto& card : nextVariants)
+                if (card.card.id == *id) selected = &card;
+            if (selected && selected->pool != "common" && selected->pool != character->id) {
+                error = directory + "/characters.json: " + character->id +
+                        " initialDeck references another character's exclusive card '" + *id + "'";
+                return false;
+            }
         }
         for (std::vector<std::string>::const_iterator id = character->relics.begin();
              id != character->relics.end(); ++id) {
