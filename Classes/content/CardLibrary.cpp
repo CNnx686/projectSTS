@@ -554,7 +554,8 @@ bool parseEnemy(const Json& value, EnemyDefinition& enemy, std::string& error) {
     enemy.name = text(value, "name");
     enemy.maxHp = integer(value, "maxHp");
     enemy.maxHpMax = integer(value, "maxHpMax");
-    if (!enemyKind(text(value, "kind"), enemy.kind) || enemy.id.empty() ||
+    const std::string kindId = text(value, "kind");
+    if (!enemyKind(kindId, enemy.kind) || enemy.id.empty() || kindId != enemy.id ||
         enemy.name.empty() || enemy.maxHp <= 0 || (enemy.maxHpMax && enemy.maxHpMax < enemy.maxHp)) {
         error = enemy.id + ": invalid enemy identity or HP";
         return false;
@@ -622,6 +623,11 @@ invalid:
 
 bool duplicateId(const std::string& id, const std::set<std::string>& ids) {
     return id.empty() || ids.find(id) != ids.end();
+}
+
+bool exactOrder(const std::vector<std::string>& actual,
+                const std::vector<std::string>& expected) {
+    return actual == expected;
 }
 
 } // namespace
@@ -835,6 +841,42 @@ bool CardLibrary::loadDirectory(const std::string& directory, std::string& error
         nextRelics.push_back(relic);
     }
 
+    std::vector<std::string> actualCardIds, actualVariantIds, actualCharacterIds,
+        actualEnemyIds, actualRelicIds;
+    for (const auto& card : nextCards) actualCardIds.push_back(card.card.id);
+    for (const auto& card : nextVariants) actualVariantIds.push_back(card.card.id);
+    for (const auto& character : nextCharacters) actualCharacterIds.push_back(character.id);
+    for (const auto& enemy : nextEnemies) actualEnemyIds.push_back(enemy.id);
+    for (const auto& relic : nextRelics) actualRelicIds.push_back(relic.id);
+    if (!exactOrder(actualCardIds, {
+            "strike", "heavy_slash", "double_hit", "armor_break", "poison_blade",
+            "defend", "iron_wall", "insight", "weaken", "corrode", "metallicize",
+            "blood_rage", "thousand_blades", "battle_spirit", "break_guard", "execute",
+            "light_strike", "spark", "chain_boost", "all_in"}) ||
+        !exactOrder(actualVariantIds, {"lainly_defend"}) ||
+        !exactOrder(actualCharacterIds, {"hayek", "lainly"}) ||
+        !exactOrder(actualEnemyIds, {"slime", "skeleton_mage", "rock_beast", "gatekeeper"}) ||
+        !exactOrder(actualRelicIds, {"relic_iron_wall", "relic_poison", "relic_ember",
+                                     "veteran_gloves", "star_poker"})) {
+        error = directory + ": content IDs or array order do not match the v1.28 catalog";
+        return false;
+    }
+
+    for (const auto& card : nextCards) {
+        if (card.pool != "common" && characterIds.find(card.pool) == characterIds.end()) {
+            error = directory + "/cards.json: card '" + card.card.id +
+                    "' references unknown character pool '" + card.pool + "'";
+            return false;
+        }
+    }
+    for (const auto& card : nextVariants) {
+        if (card.pool != "common" && characterIds.find(card.pool) == characterIds.end()) {
+            error = directory + "/cards.json: variant '" + card.card.id +
+                    "' references unknown character pool '" + card.pool + "'";
+            return false;
+        }
+    }
+
     for (std::vector<CharacterDefinition>::const_iterator character = nextCharacters.begin();
          character != nextCharacters.end(); ++character) {
         for (std::vector<std::string>::const_iterator id = character->initialDeck.begin();
@@ -850,6 +892,19 @@ bool CardLibrary::loadDirectory(const std::string& directory, std::string& error
             if (relicIds.find(*id) == relicIds.end()) {
                 error = directory + "/characters.json: " + character->id +
                         " references unknown relic '" + *id + "'";
+                return false;
+            }
+        }
+        for (std::vector<std::string>::const_iterator id = character->rewardExclusions.begin();
+             id != character->rewardExclusions.end(); ++id) {
+            const CardDefinition* excluded = nullptr;
+            for (const auto& card : nextCards)
+                if (card.card.id == *id) excluded = &card;
+            for (const auto& card : nextVariants)
+                if (card.card.id == *id) excluded = &card;
+            if (!excluded || excluded->pool != "common") {
+                error = directory + "/characters.json: " + character->id +
+                        " rewardExclusions references a non-common or unknown card '" + *id + "'";
                 return false;
             }
         }
