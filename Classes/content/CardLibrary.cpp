@@ -905,8 +905,14 @@ bool CardLibrary::loadDirectory(const std::string& directory, std::string& error
                 return false;
             }
         }
+        std::set<std::string> excludedIds;
         for (std::vector<std::string>::const_iterator id = character->rewardExclusions.begin();
              id != character->rewardExclusions.end(); ++id) {
+            if (!excludedIds.insert(*id).second) {
+                error = directory + "/characters.json: " + character->id +
+                        " rewardExclusions contains duplicate card '" + *id + "'";
+                return false;
+            }
             const CardDefinition* excluded = nullptr;
             for (const auto& card : nextCards)
                 if (card.card.id == *id) excluded = &card;
