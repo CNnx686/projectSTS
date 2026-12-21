@@ -440,7 +440,7 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
 
     // 6. Establish an active valid RunState + valid slot file on disk, then test
     //    rejection of hp=0, hp=-1, currentNode=27, non-edge visitedNodes, and
-    //    explicit deck with <5 valid cards after unknown-card filtering; also verify
+    //    explicit deck containing an unknown card ID; also verify
     //    SaveManager::save() rejects invalid checkpoints with Corrupt while keeping
     //    the previous valid slot file byte-for-byte identical (PR #22 e67e179).
     sts::RunState liveRun(*mock);
@@ -527,14 +527,14 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         assertLivePreserved();
     }
 
-    // Explicit deck with 5 IDs including 1 unknown ID (filtered to 4 < 5):
-    // must return Corrupt and preserve existing RunState & disk slot without auto-filling.
+    // Explicit deck with 5 IDs including 1 unknown ID:
+    // must return Incompatible and preserve existing RunState & disk slot without auto-filling.
     {
         auto bad = validSnap;
         bad.deck = std::vector<sts::CardId>{
             "strike", "strike", "defend", "defend", "unknown_card_id"
         };
-        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Incompatible);
         assertLivePreserved();
     }
 
