@@ -841,6 +841,36 @@ static void testStrictSemanticContracts() {
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "another character");
     }
+    // Duplicate reward exclusions are rejected instead of silently accepted.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("characters.json"));
+        replaceFirst(json, "\"rewardExclusions\": [\"strike\", \"defend\"]",
+                     "\"rewardExclusions\": [\"strike\", \"strike\"]");
+        writeText(temp.file("characters.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "duplicate card");
+    }
+    // An alias may not collide with a later relic's canonical ID.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("relics.json"));
+        replaceFirst(json, "\"aliases\": [\"embers\"]",
+                     "\"aliases\": [\"veteran_gloves\"]");
+        writeText(temp.file("relics.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "duplicate relic ID or alias");
+    }
+    // Aliases within a single relic must also be unique.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("relics.json"));
+        replaceFirst(json, "\"aliases\": [\"embers\"]",
+                     "\"aliases\": [\"embers\", \"embers\"]");
+        writeText(temp.file("relics.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "duplicate relic ID or alias");
+    }
     // random_energy requires min/max and does not accept a value field.
     {
         TempContent temp;
