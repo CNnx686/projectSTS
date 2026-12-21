@@ -1,6 +1,6 @@
 # AI 使用报告及待复核记录 · Issue #20 模块 B 正式内容系统
 
-2026-12-20 · [Issue #20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · [AI 使用台账](usage-log/issue-20-part-b-content.md)
+2026-12-21 · [Issue #20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · [AI 使用台账](usage-log/issue-20-part-b-content.md)
 
 ## 一、任务范围与基线
 
@@ -32,12 +32,13 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
   - 检查正式卡、变体、角色、敌人、遗物 ID 顺序；
   - 检查角色初始牌组不能引用其他角色专属卡，奖励排除项必须引用已知通用卡牌/变体。
 - `tests/PartBContentTest.cpp`
-  - 新增严格语义契约测试组，覆盖 BOM、效果字段错配、敌人身份不一致、随机区间基础值越界、奖励排除未知卡、角色引用其他角色专属卡、随机能量遗物字段错配。
+  - 新增严格语义契约测试组，覆盖 BOM、效果字段错配、敌人身份不一致、随机区间基础值越界、奖励排除未知卡、角色引用其他角色专属卡、随机能量遗物字段错配；
+  - 新增合作战斗集成回归：临时修改 `characters.json` 中莱恩利的 `chainChance/maxChain` 为 0，经过 `CoopBattleHost` 实际出牌验证不发生连锁，确保合作战斗读取角色 JSON 配置，而不是按角色 ID 使用固定连锁参数。
 
 ## 四、测试状态与边界
 
 - 原始 B 交付此前记录的 `PartBContentTest` 为 10 组通过；该结果对应本轮严格校验修改之前的代码，不能直接作为本轮修改后的回归结果。
-- 本轮新增代码与测试提交后，尚未在本记录环境中完成重新编译和运行。因此，本轮新增校验的状态为**待复测**，不能标记为 PASS。
+- 2026-12-21 新增合作战斗 JSON 连锁配置回归测试后，当前 `PartBContentTest` 预期为 12 组；本轮代码与测试尚未在本记录环境中重新编译运行，因此仍为**待复测**，不能标记为 PASS。
 - 合并前必须在 Windows/MSVC、原始 Cocos2d-x SDK 环境重新构建并运行完整 `PartBContentTest`；同时检查 Debug/Release Win32 工程构建和 F5 正式 JSON 加载。
 - 先前 Linux 测试使用过隔离 SDK 副本中的 RapidJSON 兼容处理，不替代原始 SDK/MSVC 验收。
 - Windows Debug/Release、F5 正式 JSON 加载、单机流程、双进程 TCP 和物理双机联机已由项目负责人于 2026-12-20 确认通过；相关原始日志/截图仍应尽可能附在最终验收材料中。
@@ -47,7 +48,7 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - [ ] 审阅 `CardLibrary.cpp` 的全部差异，确认 C++17/MSVC 兼容。
 - [ ] 在原始 SDK 环境重新编译并运行 B 内容测试，确认原有测试与新增负向测试全部通过。
 - [ ] 检查四份 JSON 与 Schema 仍符合《规则说明》v1.28 和《数据格式.md》。
-- [ ] 确认 A/C/D 对内容 ID、奖励池和正式 GameData 接口的调用没有回归。
+- [ ] 确认 A/C/D 对内容 ID、奖励池和正式 GameData 接口的调用没有回归；特别复测合作战斗是否使用角色 JSON 中的 `chainChance/maxChain`。
 - [ ] 将最终测试日志对应到 PR #34 的最新 head SHA。
 
 本报告如实区分了此前已有测试记录与本轮尚待复测的代码，不把 AI 生成修改或未执行的测试写成已验收。
