@@ -760,7 +760,7 @@ static void testCoopHostUsesCharacterChainData() {
         exercised = true;
     }
     CHECK_TRUE(exercised);
-    std::cout << "Coop host uses JSON chainChance/maxChain instead of character-ID defaults PASS\\n";
+    std::cout << "Coop host uses JSON chainChance/maxChain instead of character-ID defaults PASS\n";
 }
 
 static void testStrictSemanticContracts() {
