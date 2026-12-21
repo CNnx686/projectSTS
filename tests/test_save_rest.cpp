@@ -8,6 +8,7 @@
 #include "adapters/DefaultContentSource.h"
 #include "adventure/MapGenerator.h"
 #include "adventure/RunState.h"
+#include "adventure/Reward.h"
 #include "adventure/SaveManager.h"
 
 #include <algorithm>
@@ -1600,6 +1601,83 @@ void testS8_ProductionJsonCatalogRestore() {
     }
 }
 
+
+// ===========================================================================
+// S9: Production catalog ID consistency across decks, relics and reward pools
+// ===========================================================================
+void testS9_ProductionCatalogRewardIdConsistency() {
+    auto data = sts::makeBattleGameData();
+    CHECK_TRUE(data != nullptr);
+    if (!data) return;
+
+    const auto characters = data->characters();
+    CHECK_EQ(characters.size(), 2);
+    if (characters.empty()) return;
+
+    for (const auto& character : characters) {
+        CHECK_TRUE(!character.id.empty());
+        CHECK_TRUE(character.maxHp > 0);
+        CHECK_TRUE(!character.deck.empty());
+
+        // Every initial-deck ID and starting relic must resolve in the same catalog.
+        for (const auto& cardId : character.deck) {
+            const auto card = data->card(cardId);
+            CHECK_TRUE(card.has_value());
+            if (card && card->pool != "common") CHECK_EQ(card->pool, character.id);
+        }
+        for (const auto& relicId : character.relics) {
+            const auto name = data->relicName(relicId);
+            CHECK_TRUE(name.has_value() && !name->empty());
+        }
+
+        const auto pools = data->rewardPools(character.id);
+        CHECK_TRUE(!pools.common.empty());
+        CHECK_TRUE(!pools.exclusive.empty());
+
+        std::set<std::string> commonIds;
+        std::set<std::string> exclusiveIds;
+        for (const auto& cardId : pools.common) {
+            CHECK_TRUE(commonIds.insert(cardId).second);
+            const auto card = data->card(cardId);
+            CHECK_TRUE(card.has_value());
+            if (card) CHECK_EQ(card->pool, "common");
+        }
+        for (const auto& cardId : pools.exclusive) {
+            CHECK_TRUE(exclusiveIds.insert(cardId).second);
+            CHECK_TRUE(commonIds.count(cardId) == 0u);
+            const auto card = data->card(cardId);
+            CHECK_TRUE(card.has_value());
+            if (card) CHECK_EQ(card->pool, character.id);
+        }
+
+        // Exercise the actual reward sampler over multiple deterministic seeds.
+        for (std::uint32_t seed = 0; seed < 64; ++seed) {
+            std::mt19937 rng(seed);
+            const auto offer = sts::drawReward(pools, {}, rng);
+            CHECK_EQ(offer.size(), 3u);
+            std::set<std::string> offered;
+            for (const auto& cardId : offer) {
+                CHECK_TRUE(offered.insert(cardId).second);
+                CHECK_TRUE(data->card(cardId).has_value());
+                CHECK_TRUE(commonIds.count(cardId) == 1u ||
+                           exclusiveIds.count(cardId) == 1u);
+            }
+        }
+
+        // Cards reaching the two-copy cap must not be offered again.
+        sts::Counts capped;
+        for (const auto& cardId : pools.common) capped[cardId] = 2;
+        for (const auto& cardId : pools.exclusive) capped[cardId] = 2;
+        std::mt19937 cappedRng(9001u);
+        CHECK_TRUE(sts::drawReward(pools, capped, cappedRng).empty());
+    }
+
+    // Unknown character IDs must not silently receive another character's pool.
+    const auto unknown = data->rewardPools("missing_character");
+    CHECK_TRUE(unknown.common.empty());
+    CHECK_TRUE(unknown.exclusive.empty());
+}
+
 }  // namespace
 
 void registerSaveRestTests() {
@@ -1611,4 +1689,5 @@ void registerSaveRestTests() {
     sts_test::registerTest("S6", "Issue #13 regression: abandonBattle & shared MockGameData cross-run isolation", &testS6_Issue13AbandonBattleAndCrossRunIsolation, "S");
     sts_test::registerTest("S7", "BattleEvent ordered stream, shield vs damage detail, 200-cap & cursor gap", &testS7_BattleEventStreamCapAndCursorGap, "S");
     sts_test::registerTest("S8", "production JSON GameData save restore and incompatible catalog IDs are rejected atomically", &testS8_ProductionJsonCatalogRestore, "S");
+    sts_test::registerTest("S9", "production catalog deck/relic/reward ID consistency and reward sampling", &testS9_ProductionCatalogRewardIdConsistency, "S");
 }
