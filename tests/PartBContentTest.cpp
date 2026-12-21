@@ -523,7 +523,7 @@ static void testDefaultSourceSentinel() {
         }
     }
     CHECK_TRUE(sawCoopSlime);
-    std::cout << "Production co-op host preserves JSON slime HP range after 1.8x scaling PASS\\n";
+    std::cout << "Production co-op host preserves JSON slime HP range after 1.8x scaling PASS\n";
 }
 
 static void testDataDrivenSentinels() {
