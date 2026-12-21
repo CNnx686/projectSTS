@@ -1,6 +1,7 @@
 #include "content/CardLibrary.h"
 #include "adapters/DefaultContentSource.h"
 #include "adapters/BattleGameData.h"
+#include "adapters/CoopBattleHost.h"
 
 #include <cassert>
 #include <chrono>
@@ -723,6 +724,45 @@ static void testProviderScoping() {
     std::cout << "Scoped providers deactivate and legacy factory still works PASS\n";
 }
 
+static void testCoopHostUsesCharacterChainData() {
+    // The cooperative host must consume chainChance/maxChain from characters.json,
+    // not infer a hard-coded chain rule from the character ID.
+    TempContent temp;
+    std::string json = readText(temp.file("characters.json"));
+    replaceAfter(json, "\"id\": \"lainly\"", "\"chainChance\": 0.6", "\"chainChance\": 0.0");
+    replaceAfter(json, "\"id\": \"lainly\"", "\"maxChain\": 3", "\"maxChain\": 0");
+    writeText(temp.file("characters.json"), json);
+
+    const auto source = sts::makeContentSource(temp.root.string());
+    bool exercised = false;
+    for (std::uint32_t seed = 0; seed < 32 && !exercised; ++seed) {
+        sts::CoopBattleHost host(source);
+        sts::CoopBattleInput input;
+        input.battleId = 1000 + seed;
+        input.seed = seed;
+        input.characterIds = { "lainly", "hayek" };
+        CHECK_TRUE(host.beginBattle(input).code == sts::Error::Ok);
+
+        const auto before = host.snapshot();
+        CardInstanceId defendInstance = 0;
+        for (const auto& card : before.players[0].hand) {
+            if (card.card == "lainly_defend") {
+                defendInstance = card.instance;
+                break;
+            }
+        }
+        if (!defendInstance) continue;
+
+        CHECK_TRUE(host.playCard(0, before.battleId, before.revision,
+                                 defendInstance, std::nullopt).code == sts::Error::Ok);
+        const auto after = host.snapshot();
+        CHECK_TRUE(after.players[0].unit.block == 4);
+        exercised = true;
+    }
+    CHECK_TRUE(exercised);
+    std::cout << "Coop host uses JSON chainChance/maxChain instead of character-ID defaults PASS\\n";
+}
+
 static void testStrictSemanticContracts() {
     // The documented exchange format is UTF-8 without a BOM.
     {
@@ -939,8 +979,9 @@ int main() {
     testDataDrivenSentinels();
     testSpecialThresholdSentinels();
     testProviderScoping();
+    testCoopHostUsesCharacterChainData();
     testStrictSemanticContracts();
     testValidationFailures();
-    std::cout << "All Part B content tests passed (11 groups).\n";
+    std::cout << "All Part B content tests passed (12 groups).\n";
     return 0;
 }
