@@ -735,7 +735,7 @@ static void testCoopHostUsesCharacterChainData() {
 
     const auto source = sts::makeContentSource(temp.root.string());
     bool exercised = false;
-    for (std::uint32_t seed = 0; seed < 64; ++seed) {
+    for (unsigned int seed = 0; seed < 64; ++seed) {
         sts::CoopBattleHost host(source);
         sts::CoopBattleInput input;
         input.battleId = 1000 + seed;
