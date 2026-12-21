@@ -473,7 +473,32 @@ static void testDefaultSourceSentinel() {
     view = data.battleView();
     CHECK_TRUE(view.enemies[0].hp == 97);
     CHECK_TRUE(view.revision == 2);
-    std::cout << "DefaultContentSource JSON sentinel reaches real GameData battle PASS\n";
+    std::cout << "DefaultContentSource JSON sentinel reaches real GameData battle PASS\\n";
+
+    // The production encounter path must preserve the JSON 17-18 HP range.
+    bool sawSlime = false;
+    for (unsigned seed = 0; seed < 32; ++seed) {
+        auto rangedSource = sts::makeContentSource("Resources");
+        sts::BattleGameData rangedGame(rangedSource);
+        const auto rangedRoster = rangedGame.characters();
+        sts::BattleInput rangedInput;
+        rangedInput.battleId = 100 + seed;
+        rangedInput.kind = sts::NodeKind::Fight;
+        rangedInput.nodeId = 1;
+        rangedInput.seed = seed;
+        rangedInput.character = rangedRoster[0];
+        rangedInput.hp = rangedRoster[0].maxHp;
+        rangedInput.deck = {"strike"};
+        CHECK_TRUE(rangedGame.beginBattle(rangedInput).code == sts::Error::Ok);
+        const auto rangedView = rangedGame.battleView();
+        for (const auto& enemy : rangedView.enemies) {
+            if (enemy.name != "史莱姆") continue;
+            CHECK_TRUE(enemy.maxHp >= 17 && enemy.maxHp <= 18);
+            sawSlime = true;
+        }
+    }
+    CHECK_TRUE(sawSlime);
+    std::cout << "Production GameData preserves seeded JSON slime HP range 17-18 PASS\\n";
 }
 
 static void testDataDrivenSentinels() {
