@@ -5,6 +5,7 @@
 #include "test_runner.h"
 
 #include "adapters/MockGameData.h"
+#include "adapters/DefaultContentSource.h"
 #include "adventure/MapGenerator.h"
 #include "adventure/RunState.h"
 #include "adventure/SaveManager.h"
@@ -1503,6 +1504,102 @@ void testS7_BattleEventStreamCapAndCursorGap() {
     }
 }
 
+
+// ===========================================================================
+// S8: RunState save restore against the production JSON-backed GameData catalog
+// ===========================================================================
+void testS8_ProductionJsonCatalogRestore() {
+    auto data = sts::makeBattleGameData();
+    CHECK_TRUE(data != nullptr);
+    if (!data) return;
+
+    const auto characters = data->characters();
+    CHECK_TRUE(!characters.empty());
+    const auto heroIt = std::find_if(characters.begin(), characters.end(),
+        [](const sts::Character& c) { return c.id == "hayek"; });
+    CHECK_TRUE(heroIt != characters.end());
+    if (heroIt == characters.end()) return;
+
+    // Build a structurally valid checkpoint that references real production IDs.
+    sts::RunSnapshot saved;
+    saved.version = 1;
+    saved.character = heroIt->id;
+    saved.hp = 57;
+    saved.maxHp = heroIt->maxHp;
+    saved.deck = heroIt->deck;
+    saved.deck->push_back("strike"); // Simulate a card acquired during the run.
+    saved.relics = heroIt->relics;
+    saved.relics->push_back("iron_wall"); // Simulate a relic acquired during the run.
+    saved.mapSeed = 7;
+    saved.currentNode = 1;
+    saved.visitedNodes = {0, 1};
+    saved.rewardAppearCount["strike"] = 1;
+
+    CHECK_TRUE(sts::validCheckpoint(saved));
+    CHECK_TRUE(data->card("strike").has_value());
+    CHECK_TRUE(data->relicName("iron_wall").has_value());
+
+    // Restore using a second production GameData instance, not MockGameData.
+    auto restoredData = sts::makeBattleGameData();
+    sts::RunState restored(*restoredData);
+    CHECK_EQ(restored.restore(saved), sts::SaveStatus::Ok);
+    CHECK_TRUE(restored.character().has_value());
+    if (restored.character()) CHECK_EQ(restored.character()->id, "hayek");
+    CHECK_EQ(restored.hp(), 57);
+    CHECK_EQ(restored.character()->maxHp, heroIt->maxHp);
+    CHECK_TRUE(restored.deck() == *saved.deck);
+    CHECK_TRUE(restored.relics() == *saved.relics);
+    CHECK_EQ(restored.currentNode(), 1);
+    CHECK_TRUE(restored.visitedNodes() == saved.visitedNodes);
+    CHECK_EQ(restored.appearances().at("strike"), 1u);
+
+    // Every invalid catalog reference must be rejected without mutating the live run.
+    const auto expectRejectedWithoutMutation = [&](const sts::RunSnapshot& invalid) {
+        sts::RunState live(*restoredData);
+        CHECK_EQ(live.restore(saved), sts::SaveStatus::Ok);
+        const auto oldCharacter = live.character();
+        const auto oldDeck = live.deck();
+        const auto oldRelics = live.relics();
+        const auto oldHp = live.hp();
+        const auto oldNode = live.currentNode();
+        const auto oldVisited = live.visitedNodes();
+        const auto oldAppearances = live.appearances();
+
+        CHECK_EQ(live.restore(invalid), sts::SaveStatus::Incompatible);
+        CHECK_EQ(live.hp(), oldHp);
+        CHECK_EQ(live.currentNode(), oldNode);
+        CHECK_TRUE(live.visitedNodes() == oldVisited);
+        CHECK_TRUE(live.deck() == oldDeck);
+        CHECK_TRUE(live.relics() == oldRelics);
+        CHECK_TRUE(live.appearances() == oldAppearances);
+        CHECK_TRUE(live.character().has_value() == oldCharacter.has_value());
+        if (oldCharacter && live.character()) {
+            CHECK_EQ(live.character()->id, oldCharacter->id);
+        }
+    };
+
+    {
+        auto invalid = saved;
+        invalid.character = "missing_production_character";
+        expectRejectedWithoutMutation(invalid);
+    }
+    {
+        auto invalid = saved;
+        invalid.deck->push_back("missing_production_card");
+        expectRejectedWithoutMutation(invalid);
+    }
+    {
+        auto invalid = saved;
+        invalid.relics->push_back("missing_production_relic");
+        expectRejectedWithoutMutation(invalid);
+    }
+    {
+        auto invalid = saved;
+        invalid.rewardAppearCount["missing_production_card"] = 1;
+        expectRejectedWithoutMutation(invalid);
+    }
+}
+
 }  // namespace
 
 void registerSaveRestTests() {
@@ -1513,4 +1610,5 @@ void registerSaveRestTests() {
     sts_test::registerTest("S5", "Chest unowned relic offer, relicName, take/skip, Stale guard & all-owned fallback", &testS5_ChestRelicOfferSkipAndAllOwnedFallback, "S");
     sts_test::registerTest("S6", "Issue #13 regression: abandonBattle & shared MockGameData cross-run isolation", &testS6_Issue13AbandonBattleAndCrossRunIsolation, "S");
     sts_test::registerTest("S7", "BattleEvent ordered stream, shield vs damage detail, 200-cap & cursor gap", &testS7_BattleEventStreamCapAndCursorGap, "S");
+    sts_test::registerTest("S8", "production JSON GameData save restore and incompatible catalog IDs are rejected atomically", &testS8_ProductionJsonCatalogRestore, "S");
 }
