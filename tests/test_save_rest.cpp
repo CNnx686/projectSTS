@@ -1546,7 +1546,7 @@ void testS8_ProductionJsonCatalogRestore() {
     CHECK_TRUE(restored.character().has_value());
     if (restored.character()) CHECK_EQ(restored.character()->id, "hayek");
     CHECK_EQ(restored.hp(), 57);
-    CHECK_EQ(restored.character()->maxHp, heroIt->maxHp);
+    if (restored.character()) CHECK_EQ(restored.character()->maxHp, heroIt->maxHp);
     CHECK_TRUE(restored.deck() == *saved.deck);
     CHECK_TRUE(restored.relics() == *saved.relics);
     CHECK_EQ(restored.currentNode(), 1);
