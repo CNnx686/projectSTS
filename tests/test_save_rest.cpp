@@ -310,7 +310,7 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
 }
 
 // ===========================================================================
-// S2 (T29-T30 / Boundary 20 / Corrupt, out-of-bounds fallback & clearSlot)
+// S2 (T29-T30 / Boundary 20 / Corrupt, incompatible catalog refs & clearSlot)
 // ===========================================================================
 void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
     TempDirGuard temp("s2");
@@ -364,14 +364,69 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         }
     }
 
-    // 5. Invalid card IDs skipped when >=5 valid cards remain; invalid character ID
-    //    falls back to default; hp=81 with maxHp=80 clamped to 80
+    // 5. Catalog references must never be silently substituted or discarded.
+    //    Incompatible restores preserve the already-running state. A valid save
+    //    with hp above maxHp keeps the existing clamp behavior.
     {
-        writeRawFile(slotPath,
-                     "{\"version\":1,\"character\":\"invalid_hero_id\","
-                     "\"hp\":81,\"maxHp\":80,"
-                     "\"deck\":[\"strike\",\"strike\",\"defend\",\"defend\",\"heavy_slash\",\"ghost_card_999\"],"
-                     "\"mapSeed\":7,\"currentNode\":1,\"visitedNodes\":[0,1]}");
+        sts::RunSnapshot baseline;
+        baseline.version = 1;
+        baseline.character = defaultChar.id;
+        baseline.hp = 60;
+        baseline.maxHp = defaultChar.maxHp;
+        baseline.deck = defaultChar.deck;
+        baseline.relics = defaultChar.relics;
+        baseline.mapSeed = 7;
+        baseline.currentNode = 1;
+        baseline.visitedNodes = {0, 1};
+
+        const auto expectIncompatibleWithoutMutation = [&](const sts::RunSnapshot& bad) {
+            sts::RunState run(*mock);
+            CHECK_EQ(run.restore(baseline), sts::SaveStatus::Ok);
+            CHECK_EQ(run.hp(), 60);
+            const auto oldCharacter = run.character();
+            const auto oldDeck = run.deck();
+            const auto oldRelics = run.relics();
+            const auto oldNode = run.currentNode();
+            CHECK_EQ(run.restore(bad), sts::SaveStatus::Incompatible);
+            CHECK_EQ(run.phase(), sts::Phase::MapSelect);
+            CHECK_EQ(run.hp(), 60);
+            CHECK_TRUE(run.character().has_value());
+            if (oldCharacter && run.character()) CHECK_EQ(run.character()->id, oldCharacter->id);
+            CHECK_TRUE(run.deck() == oldDeck);
+            CHECK_TRUE(run.relics() == oldRelics);
+            CHECK_EQ(run.currentNode(), oldNode);
+        };
+
+        // Unknown character: do not fall back to characters.front().
+        {
+            auto bad = baseline;
+            bad.character = "invalid_hero_id";
+            expectIncompatibleWithoutMutation(bad);
+        }
+        // Unknown card: do not erase it even when five valid cards remain.
+        {
+            auto bad = baseline;
+            bad.deck = defaultChar.deck;
+            bad.deck->push_back("ghost_card_999");
+            expectIncompatibleWithoutMutation(bad);
+        }
+        // Unknown relic: do not restore a partially truncated relic inventory.
+        {
+            auto bad = baseline;
+            bad.relics = defaultChar.relics;
+            bad.relics->push_back("ghost_relic_999");
+            expectIncompatibleWithoutMutation(bad);
+        }
+        // Unknown reward-history card: do not silently lose the appearance cap.
+        {
+            auto bad = baseline;
+            bad.rewardAppearCount["ghost_card_999"] = 1;
+            expectIncompatibleWithoutMutation(bad);
+        }
+
+        auto overMaxHp = baseline;
+        overMaxHp.hp = defaultChar.maxHp + 1;
+        CHECK_EQ(slot.save(overMaxHp), sts::SaveStatus::Ok);
         const auto loaded = slot.load();
         CHECK_EQ(loaded.status, sts::SaveStatus::Ok);
         CHECK_TRUE(loaded.snapshot.has_value());
@@ -379,10 +434,7 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
             sts::RunState run(*mock);
             CHECK_EQ(run.restore(*loaded.snapshot), sts::SaveStatus::Ok);
             CHECK_EQ(run.character()->id, defaultChar.id);
-            CHECK_EQ(run.character()->maxHp, 80);
-            CHECK_EQ(run.hp(), 80);
-            CHECK_TRUE(run.deck() == std::vector<sts::CardId>(
-                {"strike", "strike", "defend", "defend", "heavy_slash"}));
+            CHECK_EQ(run.hp(), defaultChar.maxHp);
         }
     }
 
