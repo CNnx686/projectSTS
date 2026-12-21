@@ -23,7 +23,11 @@ using content::CardLibrary;
 
 static std::string readText(const fs::path& path) {
     std::ifstream input(path, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    std::string text(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    // Git may check JSON fixtures out with CRLF on Windows. Keep mutation
+    // anchors platform-independent before applying exact JSON replacements.
+    text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+    return text;
 }
 static void writeText(const fs::path& path, const std::string& text) {
     std::ofstream output(path, std::ios::binary | std::ios::trunc);
@@ -207,8 +211,11 @@ static void testEnemyJsonExecution() {
     {
         TempContent temp;
         std::string json = readText(temp.file("enemies.json"));
-        replaceFirst(json, "\"damageMin\": 9", "\"damageMin\": 21");
-        replaceFirst(json, "\"damageMax\": 13", "\"damageMax\": 21");
+        // Keep the base damage inside the updated fixed interval so this
+        // remains a valid positive fixture under semantic range validation.
+        replaceAfter(json, "\"id\": \"rock_beast\"", "\"damage\": 9", "\"damage\": 21");
+        replaceAfter(json, "\"id\": \"rock_beast\"", "\"damageMin\": 9", "\"damageMin\": 21");
+        replaceAfter(json, "\"id\": \"rock_beast\"", "\"damageMax\": 13", "\"damageMax\": 21");
         writeText(temp.file("enemies.json"), json);
         CardLibrary changed;
         load(changed, temp.root.string());
