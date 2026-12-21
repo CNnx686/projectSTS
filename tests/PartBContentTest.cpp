@@ -473,7 +473,7 @@ static void testDefaultSourceSentinel() {
     view = data.battleView();
     CHECK_TRUE(view.enemies[0].hp == 97);
     CHECK_TRUE(view.revision == 2);
-    std::cout << "DefaultContentSource JSON sentinel reaches real GameData battle PASS\\n";
+    std::cout << "DefaultContentSource JSON sentinel reaches real GameData battle PASS\n";
 
     // The production encounter path must preserve the JSON 17-18 HP range.
     bool sawSlime = false;
@@ -498,7 +498,7 @@ static void testDefaultSourceSentinel() {
         }
     }
     CHECK_TRUE(sawSlime);
-    std::cout << "Production GameData preserves seeded JSON slime HP range 17-18 PASS\\n";
+    std::cout << "Production GameData preserves seeded JSON slime HP range 17-18 PASS\n";
 }
 
 static void testDataDrivenSentinels() {
