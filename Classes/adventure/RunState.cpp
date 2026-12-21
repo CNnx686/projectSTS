@@ -185,21 +185,36 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     if (!validCheckpoint(saved)) return SaveStatus::Corrupt;
     const auto characters = data_.characters();
     if (characters.empty()) return SaveStatus::Corrupt;
-    auto chosen = std::find_if(characters.begin(), characters.end(),
+    const auto chosen = std::find_if(characters.begin(), characters.end(),
         [&](const Character& c) { return c.id == saved.character; });
-    Character character = chosen == characters.end() ? characters.front() : *chosen;
+    // A save tied to a character that no longer exists cannot be safely
+    // interpreted as another character's run.
+    if (chosen == characters.end()) return SaveStatus::Incompatible;
+
+    Character character = *chosen;
     character.maxHp = saved.maxHp.value_or(character.maxHp);
     const int hp = saved.hp.value_or(character.maxHp);
     if (character.maxHp <= 0 || hp <= 0) return SaveStatus::Corrupt;
 
     auto deck = saved.deck.value_or(character.deck);
-    deck.erase(std::remove_if(deck.begin(), deck.end(),
-        [&](const CardId& id) { return !data_.card(id); }), deck.end());
     if (saved.deck && deck.size() < 5) return SaveStatus::Corrupt;
+    for (const auto& id : deck) {
+        if (!data_.card(id)) return SaveStatus::Incompatible;
+    }
+
+    auto relics = saved.relics.value_or(character.relics);
+    for (const auto& id : relics) {
+        if (!data_.relicName(id)) return SaveStatus::Incompatible;
+    }
+
     Counts counts;
     for (const auto& entry : saved.rewardAppearCount) {
-        if (data_.card(entry.first)) counts.insert(entry);
+        if (!data_.card(entry.first)) return SaveStatus::Incompatible;
+        counts.insert(entry);
     }
+
+    // Apply only after the entire snapshot has passed catalog validation.
+    // This keeps the current live run untouched when a save is incompatible.
     if (battle_) data_.abandonBattle(battle_->battleId);
     battle_.reset();
     offer_.reset();
@@ -207,7 +222,7 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     current_ = saved.currentNode;
     map_ = MapGenerator::generate(seed_);
     visited_ = saved.visitedNodes;
-    relics_ = saved.relics.value_or(character.relics);
+    relics_ = std::move(relics);
     character_ = std::move(character);
     hp_ = std::min(character_->maxHp, hp);
     deck_ = std::move(deck);
