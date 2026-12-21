@@ -499,6 +499,31 @@ static void testDefaultSourceSentinel() {
     }
     CHECK_TRUE(sawSlime);
     std::cout << "Production GameData preserves seeded JSON slime HP range 17-18 PASS\n";
+
+    // The two-player host must use the same production encounter catalog and
+    // preserve the JSON HP range after the documented 1.8x co-op scaling.
+    bool sawCoopSlime = false;
+    for (unsigned seed = 0; seed < 32; ++seed) {
+        sts::CoopBattleHost host(sts::makeDefaultContentSource());
+        sts::CoopBattleInput coopInput;
+        coopInput.battleId = 200 + seed;
+        coopInput.nodeId = 1;
+        coopInput.kind = sts::NodeKind::Fight;
+        coopInput.characterIds = {"hayek", "hayek"};
+        coopInput.seed = seed;
+        CHECK_TRUE(host.beginBattle(coopInput).code == sts::Error::Ok);
+        const auto coopView = host.snapshot();
+        CHECK_TRUE(coopView.enemies.size() == 1 || coopView.enemies.size() == 2);
+        for (const auto& enemy : coopView.enemies) {
+            if (enemy.name != "史莱姆") continue;
+            CHECK_TRUE(enemy.maxHp == 31 || enemy.maxHp == 33);
+            CHECK_TRUE(enemy.intent.has_value());
+            CHECK_TRUE(enemy.intent->damage == 3 && enemy.intent->hits == 2);
+            sawCoopSlime = true;
+        }
+    }
+    CHECK_TRUE(sawCoopSlime);
+    std::cout << "Production co-op host preserves JSON slime HP range after 1.8x scaling PASS\\n";
 }
 
 static void testDataDrivenSentinels() {
