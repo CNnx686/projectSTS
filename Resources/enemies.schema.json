@@ -31,7 +31,7 @@
                   "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
                 },
                 "damage": { "type": "integer", "minimum": 0 },
-                "hits": { "type": "integer", "minimum": 1 },
+                "hits": { "type": "integer", "minimum": 1, "maximum": 100 },
                 "block": { "type": "integer", "minimum": 0 },
                 "stacks": { "type": "integer" },
                 "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
@@ -60,7 +60,7 @@
                     "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
                   },
                   "damage": { "type": "integer", "minimum": 0 },
-                  "hits": { "type": "integer", "minimum": 1 },
+                  "hits": { "type": "integer", "minimum": 1, "maximum": 100 },
                   "block": { "type": "integer", "minimum": 0 },
                   "stacks": { "type": "integer" },
                   "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
@@ -88,7 +88,7 @@
                         "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
                       },
                       "damage": { "type": "integer", "minimum": 0 },
-                      "hits": { "type": "integer", "minimum": 1 },
+                      "hits": { "type": "integer", "minimum": 1, "maximum": 100 },
                       "block": { "type": "integer", "minimum": 0 },
                       "stacks": { "type": "integer" },
                       "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
@@ -121,7 +121,7 @@
                         "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
                       },
                       "damage": { "type": "integer", "minimum": 0 },
-                      "hits": { "type": "integer", "minimum": 1 },
+                      "hits": { "type": "integer", "minimum": 1, "maximum": 100 },
                       "block": { "type": "integer", "minimum": 0 },
                       "stacks": { "type": "integer" },
                       "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
@@ -153,7 +153,7 @@
                       "enum": ["attack", "defend", "buff", "debuff", "burrow", "stunned", "unknown"]
                     },
                     "damage": { "type": "integer", "minimum": 0 },
-                    "hits": { "type": "integer", "minimum": 1 },
+                    "hits": { "type": "integer", "minimum": 1, "maximum": 100 },
                     "block": { "type": "integer", "minimum": 0 },
                     "stacks": { "type": "integer" },
                     "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },

@@ -177,6 +177,15 @@ static void testBattleNumericSaturation() {
     CHECK_TRUE(Battle::calculateDamage(10, attacker, defender,
         std::numeric_limits<double>::quiet_NaN()) == 0);
 
+    // Enemy multi-hit intents are capped to prevent unbounded per-turn work.
+    Battle intentBattle(1);
+    CHECK_TRUE(intentBattle.addPlayer(10, std::vector<Card>{}));
+    CoreEnemyIntent excessiveHits;
+    excessiveHits.kind = CoreIntentKind::Attack;
+    excessiveHits.damage = 1;
+    excessiveHits.hits = 101;
+    CHECK_TRUE(!intentBattle.addEnemy(std::make_unique<Combatant>(10), {excessiveHits}));
+
     BattlePlayer player(10, std::vector<Card>{}, 1);
     player.gainEnergy((std::numeric_limits<int>::max)());
     CHECK_TRUE(player.getEnergy() == (std::numeric_limits<int>::max)());
@@ -1166,6 +1175,15 @@ static void testValidationFailures() {
         std::string json = readText(temp.file("enemies.json"));
         replaceFirst(json, "\"type\": \"debuff\", \"shieldLoss\": 6",
                      "\"type\": \"explode\", \"shieldLoss\": 6");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "enemies.json");
+    }
+    // Excessive multi-hit enemy intent must be rejected by the content contract.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "\"hits\": 2", "\"hits\": 101");
         writeText(temp.file("enemies.json"), json);
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "enemies.json");

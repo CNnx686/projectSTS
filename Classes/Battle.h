@@ -940,7 +940,7 @@ private:
         switch (intent.kind)
         {
         case CoreIntentKind::Attack:
-            return intent.damage >= 0 && intent.hits > 0 && intent.shieldLoss == 0 &&
+            return intent.damage >= 0 && intent.hits > 0 && intent.hits <= 100 && intent.shieldLoss == 0 &&
                 (intent.stacks == 0 || (intent.status == StatusType::Vulnerable && intent.stacks > 0));
         case CoreIntentKind::Defend:
             return intent.block >= 0;
