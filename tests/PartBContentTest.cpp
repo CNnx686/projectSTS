@@ -978,7 +978,7 @@ static void testStrictSemanticContracts() {
     {
         TempContent temp;
         std::string json = readText(temp.file("enemies.json"));
-        replaceFirst(json, "\"maxHp\": 18", "\"maxHp\": 4294967295");
+        replaceFirst(json, "\"maxHp\": 17", "\"maxHp\": 4294967295");
         writeText(temp.file("enemies.json"), json);
         CardLibrary library;
         expectFailure(library, temp.root.string());
