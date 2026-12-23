@@ -501,7 +501,7 @@ bool validateCard(const CardDefinition& definition, std::string& error) {
         const CardEffect& effect = *it;
         switch (effect.kind) {
         case EffectKind::Damage:
-            if (!enemyTarget(card.target) || effect.value < 0 || effect.times <= 0) goto invalid;
+            if (!enemyTarget(card.target) || effect.value < 0 || effect.times <= 0 || effect.times > 100) goto invalid;
             break;
         case EffectKind::ExecuteDamage:
             if (card.type != CardType::Attack || card.target != TargetType::Enemy ||

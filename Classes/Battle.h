@@ -1104,7 +1104,7 @@ public:
             switch (effect.kind)
             {
             case EffectKind::Damage:
-                if (!enemyTarget || effect.value < 0 || effect.times <= 0)
+                if (!enemyTarget || effect.value < 0 || effect.times <= 0 || effect.times > 100)
                     return false;
                 break;
             case EffectKind::ExecuteDamage:

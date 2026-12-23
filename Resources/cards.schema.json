@@ -36,7 +36,7 @@
                   ]
                 },
                 "value": { "type": "integer", "minimum": 0 },
-                "times": { "type": "integer", "minimum": 1 },
+                "times": { "type": "integer", "minimum": 1, "maximum": 100 },
                 "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
                 "powerId": { "type": "string", "minLength": 1 },
                 "lowHpDamage": { "type": "integer", "minimum": 0 }
@@ -83,7 +83,7 @@
                   ]
                 },
                 "value": { "type": "integer", "minimum": 0 },
-                "times": { "type": "integer", "minimum": 1 },
+                "times": { "type": "integer", "minimum": 1, "maximum": 100 },
                 "status": { "type": "string", "enum": ["strength", "weak", "vulnerable"] },
                 "powerId": { "type": "string", "minLength": 1 },
                 "lowHpDamage": { "type": "integer", "minimum": 0 }

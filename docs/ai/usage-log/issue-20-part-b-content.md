@@ -38,3 +38,12 @@
 - `enemies.schema.json` 对普通、阶段二及特殊意图的 `hits` 字段同步设置 `maximum: 100`；运行时仍保留内核和加载器双重校验，防止绕过 Schema 的直接调用。
 - `PartBContentTest` 增加直接内核注入 101 段意图及 JSON 配置 101 段意图的拒绝测试。
 - 本轮改动尚未执行 Windows/MSVC 构建，需在目标环境运行完整测试。
+
+
+## 2026-12-23：卡牌重复伤害次数上界
+
+- 对 `Damage` 效果的 `times` 在 CardLibrary 和 Battle::canResolveCard 两层限制为 1–100，防止自定义卡牌通过超大重复次数造成单次出牌长循环和事件膨胀。
+- 卡牌主定义与变体共用的 `cards.schema.json` 同步设置 `maximum: 100`。
+- 回归测试覆盖内核直接构造 101 次伤害被拒绝、100 次仍可通过，以及 JSON 中 101 次伤害被内容加载器拒绝。
+- 抽牌效果无需同样限制循环次数：Deck 手牌上限为 10，drawCards 在抽牌失败时立即停止；其执行成本已受手牌容量约束。
+- 本轮代码尚未在 Windows/MSVC 环境编译运行，需执行完整 B 测试及 A/B/C/D 回归。

@@ -177,6 +177,12 @@ static void testBattleNumericSaturation() {
     CHECK_TRUE(Battle::calculateDamage(10, attacker, defender,
         std::numeric_limits<double>::quiet_NaN()) == 0);
 
+    Card repeated = damageCard(0);
+    repeated.effects[0].times = 101;
+    CHECK_TRUE(!Battle::canResolveCard(repeated));
+    repeated.effects[0].times = 100;
+    CHECK_TRUE(Battle::canResolveCard(repeated));
+
     // Enemy multi-hit intents are capped to prevent unbounded per-turn work.
     Battle intentBattle(1);
     CHECK_TRUE(intentBattle.addPlayer(10, std::vector<Card>{}));
@@ -1178,6 +1184,15 @@ static void testValidationFailures() {
         writeText(temp.file("enemies.json"), json);
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "enemies.json");
+    }
+    // Damage repetition count is bounded in the card content contract.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"times\": 2", "\"times\": 101");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "cards.json");
     }
     // Excessive multi-hit enemy intent must be rejected by the content contract.
     temp.reset();
