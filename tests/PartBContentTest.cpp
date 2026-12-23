@@ -144,6 +144,27 @@ static void playByDamage(Battle& battle, int amount) {
     CHECK_TRUE(false);
 }
 
+static void testCombatantNumericSaturation() {
+    Combatant unit(100);
+    unit.addBlock((std::numeric_limits<int>::max)());
+    unit.addBlock(1);
+    CHECK_TRUE(unit.getBlock() == (std::numeric_limits<int>::max)());
+
+    unit.addPersistentBlock((std::numeric_limits<int>::max)());
+    unit.addPersistentBlock(1);
+    CHECK_TRUE(unit.getPersistentBlock() == (std::numeric_limits<int>::max)());
+
+    unit.addStatus(StatusType::Poison, (std::numeric_limits<int>::max)());
+    unit.addStatus(StatusType::Poison, 1);
+    CHECK_TRUE(unit.getStatus(StatusType::Poison) == (std::numeric_limits<int>::max)());
+
+    unit.addStatus(StatusType::Strength, (std::numeric_limits<int>::max)());
+    unit.addStatus(StatusType::Strength, 1);
+    CHECK_TRUE(unit.getStatus(StatusType::Strength) == (std::numeric_limits<int>::max)());
+    unit.addStatus(StatusType::Strength, (std::numeric_limits<int>::min)());
+    CHECK_TRUE(unit.getStatus(StatusType::Strength) == -3);
+}
+
 static void testBattleNumericSaturation() {
     // Extreme custom multipliers must not cause an out-of-range float-to-int cast.
     Combatant attacker(10);
@@ -1180,6 +1201,7 @@ static void testValidationFailures() {
 }
 
 int main() {
+    testCombatantNumericSaturation();
     testBattleNumericSaturation();
     testOfficialCatalog();
     testRewardPoolDataDriven();
@@ -1193,6 +1215,6 @@ int main() {
     testCoopHostUsesCharacterChainData();
     testStrictSemanticContracts();
     testValidationFailures();
-    std::cout << "All Part B content tests passed (13 groups).\n";
+    std::cout << "All Part B content tests passed (14 groups).\n";
     return 0;
 }

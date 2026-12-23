@@ -4,6 +4,8 @@
 #include "Card.h"
 #include <stdexcept>
 #include <map>
+#include <limits>
+#include <algorithm>
 
 class Combatant
 {
@@ -66,7 +68,9 @@ public:
             return;
         }
 
-        block_ += amount;
+        const long long total = static_cast<long long>(block_) + amount;
+        block_ = static_cast<int>((std::min)(total,
+            static_cast<long long>((std::numeric_limits<int>::max)())));
     }
 
     // 增加持久护盾
@@ -77,7 +81,9 @@ public:
             return;
         }
 
-        persistentBlock_ += amount;
+        const long long total = static_cast<long long>(persistentBlock_) + amount;
+        persistentBlock_ = static_cast<int>((std::min)(total,
+            static_cast<long long>((std::numeric_limits<int>::max)())));
     }
 
     // 受到伤害
@@ -137,10 +143,15 @@ public:
             return;
         }
 
-        // 获取当前状态层数，并增加指定数量
+        // Use a wider intermediate so extreme custom effects cannot overflow
+        // the signed status counter before the Strength lower bound is applied.
         int& current = statuses_[type];
-
-        current += amount;
+        const long long total = static_cast<long long>(current) + amount;
+        const long long bounded = (std::max)(
+            static_cast<long long>((std::numeric_limits<int>::min)()),
+            (std::min)(total,
+                static_cast<long long>((std::numeric_limits<int>::max)())));
+        current = static_cast<int>(bounded);
 
         // 力量最低不能低于 -3
         if (type == StatusType::Strength && current < -3)

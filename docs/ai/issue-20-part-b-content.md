@@ -89,3 +89,11 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - `Battle::calculateDamage` 在浮点结果转换为 `int` 前先检查非有限值和上界，避免极端自定义倍率触发越界浮点转整数的未定义行为；普通数值仍按原有向下取整规则处理。
 - `BattlePlayer::gainEnergy` 对额外能量采用 `int` 上界饱和，避免叠加时发生有符号整数溢出。
 - `PartBContentTest` 增加极端伤害倍率、负伤害和能量上界回归测试。此提交尚未执行 Windows/MSVC 构建，需在目标环境复测。
+
+
+## 2026-12-23：Combatant 数值叠加边界保护
+
+- `Combatant::addBlock` 与 `addPersistentBlock` 使用宽整数中间值并饱和至 `int` 上限，避免极端护盾叠加发生有符号溢出。
+- `Combatant::addStatus` 对状态层数使用宽整数中间值并限制在 `int` 可表示范围，保留力量最低 -3 的既有规则。
+- 新增底层回归用例，覆盖临时/持久护盾、Poison/Strength 状态达到整数上限后的继续叠加，以及力量极端负向叠加。
+- 本轮改动尚未在 Windows/MSVC 执行，需在目标环境编译并运行完整测试。
