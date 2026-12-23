@@ -39,7 +39,8 @@
           "chainChance",
           "maxChain",
           "initialDeck",
-          "relics"
+          "relics",
+          "rewardExclusions"
         ],
         "additionalProperties": false
       }

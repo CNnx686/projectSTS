@@ -629,6 +629,15 @@ bool parseRelic(const Json& value, RelicDefinition& relic, std::string& error) {
         error = relic.id + ": incomplete relic definition";
         return false;
     }
+    const auto hasAlias = [&](const std::string& alias) {
+        return std::find(relic.aliases.begin(), relic.aliases.end(), alias) != relic.aliases.end();
+    };
+    if ((relic.id == "relic_iron_wall" && !hasAlias("iron_wall")) ||
+        (relic.id == "relic_poison" && !hasAlias("poison_coating")) ||
+        (relic.id == "relic_ember" && !hasAlias("embers"))) {
+        error = relic.id + ": required legacy save alias is missing";
+        return false;
+    }
     switch (relic.effect) {
     case RelicEffectKind::Block:
         if (relic.trigger != RelicTrigger::BattleStart || relic.value <= 0) goto invalid;
@@ -826,8 +835,11 @@ bool CardLibrary::loadDirectory(const std::string& directory, std::string& error
         character.maxChain = integer(input, "maxChain");
         character.initialDeck = strings(input["initialDeck"]);
         character.relics = strings(input["relics"]);
-        if (input.HasMember("rewardExclusions"))
-            character.rewardExclusions = strings(input["rewardExclusions"]);
+        if (!input.HasMember("rewardExclusions")) {
+            error = directory + "/characters.json: " + character.id + " is missing rewardExclusions";
+            return false;
+        }
+        character.rewardExclusions = strings(input["rewardExclusions"]);
         if (character.id.empty() || character.name.empty() || character.name.size() > 256 ||
             character.description.empty() || character.maxHp <= 0 || character.energy != 3 || character.initialDeck.empty() ||
             character.chainChance < 0.0 || character.chainChance > 1.0 ||
