@@ -965,6 +965,25 @@ static void testStrictSemanticContracts() {
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "schema node");
     }
+    // Malformed schema constraints must be rejected before the validator reads them.
+    {
+        TempContent temp;
+        std::string schema = readText(temp.file("cards.schema.json"));
+        replaceFirst(schema, "\"minimum\": 0", "\"minimum\": \"zero\"");
+        writeText(temp.file("cards.schema.json"), schema);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "minimum");
+    }
+    // A JSON unsigned integer outside the C++ int range must fail validation, not assert.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "\"maxHp\": 18", "\"maxHp\": 4294967295");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+
     // Removing a required attack damage field must not silently turn it into zero damage.
     {
         TempContent temp;

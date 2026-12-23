@@ -212,22 +212,131 @@ bool validateSchema(const Json& value, const Json& schema,
 
 bool validSchemaNode(const Json& schema, const std::string& path, std::string& error) {
     if (!schema.IsObject() || !schema.HasMember("type") || !schema["type"].IsString()) {
-        error = path + ": schema node must be an object with a string type"; return false;
+        error = path + ": schema node must be an object with a string type";
+        return false;
     }
-    if (schema.HasMember("properties")) {
-        if (!schema["properties"].IsObject()) { error = path + ".properties: expected object"; return false; }
-        for (Json::ConstMemberIterator it = schema["properties"].MemberBegin(); it != schema["properties"].MemberEnd(); ++it)
-            if (!validSchemaNode(it->value, path + ".properties." + it->name.GetString(), error)) return false;
+    const std::string type = schema["type"].GetString();
+    const bool knownType = type == "object" || type == "array" || type == "string" ||
+        type == "integer" || type == "number" || type == "boolean" || type == "null";
+    if (!knownType) { error = path + ": unsupported schema type '" + type + "'"; return false; }
+
+    static const char* supported[] = {"$schema", "type", "properties", "items", "required",
+        "enum", "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems",
+        "additionalProperties"};
+    for (Json::ConstMemberIterator it = schema.MemberBegin(); it != schema.MemberEnd(); ++it) {
+        bool known = false;
+        for (const char* key : supported)
+            if (it->name == key) { known = true; break; }
+        if (!known) {
+            error = path + ": unsupported schema keyword '" + std::string(it->name.GetString()) + "'";
+            return false;
+        }
     }
-    if (schema.HasMember("items") && !validSchemaNode(schema["items"], path + ".items", error)) return false;
-    if (schema.HasMember("required")) {
-        if (!schema["required"].IsArray()) { error = path + ".required: expected array"; return false; }
-        for (rapidjson::SizeType i=0;i<schema["required"].Size();++i)
-            if (!schema["required"][i].IsString()) { error = path + ".required: entries must be strings"; return false; }
+
+    const bool hasProperties = schema.HasMember("properties");
+    const bool hasItems = schema.HasMember("items");
+    const bool hasRequired = schema.HasMember("required");
+    const bool hasAdditional = schema.HasMember("additionalProperties");
+    if (hasProperties && (type != "object" || !schema["properties"].IsObject())) {
+        error = path + ".properties: expected object schema properties";
+        return false;
     }
-    if (schema.HasMember("enum") && !schema["enum"].IsArray()) { error = path + ".enum: expected array"; return false; }
-    if (schema.HasMember("additionalProperties") && !schema["additionalProperties"].IsBool()) {
-        error = path + ".additionalProperties: only boolean values are supported"; return false;
+    if (hasItems && (type != "array" || !schema["items"].IsObject())) {
+        error = path + ".items: expected an array item schema";
+        return false;
+    }
+    if (hasRequired) {
+        if (type != "object" || !schema["required"].IsArray()) {
+            error = path + ".required: expected an array on an object schema";
+            return false;
+        }
+        std::set<std::string> requiredNames;
+        for (rapidjson::SizeType i = 0; i < schema["required"].Size(); ++i) {
+            const Json& name = schema["required"][i];
+            if (!name.IsString()) { error = path + ".required: entries must be strings"; return false; }
+            const std::string key = name.GetString();
+            if (!requiredNames.insert(key).second) {
+                error = path + ".required: duplicate field '" + key + "'";
+                return false;
+            }
+            if (hasProperties && !schema["properties"].HasMember(name)) {
+                error = path + ".required: field '" + key + "' has no declared property";
+                return false;
+            }
+        }
+    }
+    if (hasAdditional && (type != "object" || !schema["additionalProperties"].IsBool())) {
+        error = path + ".additionalProperties: only boolean values on objects are supported";
+        return false;
+    }
+    if (hasProperties) {
+        for (Json::ConstMemberIterator it = schema["properties"].MemberBegin();
+             it != schema["properties"].MemberEnd(); ++it) {
+            if (!validSchemaNode(it->value, path + ".properties." + it->name.GetString(), error))
+                return false;
+        }
+    }
+    if (hasItems && !validSchemaNode(schema["items"], path + ".items", error)) return false;
+
+    if (schema.HasMember("enum")) {
+        const Json& values = schema["enum"];
+        if (!values.IsArray() || values.Empty()) {
+            error = path + ".enum: expected a non-empty array";
+            return false;
+        }
+        for (rapidjson::SizeType i = 0; i < values.Size(); ++i) {
+            if (values[i].IsArray() || values[i].IsObject()) {
+                error = path + ".enum: only scalar values are supported";
+                return false;
+            }
+            if ((type == "string" && !values[i].IsString()) ||
+                ((type == "integer" || type == "number") && !values[i].IsNumber()) ||
+                (type == "boolean" && !values[i].IsBool()) ||
+                (type == "null" && !values[i].IsNull())) {
+                error = path + ".enum: value does not match schema type";
+                return false;
+            }
+        }
+    }
+
+    const char* numericKeys[] = {"minimum", "maximum"};
+    for (const char* key : numericKeys) {
+        if (schema.HasMember(key) && ((type != "integer" && type != "number") ||
+                                      !schema[key].IsNumber())) {
+            error = path + "." + key + ": expected numeric constraint on a numeric type";
+            return false;
+        }
+    }
+    if (schema.HasMember("minimum") && schema.HasMember("maximum") &&
+        schema["minimum"].GetDouble() > schema["maximum"].GetDouble()) {
+        error = path + ": minimum exceeds maximum";
+        return false;
+    }
+
+    const char* stringKeys[] = {"minLength", "maxLength"};
+    for (const char* key : stringKeys) {
+        if (schema.HasMember(key) && (type != "string" || !schema[key].IsUint())) {
+            error = path + "." + key + ": expected unsigned constraint on a string type";
+            return false;
+        }
+    }
+    if (schema.HasMember("minLength") && schema.HasMember("maxLength") &&
+        schema["minLength"].GetUint() > schema["maxLength"].GetUint()) {
+        error = path + ": minLength exceeds maxLength";
+        return false;
+    }
+
+    const char* arrayKeys[] = {"minItems", "maxItems"};
+    for (const char* key : arrayKeys) {
+        if (schema.HasMember(key) && (type != "array" || !schema[key].IsUint())) {
+            error = path + "." + key + ": expected unsigned constraint on an array type";
+            return false;
+        }
+    }
+    if (schema.HasMember("minItems") && schema.HasMember("maxItems") &&
+        schema["minItems"].GetUint() > schema["maxItems"].GetUint()) {
+        error = path + ": minItems exceeds maxItems";
+        return false;
     }
     return true;
 }
@@ -246,7 +355,9 @@ std::string text(const Json& object, const char* key, const std::string& fallbac
     return object.HasMember(key) && object[key].IsString() ? object[key].GetString() : fallback;
 }
 int integer(const Json& object, const char* key, int fallback = 0) {
-    return object.HasMember(key) && (object[key].IsInt() || object[key].IsUint())
+    // GetInt() is only valid for IsInt() values. IsUint() also accepts
+    // positive values above INT_MAX, for which GetInt() would assert.
+    return object.HasMember(key) && object[key].IsInt()
         ? object[key].GetInt() : fallback;
 }
 double number(const Json& object, const char* key, double fallback = 0.0) {
