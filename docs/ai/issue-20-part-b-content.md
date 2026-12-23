@@ -52,3 +52,19 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - [ ] 将最终测试日志对应到 PR #34 的最新 head SHA。
 
 本报告区分了负责人确认结果与可归档原始日志；未收到的日志不虚构、不代填。
+
+
+## 六、2026-12-23 独立审查问题修复记录
+
+针对 PR #34 独立审查反馈，本轮继续在 `dev-partB` 修订：
+
+- **B-3（Battle.h）**：将“Burrow 不推进意图索引”的例外恢复为仅适用于 `RockBeast`，避免普通自定义敌人遇到 Burrow 意图时循环索引卡住。
+- **B-4（GameData / BattleGameData / CoopBattleHost）**：增加 `chainConfigured`，区分 JSON 明确配置与旧聚合初始化调用；正式 JSON 仍按数据配置，未提供新字段的旧调用保留莱恩利默认连锁行为。
+- **B-5（DefaultContentSource）**：增加 `PROJECTSTS_CONTENT_DIR` 显式路径、Windows 可执行文件目录及父目录、当前工作目录及父目录的资源目录搜索，要求八份 JSON/Schema 文件完整存在。
+- **B-6（CardLibrary / cards.schema.json / 数据格式.md）**：20 张既有卡牌作为必需基线，移除卡牌数组最大 20 项和固定 ID 枚举限制，允许追加新卡；新卡仍受结构、效果、唯一 ID、卡池和引用校验。
+- **B-7（CardLibrary / RunState）**：校验 Schema 节点结构；限制角色名称不超过 256 字节并要求基础能量为 3；要求岩甲兽、守门者具有各自必需特殊机制；要求现有三件带旧存档别名的遗物保留兼容别名；角色奖励排除字段改为必填。增加遗物别名到规范 ID 的归一化，拒绝同一遗物以规范 ID/别名重复恢复或重复领取。
+- **内容提供器生命周期**：临时 CardLibrary 退出时恢复之前的遗物/敌人提供器，而不是无条件清空全局提供器。
+
+上述修改涉及 A 战斗内核的 `Classes/Battle.h`、B 数据加载器及适配器、D 冒险存档状态等跨模块边界；已在代码中按职责做了兼容处理，但应由 A/D 负责人复核相关接口及规则。
+
+**当前验证状态：**最新 head 为 `e6dca8c93f4b774bc9ebdaa1f631e48b0e639148`。本轮完成源码修改与 Git 差异检查；当前没有该 head 的 GitHub Actions 运行记录，也没有本轮 Windows/MSVC 原样 SDK 构建输出。因此 B-3 至 B-7 及相关回归均标记为**已修改、待复测**，不得写成 PASS。下一步需在原始 Cocos2d-x 3.17.2 SDK / MSVC 环境运行 A、B、C、D 全量测试，并重点复测 `cd_tests` 45/45、`StageABridgeTest`、完整 `PartBContentTest`、任意工作目录启动资源加载、存档别名归一化和新增卡牌 JSON 扩展。

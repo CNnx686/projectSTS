@@ -7,3 +7,5 @@
 | 2026-12-21 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB` | ChatGPT 辅助补充 `PartBContentTest` 的合作战斗集成回归，验证 `CoopBattleHost` 读取 `characters.json` 中的 `chainChance/maxChain`，并同步更新测试报告。 | 新增测试尚未编译运行，状态为待复测；不得把预期 12 组通过写成实际结果。 |
 
 | 2026-12-21 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@91f393be` | 项目负责人确认最新提交上的 B 复测通过，覆盖当前 12 组 `PartBContentTest`（含合作战斗 JSON 连锁配置回归）。 | 记录为负责人确认 PASS；本对话未收到原始构建日志/测试输出，需补充日志附件以形成完整可审计证据。 |
+
+| 2026-12-23 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@e6dca8c9` | ChatGPT 辅助分析独立审查反馈并修改敌人意图索引、旧版莱恩利连锁兼容、资源目录定位、卡牌目录扩展、Schema/语义校验、遗物规范 ID 归一化和内容提供器生命周期。 | 源码已提交；当前 head 无 Actions 运行记录，未完成 Windows/MSVC 原样 SDK 复测。所有新增修复待完整 A/B/C/D 回归，不能标记 PASS。 |
