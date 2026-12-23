@@ -303,6 +303,7 @@ public:
 
         // Clamp before converting to int: floating-to-integer conversion
         // outside the representable range is undefined behavior.
+        if (std::isnan(damage)) return 0;
         if (!std::isfinite(damage) || damage >=
             static_cast<double>((std::numeric_limits<int>::max)()))
         {

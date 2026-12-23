@@ -153,6 +153,8 @@ static void testBattleNumericSaturation() {
     CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(),
         attacker, defender, 1.0e300) == (std::numeric_limits<int>::max)());
     CHECK_TRUE(Battle::calculateDamage(-100, attacker, defender, 1.0e300) == 0);
+    CHECK_TRUE(Battle::calculateDamage(10, attacker, defender,
+        std::numeric_limits<double>::quiet_NaN()) == 0);
 
     BattlePlayer player(10, std::vector<Card>{}, 1);
     player.gainEnergy((std::numeric_limits<int>::max)());
