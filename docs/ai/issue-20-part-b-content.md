@@ -68,3 +68,7 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 上述修改涉及 A 战斗内核的 `Classes/Battle.h`、B 数据加载器及适配器、D 冒险存档状态等跨模块边界；已在代码中按职责做了兼容处理，但应由 A/D 负责人复核相关接口及规则。
 
 **当前验证状态：**最新 head 为 `e6dca8c93f4b774bc9ebdaa1f631e48b0e639148`。本轮完成源码修改与 Git 差异检查；当前没有该 head 的 GitHub Actions 运行记录，也没有本轮 Windows/MSVC 原样 SDK 构建输出。因此 B-3 至 B-7 及相关回归均标记为**已修改、待复测**，不得写成 PASS。下一步需在原始 Cocos2d-x 3.17.2 SDK / MSVC 环境运行 A、B、C、D 全量测试，并重点复测 `cd_tests` 45/45、`StageABridgeTest`、完整 `PartBContentTest`、任意工作目录启动资源加载、存档别名归一化和新增卡牌 JSON 扩展。
+
+- **补充校验与回归测试**：敌人意图解析对缺失的 `damage` / `block` / `stacks` 使用无效哨兵值，避免缺字段被默认成 0 后通过校验；`PartBContentTest` 增加新增卡牌、空 Schema、缺失敌人伤害、257 字节角色名、能量不为 3、缺失旧遗物别名和缺失奖励排除字段等回归用例，并将提供器测试改为验证恢复先前内容源。
+
+最新测试代码提交：`8cce788aa6ec41fa8ce945e932d4d7b71e36540b`。测试已补充但尚未在 Windows/MSVC 执行；最终验收仍以最新 head 的完整测试输出为准。
