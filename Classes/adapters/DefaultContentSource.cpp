@@ -3,10 +3,53 @@
 #include "content/CardLibrary.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <filesystem>
 #include <stdexcept>
+#include <system_error>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#endif
 
 namespace sts {
 namespace {
+namespace fs = std::filesystem;
+std::string utf8Path(const fs::path& path) { return path.u8string(); }
+bool hasCatalogFiles(const fs::path& directory) {
+    static const char* names[] = {"cards.json","cards.schema.json","characters.json","characters.schema.json",
+        "enemies.json","enemies.schema.json","relics.json","relics.schema.json"};
+    std::error_code ec;
+    for (const char* name : names) {
+        ec.clear();
+        if (!fs::is_regular_file(directory / name, ec) || ec) return false;
+    }
+    return true;
+}
+std::string resolveContentDirectory() {
+    std::vector<fs::path> candidates;
+    if (const char* configured = std::getenv("PROJECTSTS_CONTENT_DIR"))
+        if (*configured) candidates.emplace_back(fs::u8path(configured));
+#ifdef _WIN32
+    std::vector<wchar_t> executable(32768, wchar_t());
+    const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
+    if (length > 0 && length < executable.size())
+        candidates.push_back(fs::path(std::wstring(executable.data(), length)).parent_path() / L"Resources");
+#endif
+    std::error_code ec;
+    fs::path cursor = fs::current_path(ec);
+    if (!ec) for (int depth = 0; depth < 5 && !cursor.empty(); ++depth) {
+        candidates.push_back(cursor / "Resources");
+        const fs::path parent = cursor.parent_path();
+        if (parent == cursor) break;
+        cursor = parent;
+    }
+    for (const auto& candidate : candidates)
+        if (hasCatalogFiles(candidate)) return utf8Path(candidate);
+    return candidates.empty() ? std::string("Resources") : utf8Path(candidates.front());
+}
 using Enemy = ::CoreEnemyKind;
 using Encounter = std::vector<CoreEncounterEnemy>;
 
@@ -57,6 +100,7 @@ public:
             character.relics = source.relics;
             character.chainChance = source.chainChance;
             character.maxChain = source.maxChain;
+            character.chainConfigured = true;
             result.push_back(std::move(character));
         }
         return result;
@@ -124,7 +168,7 @@ private:
 } // namespace
 
 std::shared_ptr<const BattleContentSource> makeDefaultContentSource() {
-    static const auto source = std::make_shared<const DefaultContentSource>("Resources");
+    static const auto source = std::make_shared<const DefaultContentSource>(resolveContentDirectory());
     return source;
 }
 std::shared_ptr<const BattleContentSource> makeContentSource(const std::string& directory) {

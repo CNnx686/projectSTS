@@ -34,6 +34,8 @@ struct Character {
     // JSON-configured skill-chain behavior; zero disables chaining.
     double chainChance = 0.0;
     int maxChain = 0;
+    // False only for legacy callers that construct Character without chain fields.
+    bool chainConfigured = false;
 };
 
 enum class IntentKind { Attack, Defend, Buff, Debuff, Burrow, Stunned, Unknown };

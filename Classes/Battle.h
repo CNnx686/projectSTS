@@ -764,7 +764,7 @@ public:
                 enemy.pattern = enemy.phaseTwoPattern;
                 enemy.intentIndex = 0;
             }
-            else if (executed != CoreIntentKind::Burrow)
+            else if (!(enemy.kind == CoreEnemyKind::RockBeast && executed == CoreIntentKind::Burrow))
                 enemy.intentIndex = (enemy.intentIndex + 1) % enemy.pattern.size();
             refreshEnemyIntent(enemy);
             checkBattleOutcome();

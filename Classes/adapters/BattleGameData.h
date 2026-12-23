@@ -89,8 +89,12 @@ public:
             if (!candidate->addPlayer(it->maxHp, in.hp, cards))
                 return {Error::BadCharacter, "无法创建玩家"};
             // Chain behavior comes from characters.json instead of a character-ID branch.
-            if (it->chainChance > 0.0 &&
-                !candidate->configureChainCast(0, it->chainChance, it->maxChain))
+            const double chainChance = it->chainConfigured ? it->chainChance :
+                (it->id == "lainly" ? 0.6 : it->chainChance);
+            const int maxChain = it->chainConfigured ? it->maxChain :
+                (it->id == "lainly" ? 3 : it->maxChain);
+            if (chainChance > 0.0 &&
+                !candidate->configureChainCast(0, chainChance, maxChain))
                 return {Error::BadCharacter, "无法配置连锁施法"};
             // 以冒险传入的当前遗物列表为准，不重复添加角色初始遗物。
             for (const auto& id : in.relics)
@@ -280,7 +284,8 @@ private:
         return a.battleId == b.battleId && a.nodeId == b.nodeId && a.kind == b.kind &&
             a.hp == b.hp && a.deck == b.deck && a.relics == b.relics && a.seed == b.seed &&
             x.id == y.id && x.name == y.name && x.text == y.text &&
-            x.maxHp == y.maxHp && x.energy == y.energy && x.deck == y.deck && x.relics == y.relics;
+            x.maxHp == y.maxHp && x.energy == y.energy && x.deck == y.deck && x.relics == y.relics &&
+            x.chainChance == y.chainChance && x.maxChain == y.maxChain && x.chainConfigured == y.chainConfigured;
     }
     static bool sameTypeAndTarget(const ::Card& a, const Card& b) {
         const bool type = (a.type == ::CardType::Attack && b.type == Type::Attack) ||

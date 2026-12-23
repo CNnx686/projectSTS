@@ -210,12 +210,34 @@ bool validateSchema(const Json& value, const Json& schema,
     return true;
 }
 
+bool validSchemaNode(const Json& schema, const std::string& path, std::string& error) {
+    if (!schema.IsObject() || !schema.HasMember("type") || !schema["type"].IsString()) {
+        error = path + ": schema node must be an object with a string type"; return false;
+    }
+    if (schema.HasMember("properties")) {
+        if (!schema["properties"].IsObject()) { error = path + ".properties: expected object"; return false; }
+        for (Json::ConstMemberIterator it = schema["properties"].MemberBegin(); it != schema["properties"].MemberEnd(); ++it)
+            if (!validSchemaNode(it->value, path + ".properties." + it->name.GetString(), error)) return false;
+    }
+    if (schema.HasMember("items") && !validSchemaNode(schema["items"], path + ".items", error)) return false;
+    if (schema.HasMember("required")) {
+        if (!schema["required"].IsArray()) { error = path + ".required: expected array"; return false; }
+        for (rapidjson::SizeType i=0;i<schema["required"].Size();++i)
+            if (!schema["required"][i].IsString()) { error = path + ".required: entries must be strings"; return false; }
+    }
+    if (schema.HasMember("enum") && !schema["enum"].IsArray()) { error = path + ".enum: expected array"; return false; }
+    if (schema.HasMember("additionalProperties") && !schema["additionalProperties"].IsBool()) {
+        error = path + ".additionalProperties: only boolean values are supported"; return false;
+    }
+    return true;
+}
 bool loadValidated(const std::string& directory, const std::string& stem,
                    Document& document, std::string& error) {
     const std::string dataPath = joinPath(directory, stem + ".json");
     const std::string schemaPath = joinPath(directory, stem + ".schema.json");
     Document schema;
     if (!parseFile(dataPath, document, error) || !parseFile(schemaPath, schema, error)) return false;
+    if (!validSchemaNode(schema, schemaPath, error)) return false;
     if (!validateSchema(document, schema, dataPath, error)) return false;
     return true;
 }
@@ -565,7 +587,18 @@ bool parseEnemy(const Json& value, EnemyDefinition& enemy, std::string& error) {
         error = enemy.id + ": invalid intent pattern";
         return false;
     }
-    return !value.HasMember("special") || parseSpecial(value["special"], enemy, error);
+    if (value.HasMember("special") && !parseSpecial(value["special"], enemy, error)) return false;
+    if (enemy.id == "rock_beast" &&
+        (!value.HasMember("special") || !value["special"].HasMember("maxRoars") ||
+         !value["special"].HasMember("roarFallback") || !value["special"].HasMember("burrow"))) {
+        error = "rock_beast: required special mechanics are missing"; return false;
+    }
+    if (enemy.id == "gatekeeper" &&
+        (!value.HasMember("special") || !value["special"].HasMember("stun") ||
+         !value["special"].HasMember("phaseTwoPattern"))) {
+        error = "gatekeeper: required stun or phase-two pattern is missing"; return false;
+    }
+    return true;
 }
 
 bool parseRelic(const Json& value, RelicDefinition& relic, std::string& error) {
@@ -625,9 +658,13 @@ bool duplicateId(const std::string& id, const std::set<std::string>& ids) {
     return id.empty() || ids.find(id) != ids.end();
 }
 
-bool exactOrder(const std::vector<std::string>& actual,
-                const std::vector<std::string>& expected) {
+bool exactOrder(const std::vector<std::string>& actual, const std::vector<std::string>& expected) {
     return actual == expected;
+}
+bool containsRequired(const std::vector<std::string>& actual, const std::vector<std::string>& required) {
+    return std::all_of(required.begin(), required.end(), [&](const std::string& id) {
+        return std::find(actual.begin(), actual.end(), id) != actual.end();
+    });
 }
 
 } // namespace
@@ -692,20 +729,21 @@ bool CardLibrary::enemyForProvider(const void* context, CoreEnemyKind kind,
 
 void CardLibrary::activate() {
     if (!loaded_) return;
+    if (!active_) {
+        previousRelicProvider_ = relicDefinitionProvider();
+        previousEnemyProvider_ = ruleEnemyProvider();
+        active_ = true;
+    }
     relicDefinitionProvider().context = this;
     relicDefinitionProvider().find = &CardLibrary::relicForProvider;
     ruleEnemyProvider().context = this;
     ruleEnemyProvider().load = &CardLibrary::enemyForProvider;
 }
 void CardLibrary::deactivate() {
-    if (relicDefinitionProvider().context == this) {
-        relicDefinitionProvider().context = nullptr;
-        relicDefinitionProvider().find = nullptr;
-    }
-    if (ruleEnemyProvider().context == this) {
-        ruleEnemyProvider().context = nullptr;
-        ruleEnemyProvider().load = nullptr;
-    }
+    if (!active_) return;
+    if (relicDefinitionProvider().context == this) relicDefinitionProvider() = previousRelicProvider_;
+    if (ruleEnemyProvider().context == this) ruleEnemyProvider() = previousEnemyProvider_;
+    active_ = false;
 }
 
 bool CardLibrary::loadDirectory(const std::string& directory, std::string& error) {
@@ -785,8 +823,8 @@ bool CardLibrary::loadDirectory(const std::string& directory, std::string& error
         character.relics = strings(input["relics"]);
         if (input.HasMember("rewardExclusions"))
             character.rewardExclusions = strings(input["rewardExclusions"]);
-        if (character.id.empty() || character.name.empty() || character.description.empty() ||
-            character.maxHp <= 0 || character.energy <= 0 || character.initialDeck.empty() ||
+        if (character.id.empty() || character.name.empty() || character.name.size() > 256 ||
+            character.description.empty() || character.maxHp <= 0 || character.energy != 3 || character.initialDeck.empty() ||
             character.chainChance < 0.0 || character.chainChance > 1.0 ||
             character.maxChain < 0 || character.maxChain > 3 ||
             (character.chainChance > 0.0) != (character.maxChain > 0)) {
@@ -848,7 +886,7 @@ bool CardLibrary::loadDirectory(const std::string& directory, std::string& error
     for (const auto& character : nextCharacters) actualCharacterIds.push_back(character.id);
     for (const auto& enemy : nextEnemies) actualEnemyIds.push_back(enemy.id);
     for (const auto& relic : nextRelics) actualRelicIds.push_back(relic.id);
-    if (!exactOrder(actualCardIds, {
+    if (!containsRequired(actualCardIds, {
             "strike", "heavy_slash", "double_hit", "armor_break", "poison_blade",
             "defend", "iron_wall", "insight", "weaken", "corrode", "metallicize",
             "blood_rage", "thousand_blades", "battle_spirit", "break_guard", "execute",
