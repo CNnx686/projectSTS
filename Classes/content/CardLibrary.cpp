@@ -456,13 +456,20 @@ bool parseCard(const Json& value, CardDefinition& definition, std::string& error
 CoreEnemyIntent parseIntent(const Json& value) {
     CoreEnemyIntent intent;
     intentType(text(value, "type"), intent.kind);
-    intent.damage = integer(value, "damage");
+    // Missing required values use an invalid sentinel instead of silently
+    // becoming zero through integer(..., fallback=0).
+    intent.damage = value.HasMember("damage") ? integer(value, "damage", -1) : -1;
     intent.hits = integer(value, "hits", 1);
-    intent.block = integer(value, "block");
-    intent.stacks = integer(value, "stacks");
-    intent.strengthCap = integer(value, "strengthCap", 4);
+    intent.block = value.HasMember("block") ? integer(value, "block", -1) : -1;
     intent.shieldLoss = integer(value, "shieldLoss");
+    intent.stacks = value.HasMember("stacks") ? integer(value, "stacks", -1) :
+        ((intent.kind == CoreIntentKind::Attack ||
+          (intent.kind == CoreIntentKind::Debuff && value.HasMember("shieldLoss"))) ? 0 : -1);
+    intent.strengthCap = integer(value, "strengthCap", 4);
     if (value.HasMember("status")) statusType(text(value, "status"), intent.status);
+    else if (intent.kind == CoreIntentKind::Buff || intent.kind == CoreIntentKind::Debuff ||
+             (intent.kind == CoreIntentKind::Attack && intent.stacks > 0))
+        intent.status = static_cast<StatusType>(-1);
     intent.damageMin = integer(value, "damageMin", -1);
     intent.damageMax = integer(value, "damageMax", -1);
     intent.blockMin = integer(value, "blockMin", -1);
