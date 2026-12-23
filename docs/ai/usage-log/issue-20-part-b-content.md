@@ -13,3 +13,5 @@
 | 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@8cce788a` | ChatGPT 辅助补充缺失敌人意图字段、Schema 形状、卡牌追加、角色协议字段边界、奖励排除和遗物别名的回归测试；调整内容提供器作用域测试以验证恢复此前 provider。 | 测试代码已提交，未在 Windows/MSVC 环境执行；所有新增用例待复测。 |
 
 | 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@3afdbb13` | 更新审查修复后的最终 head 记录，补充缺失敌人意图字段校验和扩展回归用例说明。 | 当前 head 无 GitHub Actions 运行记录；Windows/MSVC 原样 SDK 复测待执行。 |
+
+| 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@af582fa8` | 强化轻量 Schema 子集的结构和约束合法性预检查，修复 RapidJSON `GetInt()` 对超范围无符号整数的潜在断言，并补充非法 Schema 约束与整数溢出回归测试。 | 已提交，尚未在 Windows/MSVC 执行。 |

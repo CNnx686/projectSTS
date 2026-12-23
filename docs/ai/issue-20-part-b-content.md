@@ -78,3 +78,7 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 后续又补充了缺失敌人意图字段的无效哨兵校验，避免 `damage` 缺失时被默认成 0；并在 `PartBContentTest` 增加了新增卡牌可加载、空 Schema、缺失伤害字段、角色名称长度、基础能量、遗物旧别名及奖励排除字段的回归用例。提供器生命周期测试现改为验证恢复原 provider。
 
 当前分支 head：`3afdbb13e6498eff3e5433bb42e61d70585645f1`。该 head 没有对应的 GitHub Actions workflow run；新增用例尚未执行，仍待 Windows/MSVC 原样 SDK 环境复测。
+
+- **Schema 防御性校验**：对 schema 的关键字白名单、type、properties/items/required、enum、数值/字符串/数组约束及 min/max 关系做预校验，避免格式错误的 schema 在读取约束值时触发 RapidJSON 断言；整数读取仅对 `IsInt()` 调用 `GetInt()`，防止大于 `INT_MAX` 的无符号 JSON 数值导致断言。新增 malformed minimum 和 32 位整数溢出回归用例。
+
+最新源码/测试提交：`af582fa8f2ee792ea79dbfde87e14942a79e22c3`。仍未执行 Windows/MSVC 测试。
