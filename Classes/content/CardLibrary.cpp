@@ -743,7 +743,7 @@ bool CardLibrary::enemyForProvider(const void* context, CoreEnemyKind kind,
 
 void CardLibrary::activate() {
     if (!loaded_) return;
-    if (!active_) {
+    if (!active_ || relicDefinitionProvider().context != this || ruleEnemyProvider().context != this) {
         previousRelicProvider_ = relicDefinitionProvider();
         previousEnemyProvider_ = ruleEnemyProvider();
         active_ = true;
