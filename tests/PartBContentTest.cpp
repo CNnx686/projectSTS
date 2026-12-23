@@ -761,8 +761,8 @@ static void testSpecialThresholdSentinels() {
 }
 
 static void testProviderScoping() {
-    CHECK_TRUE(relicDefinitionProvider().find == nullptr);
-    CHECK_TRUE(ruleEnemyProvider().load == nullptr);
+    const auto previousRelic = relicDefinitionProvider();
+    const auto previousEnemy = ruleEnemyProvider();
     {
         CardLibrary library;
         load(library, "Resources");
@@ -773,12 +773,18 @@ static void testProviderScoping() {
         CHECK_TRUE(relic && dynamic_cast<DataRelic*>(relic.get()) != nullptr);
         CHECK_TRUE(relic->id() == "relic_ember");
     }
-    // The scoped providers must not outlive their catalog.
-    CHECK_TRUE(relicDefinitionProvider().find == nullptr);
-    CHECK_TRUE(ruleEnemyProvider().load == nullptr);
-    std::unique_ptr<Relic> legacy = makeRelic("relic_ember");
-    CHECK_TRUE(legacy && dynamic_cast<EmberRelic*>(legacy.get()) != nullptr);
-    std::cout << "Scoped providers deactivate and legacy factory still works PASS\n";
+    // A temporary catalog must restore the provider that was active before it.
+    CHECK_TRUE(relicDefinitionProvider().context == previousRelic.context);
+    CHECK_TRUE(relicDefinitionProvider().find == previousRelic.find);
+    CHECK_TRUE(ruleEnemyProvider().context == previousEnemy.context);
+    CHECK_TRUE(ruleEnemyProvider().load == previousEnemy.load);
+    std::unique_ptr<Relic> restored = makeRelic("relic_ember");
+    CHECK_TRUE(restored != nullptr);
+    if (previousRelic.find)
+        CHECK_TRUE(dynamic_cast<DataRelic*>(restored.get()) != nullptr);
+    else
+        CHECK_TRUE(dynamic_cast<EmberRelic*>(restored.get()) != nullptr);
+    std::cout << "Scoped providers restore the previous catalog or legacy factory PASS\n";
 }
 
 static void testCoopHostUsesCharacterChainData() {
@@ -927,6 +933,84 @@ static void testStrictSemanticContracts() {
         writeText(temp.file("relics.json"), json);
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "duplicate relic ID or alias");
+    }
+    // The 20 built-in cards are a required baseline, not a hard maximum.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("cards.json"));
+        const std::string marker = "\n  ],\n  \"variants\"";
+        const std::size_t at = json.find(marker);
+        CHECK_TRUE(at != std::string::npos);
+        const std::string extra = R"(,
+    {
+      "id": "bonus_test_card",
+      "name": "扩展测试牌",
+      "description": "验证数据目录可扩展",
+      "cost": 1,
+      "type": "attack",
+      "target": "enemy",
+      "pool": "common",
+      "effects": [{ "kind": "damage", "value": 2 }]
+    })";
+        json.insert(at, extra);
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        load(library, temp.root.string());
+        CHECK_TRUE(library.findCard("bonus_test_card") != nullptr);
+    }
+    // An empty schema object must not be treated as a valid no-op schema.
+    {
+        TempContent temp;
+        writeText(temp.file("cards.schema.json"), "{}");
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "schema node");
+    }
+    // Removing a required attack damage field must not silently turn it into zero damage.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "{ \"type\": \"attack\", \"damage\": 3, \"hits\": 2 }",
+                     "{ \"type\": \"attack\", \"hits\": 2 }");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // A character name must fit the 256-byte network string limit.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("characters.json"));
+        replaceFirst(json, "\"name\": \"战士·哈耶克\"",
+                     "\"name\": \"" + std::string(257, 'X') + "\"");
+        writeText(temp.file("characters.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // Current base energy is fixed at three; reject a value the adapter cannot execute.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("characters.json"));
+        replaceFirst(json, "\"energy\": 3,", "\"energy\": 4,");
+        writeText(temp.file("characters.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // The baseline legacy alias is part of the save-compatibility contract.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("relics.json"));
+        replaceFirst(json, "\"aliases\": [\"iron_wall\"]", "\"aliases\": []");
+        writeText(temp.file("relics.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // Both built-in characters must declare their reward exclusion list.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("characters.json"));
+        replaceFirst(json, ",\n      \"rewardExclusions\": [\"lainly_defend\"]", "");
+        writeText(temp.file("characters.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
     }
     // random_energy requires min/max and does not accept a value field.
     {
