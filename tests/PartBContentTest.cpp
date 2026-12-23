@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <algorithm>
 #include <set>
 #include <string>
@@ -141,6 +142,23 @@ static void playByDamage(Battle& battle, int amount) {
         }
     }
     CHECK_TRUE(false);
+}
+
+static void testBattleNumericSaturation() {
+    // Extreme custom multipliers must not cause an out-of-range float-to-int cast.
+    Combatant attacker(10);
+    Combatant defender(10);
+    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(),
+        attacker, defender, 1.0) == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(),
+        attacker, defender, 1.0e300) == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(Battle::calculateDamage(-100, attacker, defender, 1.0e300) == 0);
+
+    BattlePlayer player(10, std::vector<Card>{}, 1);
+    player.gainEnergy((std::numeric_limits<int>::max)());
+    CHECK_TRUE(player.getEnergy() == (std::numeric_limits<int>::max)());
+    player.gainEnergy(1);
+    CHECK_TRUE(player.getEnergy() == (std::numeric_limits<int>::max)());
 }
 
 static void testOfficialCatalog() {
@@ -1160,6 +1178,7 @@ static void testValidationFailures() {
 }
 
 int main() {
+    testBattleNumericSaturation();
     testOfficialCatalog();
     testRewardPoolDataDriven();
     testEnemyJsonExecution();
@@ -1172,6 +1191,6 @@ int main() {
     testCoopHostUsesCharacterChainData();
     testStrictSemanticContracts();
     testValidationFailures();
-    std::cout << "All Part B content tests passed (12 groups).\n";
+    std::cout << "All Part B content tests passed (13 groups).\n";
     return 0;
 }

@@ -180,7 +180,10 @@ struct BattlePlayer
             return;
         }
 
-        energy_ += amount;
+        // Energy is represented as int throughout the battle core. Saturate
+        // instead of allowing malformed/custom content to trigger signed overflow.
+        const int room = (std::numeric_limits<int>::max)() - energy_;
+        energy_ += (std::min)(amount, room);
     }
 
     // 判断是否有足够的能量
@@ -298,16 +301,17 @@ public:
         // 第四阶段：额外伤害倍率
         damage *= damageMultiplier;
 
-        // 第五阶段：向下取整
-        int result = static_cast<int>(std::floor(damage));
-
-        // 最终伤害最低为0
-        if (result < 0)
+        // Clamp before converting to int: floating-to-integer conversion
+        // outside the representable range is undefined behavior.
+        if (!std::isfinite(damage) || damage >=
+            static_cast<double>((std::numeric_limits<int>::max)()))
         {
-            result = 0;
+            return damage < 0.0 ? 0 : (std::numeric_limits<int>::max)();
         }
+        if (damage <= 0.0) return 0;
 
-        return result;
+        // Preserve the established floor rule for ordinary damage values.
+        return static_cast<int>(std::floor(damage));
     }
 
     // 添加玩家：默认满血

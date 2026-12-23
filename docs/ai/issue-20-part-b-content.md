@@ -82,3 +82,10 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - **Schema 防御性校验**：对 schema 的关键字白名单、type、properties/items/required、enum、数值/字符串/数组约束及 min/max 关系做预校验，避免格式错误的 schema 在读取约束值时触发 RapidJSON 断言；整数读取仅对 `IsInt()` 调用 `GetInt()`，防止大于 `INT_MAX` 的无符号 JSON 数值导致断言。新增 malformed minimum 和 32 位整数溢出回归用例。
 
 最新源码/测试提交：`af582fa8f2ee792ea79dbfde87e14942a79e22c3`。仍未执行 Windows/MSVC 测试。
+
+
+## 2026-12-23：战斗数值边界保护
+
+- `Battle::calculateDamage` 在浮点结果转换为 `int` 前先检查非有限值和上界，避免极端自定义倍率触发越界浮点转整数的未定义行为；普通数值仍按原有向下取整规则处理。
+- `BattlePlayer::gainEnergy` 对额外能量采用 `int` 上界饱和，避免叠加时发生有符号整数溢出。
+- `PartBContentTest` 增加极端伤害倍率、负伤害和能量上界回归测试。此提交尚未执行 Windows/MSVC 构建，需在目标环境复测。

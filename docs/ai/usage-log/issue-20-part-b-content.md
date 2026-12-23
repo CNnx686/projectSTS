@@ -15,3 +15,10 @@
 | 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@3afdbb13` | 更新审查修复后的最终 head 记录，补充缺失敌人意图字段校验和扩展回归用例说明。 | 当前 head 无 GitHub Actions 运行记录；Windows/MSVC 原样 SDK 复测待执行。 |
 
 | 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@af582fa8` | 强化轻量 Schema 子集的结构和约束合法性预检查，修复 RapidJSON `GetInt()` 对超范围无符号整数的潜在断言，并补充非法 Schema 约束与整数溢出回归测试。 | 已提交，尚未在 Windows/MSVC 执行。 |
+
+
+## 2026-12-23：战斗数值边界保护
+
+- `Battle::calculateDamage` 在浮点结果转换为 `int` 前先检查非有限值和上界，避免极端自定义倍率触发越界浮点转整数的未定义行为；普通数值仍按原有向下取整规则处理。
+- `BattlePlayer::gainEnergy` 对额外能量采用 `int` 上界饱和，避免叠加时发生有符号整数溢出。
+- `PartBContentTest` 增加极端伤害倍率、负伤害和能量上界回归测试。此提交尚未执行 Windows/MSVC 构建，需在目标环境复测。
