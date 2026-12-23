@@ -31,7 +31,8 @@ public:
         return std::nullopt;
     }
     virtual std::optional<std::string> canonicalRelicId(const std::string& id) const {
-        return id.empty() ? std::nullopt : std::optional<std::string>(id);
+        if (id.empty()) return std::nullopt;
+        return id;
     }
 };
 

@@ -156,7 +156,8 @@ Result RunState::removeCardAt(std::uint64_t id, std::size_t position) {
 Result RunState::takeRelic(std::uint64_t id, const std::string& relic) {
     if (!chest_ || id != chest_->id) return {Error::Stale, u8"宝箱操作已过期"};
     const auto canonical = data_.canonicalRelicId(relic);
-    const auto offered = chest_->relic ? data_.canonicalRelicId(*chest_->relic) : std::nullopt;
+    std::optional<std::string> offered;
+    if (chest_->relic) offered = data_.canonicalRelicId(*chest_->relic);
     if (!canonical || !offered || *canonical != *offered)
         return {Error::NotOffered, u8"请选择当前宝箱中的遗物"};
     if (std::find(relics_.begin(), relics_.end(), *canonical) != relics_.end())

@@ -129,7 +129,8 @@ public:
     virtual std::optional<std::string> relicName(const std::string&) const { return std::nullopt; }
     // Resolve legacy aliases to the stable ID used by saves and run state.
     virtual std::optional<std::string> canonicalRelicId(const std::string& id) const {
-        return id.empty() ? std::nullopt : std::optional<std::string>(id);
+        if (id.empty()) return std::nullopt;
+        return id;
     }
 private:
     friend class RunState;
