@@ -30,6 +30,9 @@ public:
     virtual std::optional<std::string> relicName(const std::string&) const {
         return std::nullopt;
     }
+    virtual std::optional<std::string> canonicalRelicId(const std::string& id) const {
+        return relicName(id) ? std::optional<std::string>(id) : std::nullopt;
+    }
 };
 
 // 单机基础战斗联调版。支持基础能力、五种遗物和莱恩利连锁；提供战斗日志。
@@ -45,6 +48,9 @@ public:
     Pools rewardPools(const std::string& id) const override { return source_->rewardPools(id); }
     std::optional<std::string> relicName(const std::string& id) const override {
         return source_->relicName(id);
+    }
+    std::optional<std::string> canonicalRelicId(const std::string& id) const override {
+        return source_->canonicalRelicId(id);
     }
 
     Result beginBattle(const BattleInput& in) override {

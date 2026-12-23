@@ -35,8 +35,15 @@ std::string resolveContentDirectory() {
 #ifdef _WIN32
     std::vector<wchar_t> executable(32768, wchar_t());
     const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
-    if (length > 0 && length < executable.size())
-        candidates.push_back(fs::path(std::wstring(executable.data(), length)).parent_path() / L"Resources");
+    if (length > 0 && length < executable.size()) {
+        fs::path cursor = fs::path(std::wstring(executable.data(), length)).parent_path();
+        for (int depth = 0; depth < 5 && !cursor.empty(); ++depth) {
+            candidates.push_back(cursor / L"Resources");
+            const fs::path parent = cursor.parent_path();
+            if (parent == cursor) break;
+            cursor = parent;
+        }
+    }
 #endif
     std::error_code ec;
     fs::path cursor = fs::current_path(ec);
@@ -152,6 +159,9 @@ public:
     std::optional<std::string> relicName(const std::string& id) const override {
         const auto* definition = library_->findRelic(id);
         return definition ? std::optional<std::string>(definition->name) : std::nullopt;
+    }
+    std::optional<std::string> canonicalRelicId(const std::string& id) const override {
+        return library_->canonicalRelicId(id);
     }
 
 private:

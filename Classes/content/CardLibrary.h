@@ -76,6 +76,7 @@ public:
     const EnemyDefinition* findEnemy(const std::string& id) const;
     const EnemyDefinition* findEnemy(CoreEnemyKind kind) const;
     const RelicDefinition* findRelic(const std::string& id) const;
+    std::optional<std::string> canonicalRelicId(const std::string& id) const;
 
 private:
     static const RelicDefinition* relicForProvider(const void* context,

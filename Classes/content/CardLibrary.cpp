@@ -701,6 +701,11 @@ const RelicDefinition* CardLibrary::findRelic(const std::string& id) const {
     return nullptr;
 }
 
+std::optional<std::string> CardLibrary::canonicalRelicId(const std::string& id) const {
+    const auto* definition = findRelic(id);
+    return definition ? std::optional<std::string>(definition->id) : std::nullopt;
+}
+
 const RelicDefinition* CardLibrary::relicForProvider(const void* context,
                                                      const std::string& id) {
     return static_cast<const CardLibrary*>(context)->findRelic(id);

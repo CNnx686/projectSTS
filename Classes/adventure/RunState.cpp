@@ -1,6 +1,7 @@
 ﻿#include "RunState.h"
 #include <algorithm>
 #include <atomic>
+#include <set>
 #include <utility>
 
 namespace sts {
@@ -60,8 +61,9 @@ Result RunState::enterNode(int id) {
         if (kind == NodeKind::Chest) {
             std::vector<std::string> pool;
             for (const char* relic : {"iron_wall", "poison_coating", "embers"}) {
-                if (std::find(relics_.begin(), relics_.end(), relic) == relics_.end())
-                    pool.emplace_back(relic);
+                const auto canonical = data_.canonicalRelicId(relic);
+                if (canonical && std::find(relics_.begin(), relics_.end(), *canonical) == relics_.end())
+                    pool.push_back(*canonical);
             }
             chest_ = ChestOffer{nodeAction_, std::nullopt};
             if (!pool.empty()) {
@@ -153,8 +155,13 @@ Result RunState::removeCardAt(std::uint64_t id, std::size_t position) {
 
 Result RunState::takeRelic(std::uint64_t id, const std::string& relic) {
     if (!chest_ || id != chest_->id) return {Error::Stale, u8"宝箱操作已过期"};
-    if (chest_->relic != relic) return {Error::NotOffered, u8"请选择当前宝箱中的遗物"};
-    relics_.push_back(relic);
+    const auto canonical = data_.canonicalRelicId(relic);
+    const auto offered = chest_->relic ? data_.canonicalRelicId(*chest_->relic) : std::nullopt;
+    if (!canonical || !offered || *canonical != *offered)
+        return {Error::NotOffered, u8"请选择当前宝箱中的遗物"};
+    if (std::find(relics_.begin(), relics_.end(), *canonical) != relics_.end())
+        return {Error::BadResult, u8"不能重复获得同一遗物"};
+    relics_.push_back(*canonical);
     finishNode();
     return {};
 }
@@ -203,8 +210,12 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     }
 
     auto relics = saved.relics.value_or(character.relics);
-    for (const auto& id : relics) {
-        if (!data_.relicName(id)) return SaveStatus::Incompatible;
+    std::set<std::string> canonicalRelics;
+    for (auto& id : relics) {
+        const auto canonical = data_.canonicalRelicId(id);
+        if (!canonical || !canonicalRelics.insert(*canonical).second)
+            return SaveStatus::Incompatible;
+        id = *canonical;
     }
 
     Counts counts;
