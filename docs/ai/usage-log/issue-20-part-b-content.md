@@ -202,3 +202,11 @@
 - 覆盖 P2 出牌/伤害事件（source=1）、第二名敌人作为目标（target=3）、第二名敌人行动事件（source=3），以及敌人对两名玩家造成伤害时的 target=0/1。
 - 该测试锁定 D 协议约定：玩家 ID 为 0/1，敌人 ID 为 2+i；内核敌人 ID 为 1+i，P2 内核 ID 随敌人数变化。
 - **验证状态：**新增回归测试源码并完成差异核查；未在 Windows/MSVC 环境执行，待 `run_b_tests.cmd` 与联机集成测试复测。
+
+
+## 2026-12-25：单机与联机事件日志 gap 语义统一
+
+- 复核发现此前联机适配器已在 gap=true 时停止返回残留事件，但单机 BattleGameData::eventsAfter() 仍会返回最多 200 条保留后缀，导致同一游标接口的恢复语义不一致。
+- 单机适配器现与 CoopBattleHost 一致：检测到游标落后或超前时，只返回 firstAvailable、nextCursor、revision 等恢复元数据，事件列表保持为空；调用方必须先用完整 battleView() 替换状态，再从有效游标继续读取。
+- 更新 BattleGameDataTest::testEventCursor：gap 场景断言不返回部分事件，同时验证边界游标 firstAvailable-1 仍可获取完整连续事件区间。
+- **验证状态：**已完成远端源码修改及差异审查；未执行 Windows/MSVC run_b_tests.cmd 或 A/C/D 全量测试，待当前 head 复测。

@@ -229,6 +229,9 @@ public:
         batch.firstAvailable = entries.empty() ? 0 : entries.front().sequence;
         batch.gap = lastSeen > batch.nextCursor ||
             (batch.firstAvailable > 0 && lastSeen < batch.firstAvailable - 1);
+        // A retained suffix is not a complete delta. Callers must replace
+        // local state from battleView() before requesting newer events.
+        if (batch.gap) return batch;
         for (const auto& e : entries) {
             if (!batch.gap && e.sequence <= lastSeen) continue;
             BattleEvent out;

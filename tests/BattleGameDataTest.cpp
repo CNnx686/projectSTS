@@ -400,10 +400,14 @@ void testEventCursor() {
     assert(delta.events[0].kind==sts::EventKind::CardPlayed&&delta.events[1].kind==sts::EventKind::Block);
     assert(g.eventsAfter(101,delta.nextCursor).events.empty());
     for(int i=0;i<50;++i)assert(g.endTurn(101,g.battleView().revision).code==Error::Ok);
-    auto full=g.eventsAfter(101,0); assert(full.gap&&full.events.size()==200&&full.firstAvailable>1);
+    auto full=g.eventsAfter(101,0); assert(full.gap&&full.events.empty()&&full.firstAvailable>1);
     assert(full.nextCursor==g.battleView().lastEventSeq);
     assert(full.nextCursor-full.firstAvailable==199);
-    for(std::size_t i=0;i<full.events.size();++i)assert(full.events[i].sequence==full.firstAvailable+i);
+    // Gap metadata identifies the exact retained window, but never leaks a
+    // partial event suffix that a caller could mistake for a complete delta.
+    assert(g.battleView().battleId==101 && g.battleView().revision>1);
+    assert(g.eventsAfter(101,full.firstAvailable-1).events.size()==
+           static_cast<std::size_t>(full.nextCursor-full.firstAvailable+1));
     assert(!g.eventsAfter(101,full.firstAvailable-1).gap);
     assert(g.eventsAfter(101,full.firstAvailable-2).gap);
     assert(g.eventsAfter(101,full.nextCursor+1).gap);
