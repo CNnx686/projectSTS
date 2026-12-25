@@ -114,3 +114,10 @@
 
 - `LobbyScene::Room` 现在在初始化 `CoopSession` 前验证 `GameData` 非空；空指针输入抛出明确异常，避免解引用未定义行为。
 - 已提交 `395d5db0b91a6d643bbb70a0d6d432e79bbbdda5`。本轮未执行 Windows/MSVC 编译或运行测试，待目标环境复测。
+
+
+## 2026-12-25：新局切换前保留旧存档
+
+- `CharacterSelectScene::startRun()` 原先在创建 `MapScene` 之前清理旧继续游戏存档；若地图场景创建失败，会同时失去旧存档且无法进入新局。
+- 改为先创建地图场景，再清理旧存档，最后切换场景。创建失败保留旧存档；清理失败不切换场景并允许重试。
+- 提交：`85c5a9727bedca263706b44f591776e56cdd7bac`。尚未在 Windows/MSVC/Cocos Win32 环境执行编译、测试或 UI 验收。

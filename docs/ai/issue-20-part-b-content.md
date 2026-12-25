@@ -212,3 +212,11 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - 复核 `LobbyScene::Room` 构造边界时发现：公开构造函数直接解引用传入的 `GameData` shared_ptr，误传空指针会产生未定义行为。
 - 在 `LobbyScene.h` 中增加构造前校验，空内容目录明确抛出 `std::invalid_argument`，不再执行空指针解引用。
 - 提交：`395d5db0b91a6d643bbb70a0d6d432e79bbbdda5`。未执行 Windows/MSVC 编译或测试，当前状态为已提交、待复测。
+
+
+## 2026-12-25：新局场景创建与旧存档清理顺序
+
+- 复核 `CharacterSelectScene::startRun()` 时发现，旧流程先清理继续游戏存档，再调用 `MapScene::createScene()`。若地图场景创建失败，旧存档已不可恢复，而新局又没有成功进入地图。
+- 调整为先创建目标地图场景；只有场景创建成功后才清理旧存档，清理成功后再执行 `replaceScene()`。地图创建失败时保留旧存档；清理失败时仍停留在选角界面并允许重试。
+- 提交：`85c5a9727bedca263706b44f591776e56cdd7bac`。
+- **验证状态：**完成源码差异检查并提交；未执行 Windows/MSVC、Cocos Win32 Debug/Release 或前台 UI 测试。该修复待目标环境复测，不标记 PASS。
