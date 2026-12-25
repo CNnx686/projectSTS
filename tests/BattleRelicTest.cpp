@@ -82,7 +82,10 @@ int main() {
         iron.onBattleStart(b,p); assert(p.unit.getBlock()==6);
         assert(b.addPlayer(80,{})); assert(b.addRelic(0,"relic_iron_wall"));
         assert(b.addEnemy(std::make_unique<Combatant>(40))); assert(b.startBattle());
-        // v1.28 literal order: first player turn clears starting temporary shield.
+        // R-1: keep the six opening block through the first personal turn;
+        // it is cleared at the start of the owner's second personal turn.
+        assert(b.getPlayer(0).unit.getBlock()==6);
+        next(b);
         assert(b.getPlayer(0).unit.getBlock()==0);
         assert(!b.addRelic(0,"star_poker")); std::cout<<"Iron wall literal start order PASS\n";
     }

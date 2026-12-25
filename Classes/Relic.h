@@ -35,6 +35,8 @@ public:
     virtual std::string id() const = 0;
     virtual void onBattleStart(Battle&, BattlePlayer&) {}
     virtual void onTurnStart(Battle&, BattlePlayer&) {}
+    // Return true once to preserve a battle-start shield through the owner's first turn.
+    virtual bool preserveOpeningBlockOnTurnStart() { return false; }
     virtual void onTurnEnd(Battle&, BattlePlayer&) {}
     virtual void onCardPlayed(Battle&, BattlePlayer&, const Card&, int) {}
     // 查询倍率不改变状态；成功结算后才标记手套已使用。
@@ -49,12 +51,14 @@ public:
     const RelicDefinition& definition() const { return definition_; }
     void onBattleStart(Battle&, BattlePlayer&) override;
     void onTurnStart(Battle&, BattlePlayer&) override;
+    bool preserveOpeningBlockOnTurnStart() override;
     void onTurnEnd(Battle&, BattlePlayer&) override;
     void onCardPlayed(Battle&, BattlePlayer&, const Card&, int) override;
     double cardDamageMultiplier(const Card& card) const override;
 private:
     RelicDefinition definition_;
     bool usedThisBattle_ = false;
+    bool openingBlockPending_ = false;
 };
 
 // CardLibrary installs a scoped provider after all JSON files pass validation.
@@ -72,6 +76,13 @@ class IronWallRelic final : public Relic {
 public:
     std::string id() const override { return "relic_iron_wall"; }
     void onBattleStart(Battle&, BattlePlayer&) override;
+    bool preserveOpeningBlockOnTurnStart() override {
+        const bool preserve = openingBlockPending_;
+        openingBlockPending_ = false;
+        return preserve;
+    }
+private:
+    bool openingBlockPending_ = false;
 };
 class VenomRelic final : public Relic {
 public:

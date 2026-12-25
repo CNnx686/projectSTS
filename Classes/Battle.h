@@ -1339,9 +1339,14 @@ private:
             return false;
         }
 
-        // 1. 清除临时护盾
+        // 1. Clear temporary block, except for Iron Wall's one-time opening shield.
+        // The relic hook is evaluated per owner, so co-op players retain their own
+        // opening shield until their second personal turn.
         emit(CoreEventKind::TurnStart, unitId(player.unit), -1, 0, -1, -1, "玩家回合开始");
-        changeBlock(player.unit, 0, false, -1);
+        bool preserveOpeningBlock = false;
+        for (auto& relic : player.relics)
+            if (relic->preserveOpeningBlockOnTurnStart()) preserveOpeningBlock = true;
+        if (!preserveOpeningBlock) changeBlock(player.unit, 0, false, -1);
 
         // 2. 中毒扣血
         // 3. 中毒层数减1
@@ -1416,6 +1421,7 @@ inline void ThousandBlades::onCardPlayed(Battle& battle, Combatant& owner, const
 // 依赖 BattlePlayer/Battle 完整定义的遗物函数放在此处。
 inline void IronWallRelic::onBattleStart(Battle& battle, BattlePlayer& owner)
 {
+    openingBlockPending_ = owner.unit.isAlive();
     if (owner.unit.isAlive()) {
         int actor = battle.unitId(owner.unit);
         battle.emit(CoreEventKind::RelicTriggered, actor, actor, 6, -1, -1, "铁壁触发", id());
@@ -1474,12 +1480,21 @@ inline double DataRelic::cardDamageMultiplier(const Card& card) const
 inline void DataRelic::onBattleStart(Battle& battle, BattlePlayer& owner)
 {
     usedThisBattle_ = false;
+    openingBlockPending_ = definition_.id == "relic_iron_wall" &&
+        definition_.trigger == RelicTrigger::BattleStart &&
+        definition_.effect == RelicEffectKind::Block && owner.unit.isAlive();
     if (definition_.trigger != RelicTrigger::BattleStart ||
         definition_.effect != RelicEffectKind::Block || !owner.unit.isAlive()) return;
     const int actor = battle.unitId(owner.unit);
     battle.emit(CoreEventKind::RelicTriggered, actor, actor, definition_.value,
         -1, -1, definition_.name + "触发", id());
     battle.changeBlock(owner.unit, definition_.value, true, actor);
+}
+inline bool DataRelic::preserveOpeningBlockOnTurnStart()
+{
+    const bool preserve = openingBlockPending_;
+    openingBlockPending_ = false;
+    return preserve;
 }
 inline void DataRelic::onTurnStart(Battle& battle, BattlePlayer& owner)
 {
