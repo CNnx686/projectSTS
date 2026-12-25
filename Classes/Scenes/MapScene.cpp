@@ -7,6 +7,7 @@
 #include "ResultScene.h"
 
 #include <algorithm>
+#include <exception>
 #include <utility>
 
 using namespace cocos2d;
