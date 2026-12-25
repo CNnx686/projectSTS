@@ -998,6 +998,111 @@ void testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation() {
 }
 
 // ===========================================================================
+// N8 (Guest rejects non-empty event payloads marked as a gap)
+// ===========================================================================
+void testN8_GuestGapPayloadMustBeEmpty() {
+    auto runCase = [](bool includeInvalidEvent) {
+        auto catalog = sts::makeMock();
+        net::TcpServer fakeHost;
+        CHECK_TRUE(fakeHost.listen(0));
+        if (fakeHost.port() == 0) return;
+
+        net::CoopSession guest(*catalog);
+        CHECK_EQ(guest.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+
+        std::vector<net::Message> hostIncoming;
+        bool accepted = false;
+        for (int i = 0; i < 500; ++i) {
+            fakeHost.poll(hostIncoming);
+            guest.poll();
+            if (fakeHost.port() != 0) {
+                for (const auto& message : hostIncoming) {
+                    if (message.type == net::Msg::Hello) accepted = true;
+                }
+            }
+            if (accepted) break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(accepted);
+        if (!accepted) return;
+
+        CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+        bool inLobby = false;
+        for (int i = 0; i < 500; ++i) {
+            fakeHost.poll(hostIncoming);
+            guest.poll();
+            if (guest.room().phase == net::RoomPhase::Lobby &&
+                guest.room().peerConnected) {
+                inLobby = true;
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(inLobby);
+        if (!inLobby) return;
+
+        // Minimal but structurally valid full snapshot, matching CoopSession::unpack.
+        std::vector<std::string> snapshot{
+            "77", "1", "123", "1", "0", "-1",
+            "hayek", "0", "Player1", "80", "80", "0", "0", "0",
+            "3", "0", "0", "0", "0", "0",
+            "hayek", "1", "Player2", "80", "80", "0", "0", "0",
+            "3", "0", "0", "0", "0", "0",
+            "2", "Enemy", "31", "31", "0", "0", "0",
+            "0", "3", "1", "0", "0", ""
+        };
+        CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
+
+        std::vector<std::string> events{"77", "1", includeInvalidEvent ? "1" : "0"};
+        if (includeInvalidEvent) {
+            events.insert(events.end(), {"damage", "2", "0", "1", "0", ""});
+        }
+        events.push_back("1"); // gap=true: the batch must be empty.
+        CHECK_TRUE(fakeHost.send({net::Msg::EventList, events}));
+
+        bool sawStarted = false;
+        bool sawDisconnected = false;
+        bool sawUpdatedGap = false;
+        for (int i = 0; i < 500; ++i) {
+            fakeHost.poll(hostIncoming);
+            const auto notices = guest.poll();
+            for (const auto& notice : notices) {
+                if (notice.kind == net::Notice::Started) {
+                    sawStarted = true;
+                    sawUpdatedGap = notice.gap && notice.events.empty() &&
+                                    notice.snapshot != nullptr;
+                }
+                if (notice.kind == net::Notice::Disconnected) sawDisconnected = true;
+            }
+            if (guest.room().phase == net::RoomPhase::Offline) break;
+            if (sawStarted) break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        if (includeInvalidEvent) {
+            CHECK_FALSE(sawStarted);
+            CHECK_TRUE(sawDisconnected);
+            CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+            CHECK_FALSE(guest.snapshot().has_value());
+        } else {
+            CHECK_TRUE(sawStarted);
+            CHECK_TRUE(sawUpdatedGap);
+            CHECK_EQ(guest.room().phase, net::RoomPhase::Battle);
+            CHECK_TRUE(guest.snapshot().has_value());
+            if (guest.snapshot()) {
+                CHECK_EQ(guest.snapshot()->battleId, 77u);
+                CHECK_EQ(guest.snapshot()->revision, 1u);
+            }
+        }
+        guest.leave();
+        fakeHost.close();
+    };
+
+    runCase(false); // Empty gap batch: accept snapshot replacement.
+    runCase(true);  // Non-empty gap batch: reject before publishing state.
+}
+
+// ===========================================================================
 // N7 (NetProtocol framing encode/decode: normal, fragmented, sticky, invalid)
 // ===========================================================================
 void testN7_NetProtocolFramingBoundaries() {
@@ -1187,4 +1292,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N5", "B21: injected monotonic clock 4999ms/5000ms timeout & heartbeat reset", &testN5_InjectedClockTimeoutBoundaryAndHeartbeatReset, "N");
     sts_test::registerTest("N6", "active disconnect, leave() idempotency & single-player save slot isolation", &testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation, "N");
     sts_test::registerTest("N7", "NetProtocol framing: normal, 1-byte fragmented, sticky & invalid/truncated frames", &testN7_NetProtocolFramingBoundaries, "N");
+    sts_test::registerTest("N8", "guest rejects non-empty EventList payloads marked as a gap", &testN8_GuestGapPayloadMustBeEmpty, "N");
 }
