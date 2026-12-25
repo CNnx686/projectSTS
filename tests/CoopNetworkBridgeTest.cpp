@@ -142,6 +142,33 @@ static void testStartNames(bool explicitEncounter) {
     std::cout << (explicitEncounter ? "Explicit encounter" : "Content source")
               << " name bounds, preserved settlement and same-ID retry PASS\n";
 }
+static void testEventGapRequiresSnapshotRecovery() {
+    auto source=std::make_shared<CoopContent>();
+    sts::CoopNetworkBridge bridge(source);
+    sts::net::CoopEncounter encounter;
+    encounter.enemies={{10000,"passive",{{sts::IntentKind::Defend,0,0,0,0,{}}}}};
+    constexpr std::uint64_t battleId=80;
+    assert(bridge.start(input(battleId),encounter).code==Error::Ok);
+    std::uint64_t revision=1;
+    // Generate more than BattleEventLog::Capacity events without damaging
+    // either player, so cursor zero is guaranteed to fall behind the log.
+    for(int round=0;round<80;++round) {
+        auto snap=bridge.snapshot();
+        assert(snap && snap->activeSlot==0);
+        assert(bridge.endTurn(0,battleId,revision++).code==Error::Ok);
+        snap=bridge.snapshot();
+        assert(snap && snap->activeSlot==1);
+        assert(bridge.endTurn(1,battleId,revision++).code==Error::Ok);
+    }
+    const auto batch=bridge.eventsAfter(battleId,0);
+    assert(batch.core.code==Error::Ok && batch.core.gap);
+    assert(batch.core.firstAvailable>1 && batch.core.nextCursor>=batch.core.firstAvailable);
+    // Never expose a retained suffix as if it were a complete incremental update.
+    assert(batch.core.events.empty() && batch.events.empty());
+    const auto current=bridge.snapshot();
+    assert(current && current->battleId==battleId && current->revision==revision-1);
+    std::cout<<"Co-op event gap requires full snapshot recovery PASS\\n";
+}
 static void testMultiEnemyNetworkIdMapping() {
     auto source=std::make_shared<CoopContent>();
     sts::CoopNetworkBridge bridge(source);
@@ -175,6 +202,7 @@ static void testMultiEnemyNetworkIdMapping() {
     std::cout<<"Two-player/two-enemy wire ID mapping PASS\\n";
 }
 int main() {
+    testEventGapRequiresSnapshotRecovery();
     testMultiEnemyNetworkIdMapping();
     testChainConfigurationValidation();
     testUnknownInitializationException();

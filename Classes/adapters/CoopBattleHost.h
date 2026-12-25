@@ -203,6 +203,9 @@ public:
         const auto& log=battle_->getEventLog(); const auto& entries=log.entries();
         batch.nextCursor=log.lastSequence(); batch.firstAvailable=entries.empty()?0:entries.front().sequence;
         batch.gap=lastSeen>batch.nextCursor || (batch.firstAvailable>0 && lastSeen<batch.firstAvailable-1);
+        // A gap means the retained suffix is not a complete delta. Force the
+        // caller to recover from snapshot instead of accidentally applying it.
+        if(batch.gap) return batch;
         for(const auto& e:entries) {
             if(!batch.gap && e.sequence<=lastSeen) continue;
             BattleEvent v; v.kind=BattleGameData::toEventKind(e.kind); v.turn=e.turn;
