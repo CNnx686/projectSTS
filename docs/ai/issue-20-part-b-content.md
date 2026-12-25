@@ -147,7 +147,7 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 
 - PR #33 已于 2026-12-25 合入 `main`，PR #35 随后合入 `main`。
 - 提交 `36fcd222e0109f597233373e26de83d41072e677` 将当前 `main` 合并进 `dev-partB`，保留 B 的 `CardLibrary.cpp/.h` 工程登记，同时同步 PR #35 的 Debug/Release `LocalDebuggerWorkingDirectory=$(OutDir)`，以及 PR #33 的 AI 留痕文件和联调说明。
-- 同步后分支比较为 ahead 77 / behind 0，merge base 为 `80068157f01147b8ff1fd5cce9afb64076c23d1f`。PR #34 仍为 Open、未合并。
+- 同步后 `dev-partB` 已与 `main` 对齐（behind 0），后续提交继续留在 feature branch；merge base 为 `80068157f01147b8ff1fd5cce9afb64076c23d1f`。PR #34 仍为 Open、未合并。
 
 ### 当前验证边界
 

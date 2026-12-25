@@ -30,7 +30,7 @@ cl /nologo /EHsc /std:c++17 /utf-8 /UNDEBUG /I"Classes" /I"%ENGINE_ROOT%\externa
   tests\PartBContentTest.cpp ^
   Classes\adapters\DefaultContentSource.cpp ^
   Classes\content\CardLibrary.cpp ^
-  /Fo"%OUT%\" /Fe"%OUT%\partb_tests.exe" > "%OUT%\build.log" 2>&1
+  /Fo"%OUT%\\" /Fe"%OUT%\partb_tests.exe" > "%OUT%\build.log" 2>&1
 if errorlevel 1 goto build_failed
 if not exist "%OUT%\partb_tests.exe" goto build_failed
 
