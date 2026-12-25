@@ -155,10 +155,16 @@ bool validateSchema(const Json& value, const Json& schema,
             return false;
         }
     }
-    if (value.IsString() && schema.HasMember("minLength") &&
-        value.GetStringLength() < schema["minLength"].GetUint()) {
-        error = path + ": string is shorter than minLength";
-        return false;
+    if (value.IsString()) {
+        const rapidjson::SizeType length = value.GetStringLength();
+        if (schema.HasMember("minLength") && length < schema["minLength"].GetUint()) {
+            error = path + ": string is shorter than minLength";
+            return false;
+        }
+        if (schema.HasMember("maxLength") && length > schema["maxLength"].GetUint()) {
+            error = path + ": string is longer than maxLength";
+            return false;
+        }
     }
     if (value.IsArray()) {
         if (schema.HasMember("minItems") && value.Size() < schema["minItems"].GetUint()) {
@@ -194,15 +200,16 @@ bool validateSchema(const Json& value, const Json& schema,
                 if (value.HasMember(key) &&
                     !validateSchema(value[key], it->value, path + "." + key, error)) return false;
             }
-            if (schema.HasMember("additionalProperties") &&
-                schema["additionalProperties"].IsBool() &&
-                !schema["additionalProperties"].GetBool()) {
-                for (Json::ConstMemberIterator it = value.MemberBegin(); it != value.MemberEnd(); ++it) {
-                    if (!schema["properties"].HasMember(it->name)) {
-                        error = path + ": unknown field '" +
-                                std::string(it->name.GetString(), it->name.GetStringLength()) + "'";
-                        return false;
-                    }
+        }
+        if (schema.HasMember("additionalProperties") &&
+            schema["additionalProperties"].IsBool() &&
+            !schema["additionalProperties"].GetBool()) {
+            for (Json::ConstMemberIterator it = value.MemberBegin(); it != value.MemberEnd(); ++it) {
+                if (!schema.HasMember("properties") ||
+                    !schema["properties"].HasMember(it->name)) {
+                    error = path + ": unknown field '" +
+                            std::string(it->name.GetString(), it->name.GetStringLength()) + "'";
+                    return false;
                 }
             }
         }

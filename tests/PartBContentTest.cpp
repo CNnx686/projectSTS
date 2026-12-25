@@ -1265,6 +1265,24 @@ static void testValidationFailures() {
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "cards.json");
     }
+    // maxLength is enforced, not merely accepted as a schema keyword.
+    {
+        TempContent temp;
+        std::string schema = readText(temp.file("cards.schema.json"));
+        replaceFirst(schema, "\"id\": { \"type\": \"string\", \"minLength\": 1 }",
+                     "\"id\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 4 }");
+        writeText(temp.file("cards.schema.json"), schema);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "maxLength");
+    }
+    // additionalProperties:false rejects every member even when properties is omitted.
+    {
+        TempContent temp;
+        writeText(temp.file("cards.schema.json"),
+                  R"({"type":"object","additionalProperties":false})");
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "unknown field 'cards'");
+    }
     // Unknown extra field rejected by additionalProperties:false.
     temp.reset();
     {

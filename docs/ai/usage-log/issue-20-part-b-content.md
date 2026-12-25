@@ -178,3 +178,11 @@
 - `MainMenuScene::loadAdventure()` 现在捕获读取存档后的地图场景创建/压栈异常，继续游戏失败时保留主菜单并给出错误反馈。
 - `RestScene::apply()` 在篝火动作提交后捕获存档异常，再继续执行可重试的地图返回流程；不会因写档异常导致 UI 回调直接退出。
 - 提交：`21c52241fa26ef77c0b1cf39fc05d8516af69725`。未执行 Windows/MSVC、Cocos Win32 或 UI 异常注入测试，待复测。
+
+
+## 2026-12-25：Schema 字符串上界与无 properties 对象约束
+
+- 二次审查发现 `validSchemaNode()` 已接受 `maxLength`，但 `validateSchema()` 只执行 `minLength`，导致超长字符串可通过已声明的 Schema 上界；现补齐 `maxLength` 数据校验。
+- `additionalProperties:false` 原先只在 Schema 同时存在 `properties` 时执行；现将额外字段检查提升到对象级。没有 `properties` 时，所有对象成员均按未声明字段拒绝。
+- `PartBContentTest` 新增两项负向用例：卡牌 ID 超过 Schema `maxLength`，以及没有 `properties` 的对象 Schema 声明 `additionalProperties:false`。
+- **验证状态：**完成远端源码级修改和静态差异检查；未执行 Windows/MSVC `run_b_tests.cmd` 或 A/B/C/D 全量测试，待当前提交在目标环境复测。
