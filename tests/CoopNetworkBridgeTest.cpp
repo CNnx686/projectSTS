@@ -1,6 +1,7 @@
 #include "adapters/CoopNetworkBridge.h"
 #include <cassert>
 #include <iostream>
+#include <limits>
 
 using sts::Error;
 class CoopContent final : public sts::BattleContentSource {
@@ -10,12 +11,19 @@ public:
     std::string guestName = "Guest";
     std::string lastEnemyName = "enemy";
     CoreEnemyKind enemyKind=CoreEnemyKind::Generic;
+    int chainConfig=0;
     std::vector<sts::Character> characters() const override {
         sts::Character a; a.id="hayek"; a.name="Warrior"; a.maxHp=80; a.energy=3;
         a.deck={"strike","strike","guard","finish"}; a.relics={"veteran_gloves"};
         auto b=a; b.id="small"; b.name=guestName; b.maxHp=5; b.relics.clear();
         auto c=a; c.id="lyanli"; c.maxHp=65; c.relics={"star_poker"};
         c.chainChance=0.6; c.maxChain=3;
+        if(chainConfig!=0) {
+            c.chainConfigured=true;
+            if(chainConfig==1) c.chainChance=std::numeric_limits<double>::quiet_NaN();
+            if(chainConfig==2) c.chainChance=-0.1;
+            if(chainConfig==3) { c.chainChance=0.0; c.maxChain=-1; }
+        }
         auto d=c; d.id="lainly"; return {a,b,c,d};
     }
     std::optional<::Card> coreCard(const sts::CardId& id) const override {
@@ -46,6 +54,20 @@ public:
 };
 static sts::CoopBattleInput input(std::uint64_t id=1, std::string a="hayek", std::string b="hayek") {
     sts::CoopBattleInput in;in.battleId=id;in.seed=42;in.characterIds={a,b};return in;
+}
+static void testChainConfigurationValidation() {
+    auto source=std::make_shared<CoopContent>();
+    sts::CoopNetworkBridge bridge(source);
+    const auto in=input(77,"lyanli","hayek");
+    for(int invalid=1;invalid<=3;++invalid) {
+        source->chainConfig=invalid;
+        assert(bridge.start(in).code==Error::BadCharacter);
+        assert(!bridge.snapshot());
+    }
+    source->chainConfig=0;
+    assert(bridge.start(in).code==Error::Ok);
+    assert(bridge.snapshot() && bridge.snapshot()->battleId==77);
+    std::cout<<"Co-op invalid chain configuration rejected; same-ID retry PASS\\n";
 }
 static void testStartNames(bool explicitEncounter) {
     auto source = std::make_shared<CoopContent>();
@@ -107,6 +129,7 @@ static void testStartNames(bool explicitEncounter) {
               << " name bounds, preserved settlement and same-ID retry PASS\n";
 }
 int main() {
+    testChainConfigurationValidation();
     testStartNames(false);
     testStartNames(true);
     auto source=std::make_shared<CoopContent>();

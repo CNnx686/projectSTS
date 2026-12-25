@@ -1,6 +1,7 @@
 #include "adapters/BattleGameData.h"
 #include <cassert>
 #include <iostream>
+#include <limits>
 #include <set>
 
 // 仅供本独立测试使用：模拟 RunState 分配 ID，不链接真实 RunState。
@@ -16,11 +17,18 @@ public:
     bool validEncounter = true;
     bool gambler = false;
     bool passive = false;
+    int chainConfig = 0;
     CoreEnemyKind enemyKind = CoreEnemyKind::Generic;
     std::vector<sts::Character> characters() const override {
         sts::Character c;
         c.id = gambler ? "lyanli" : "demo"; c.name = "Demo"; c.maxHp = 80; c.energy = 3;
         c.chainChance = gambler ? 0.6 : 0.0; c.maxChain = gambler ? 3 : 0;
+        if (chainConfig != 0) {
+            c.chainConfigured = true;
+            if (chainConfig == 1) c.chainChance = std::numeric_limits<double>::quiet_NaN();
+            if (chainConfig == 2) c.chainChance = -0.1;
+            if (chainConfig == 3) { c.chainChance = 0.0; c.maxChain = -1; }
+        }
         c.deck = {"strike", "guard"};
         return {c};
     }
@@ -347,6 +355,23 @@ void testRuleEnemyAdapter() {
     assert(v.enemies[0].intent->damage==18 && v.enemies[0].intent->status=="vulnerable" && v.enemies[0].intent->stacks==2);
     std::cout<<"Rule enemy adapter intent mapping PASS\n";
 }
+void testChainConfigurationValidation() {
+    auto source = std::make_shared<TestContent>();
+    source->gambler = true;
+    sts::BattleGameData game(source);
+    auto in = input(*source, 501);
+    in.deck = {"guard"};
+    for (int invalid = 1; invalid <= 3; ++invalid) {
+        source->chainConfig = invalid;
+        assert(game.beginBattle(in).code == Error::BadCharacter);
+        assert(game.battleView().revision == 0);
+        assert(!game.outcome());
+    }
+    source->chainConfig = 0;
+    assert(game.beginBattle(in).code == Error::Ok);
+    assert(game.battleView().revision == 1);
+    std::cout << "Invalid chain configuration rejected; retry PASS\\n";
+}
 void testEventCursor() {
     auto s=std::make_shared<TestContent>(); s->passive=true; sts::BattleGameData g(s);
     auto in=input(*s); in.deck={"guard"}; assert(g.beginBattle(in).code==Error::Ok);
@@ -373,5 +398,5 @@ void testEventCursor() {
     assert(g.eventsAfter(102,0).firstAvailable==1);
     std::cout<<"Event cursor, revisions, gap and reset PASS\n";
 }
-int main(){testSelfTarget();testEventCursor();testRuleEnemyAdapter();testSpecialAdapter();testChainAdapter();testRelicAdapter();
+int main(){testSelfTarget();testChainConfigurationValidation();testEventCursor();testRuleEnemyAdapter();testSpecialAdapter();testChainAdapter();testRelicAdapter();
     testPowerAdapter();testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}

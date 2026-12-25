@@ -101,8 +101,7 @@ public:
                 (it->id == "lainly" ? 0.6 : it->chainChance);
             const int maxChain = it->chainConfigured ? it->maxChain :
                 (it->id == "lainly" ? 3 : it->maxChain);
-            if (chainChance > 0.0 &&
-                !candidate->configureChainCast(0, chainChance, maxChain))
+            if (!candidate->configureChainCast(0, chainChance, maxChain))
                 return {Error::BadCharacter, "无法配置连锁施法"};
             // 以冒险传入的当前遗物列表为准，不重复添加角色初始遗物。
             for (const auto& id : in.relics)

@@ -186,3 +186,11 @@
 - `additionalProperties:false` 原先只在 Schema 同时存在 `properties` 时执行；现将额外字段检查提升到对象级。没有 `properties` 时，所有对象成员均按未声明字段拒绝。
 - `PartBContentTest` 新增两项负向用例：卡牌 ID 超过 Schema `maxLength`，以及没有 `properties` 的对象 Schema 声明 `additionalProperties:false`。
 - **验证状态：**完成远端源码级修改和静态差异检查；未执行 Windows/MSVC `run_b_tests.cmd` 或 A/B/C/D 全量测试，待当前提交在目标环境复测。
+
+
+## 2026-12-25：单机与联机角色连锁配置边界
+
+- 两个战斗适配器原先仅在 `chainChance > 0` 时才调用内核 `configureChainCast()`。NaN/负概率或概率为 0 但 `maxChain` 为负数等异常配置会绕过验证。
+- 单机 `BattleGameData` 与双人 `CoopBattleHost` 现无条件调用内核配置校验；合法关闭配置（0 概率、0 次）仍然通过。
+- `BattleGameDataTest` 与 `CoopNetworkBridgeTest` 各新增 NaN、负概率、负连锁次数三种负向用例，并验证失败后相同 battleId 可正常重试。
+- **验证状态：**完成源码修改与差异核查；未执行 Windows/MSVC 测试，待 `run_b_tests.cmd` 及 A/C/D 联调复测。

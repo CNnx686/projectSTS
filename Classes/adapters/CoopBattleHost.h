@@ -102,8 +102,7 @@ private:
                     (it->id == "lainly" ? 0.6 : it->chainChance);
                 const int maxChain = it->chainConfigured ? it->maxChain :
                     (it->id == "lainly" ? 3 : it->maxChain);
-                if (chainChance > 0.0 &&
-                    !candidate->configureChainCast(slot, chainChance, maxChain))
+                if (!candidate->configureChainCast(slot, chainChance, maxChain))
                     return {Error::BadCharacter,"配置连锁失败"};
                 for (const auto& id : it->relics)
                     if (!candidate->addRelic(slot,id)) return {Error::BadResult,"无效或重复遗物："+id};
