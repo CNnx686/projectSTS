@@ -862,7 +862,7 @@ static void testProviderScoping() {
         CHECK_TRUE(ruleEnemyProvider().context == previousEnemy.context);
         CHECK_TRUE(ruleEnemyProvider().load == previousEnemy.load);
     }
-    std::cout << "Scoped providers restore prior live catalogs after out-of-order destruction PASS\\n";
+    std::cout << "Scoped providers restore prior live catalogs after out-of-order destruction PASS\n";
 }
 
 static void testCoopHostUsesCharacterChainData() {
