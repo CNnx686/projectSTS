@@ -100,3 +100,11 @@
 - 选角与联机大厅在创建正式 GameData / 内容源失败时显示错误说明和返回按钮；继续游戏在构造 AdventureSession 时捕获内容源异常并反馈可恢复错误，不再让异常逃出 UI 回调。
 - `run_b_tests.cmd` 增加对 `COCOS2DX_ROOT\\external\\json\\document.h` 布局的识别，并调整 MSVC 对象输出目录参数。
 - 提交 `6f717aab1499ee5d1b1ab0d2ef5039613822bd9c`。本轮未执行 Windows/MSVC 构建或测试，不标记 PASS。
+
+
+## 2026-12-25：跨模块范围披露与当前 head 校正
+
+- 更正 AI 使用报告中“不修改 A/C/D 业务”的旧表述。PR #34 实际涉及 A 战斗核心/遗物与适配接口、C 角色预览/奖励场景、D RunState/SaveManager/联机协议及其测试；规则解释由对应模块负责人确认。
+- 更新当前 head 为 `d2794f378620ff702675d43339b731a16b5e2ba4`（相对 main ahead 81 / behind 0）。
+- 补充内容加载异常 UI 安全路径提交 `6f717aab` 的范围。
+- 当前 head 无 Actions run，未执行 Windows/MSVC 或完整 A/B/C/D 测试；所有后续提交均待复测。

@@ -1,13 +1,13 @@
 # AI 使用报告及待复核记录 · Issue #20 模块 B 正式内容系统
 
-2026-12-21 · [Issue #20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · [AI 使用台账](usage-log/issue-20-part-b-content.md)
+2026-12-25 · [Issue #20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · [AI 使用台账](usage-log/issue-20-part-b-content.md)
 
 ## 一、任务范围与基线
 
 - 模块：B（正式 JSON 内容系统）。
 - 原始 B 交付提交：`010df998a438ef17332a220ad6b578961aa42f12`，分支 `dev-partB`，基线为 `main@dae250ad5957ad254dad75813d86013bbaa6c206`。
 - 本轮 AI 辅助复核范围：`Classes/content/CardLibrary.cpp`、`tests/PartBContentTest.cpp`，并对照 `docs/数据格式.md`、四份 JSON 与四份 Schema。
-- 本轮不修改 A 战斗内核规则、C 地图/奖励业务、D 存档/网络业务；不合并 PR，不关闭 Issue。
+- 本 PR 以 B 正式 JSON 内容系统为主，但为完成数据驱动接入和联调修复，实际跨模块改动包括 A 战斗核心/遗物/适配接口、C 场景内容展示与奖励重试、D 存档恢复与地图流程；这些跨模块改动均需对应模块负责人复核。PR #34 不合并、不关闭 Issue。
 
 ## 二、AI 使用声明
 
@@ -29,7 +29,7 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
   - 检查随机敌人意图的基础值位于配置区间内；
   - 检查 `random_energy` 必须提供 `min/max` 且不得提供 `value`，其他遗物效果必须提供 `value` 且不得提供 `min/max`；
   - 检查敌人 `kind` 与 `id` 一致，岩甲兽/守门者特殊机制不得配置到其他敌人；
-  - 检查正式卡、变体、角色、敌人、遗物 ID 顺序；
+  - 检查正式必需卡牌 ID 完整性，并约束当前正式变体、角色、敌人、遗物基线；卡牌数组允许在保留必需卡牌的前提下追加新卡；
   - 检查角色初始牌组不能引用其他角色专属卡，奖励排除项必须引用已知通用卡牌/变体。
 - `tests/PartBContentTest.cpp`
   - 新增严格语义契约测试组，覆盖 BOM、效果字段错配、敌人身份不一致、随机区间基础值越界、奖励排除未知卡、角色引用其他角色专属卡、随机能量遗物字段错配；
@@ -188,3 +188,20 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - 同步增强 `run_b_tests.cmd` 的 SDK 头文件目录识别，支持 `COCOS2DX_ROOT\\external\\json` 布局，并改用无尾反斜杠歧义的 `/Fo` 输出目录参数。
 - 提交：`6f717aab1499ee5d1b1ab0d2ef5039613822bd9c`。
 - **验证状态：**本轮只完成源码审查与提交；未执行 Cocos Win32 编译、前台场景验收或 B 测试脚本，待 Windows/MSVC 复测。
+
+
+## 2026-12-25：跨模块改动范围更正与当前 head
+
+此前报告中的“本轮不修改 A/C/D 业务”表述不准确，现更正如下。PR #34 实际包含：
+
+- **A 战斗核心/遗物：** `Classes/Battle.h`、`Classes/Relic.h`，包括遗物开局护盾生命周期、敌人意图推进/数值边界等；这些规则必须由 A/规则负责人复核。
+- **A/B 适配边界：** `Classes/adapters/GameData.h`、`BattleGameData.h`、`CoopBattleHost.h` 及相应测试，涉及角色连锁参数兼容、卡牌卡池归属和联机战斗输入。
+- **C 场景：** `CharacterSelectScene.cpp`、`RewardScene.cpp` 等，涉及正式内容目录预览和场景切换失败重试。
+- **D 冒险/存档：** `RunState.cpp`、`SaveManager.cpp` 及存档测试，涉及未知 ID 拒绝、恢复原子性、卡池归属与存档路径/结构校验。
+- **D 网络/联机边界：** `CoopSession.cpp`、`NetProtocol.cpp` 等相关修订及测试，涉及联机协议范围和事件快照边界。
+
+以上列出的是 PR 跨模块改动范围，不表示 B 可单方面决定 A/C/D 规则；对应模块负责人仍需审阅并确认。
+
+当前分支状态（2026-12-25）：`dev-partB@d2794f378620ff702675d43339b731a16b5e2ba4`，相对 `main@80068157f01147b8ff1fd5cce9afb64076c23d1f` ahead 81 / behind 0。PR #34 Open、未合并。最新 head 无对应 Actions run；本轮未执行 Windows/MSVC、Win32 Debug/Release、完整 A/B/C/D 或双机联机测试。
+
+最新追加提交 `6f717aab` 为内容加载失败时的选角/联机大厅错误页和继续游戏异常反馈；提交 `d2794f3` 更新本报告与台账。当前 head 的全部新增内容均待目标环境复测。
