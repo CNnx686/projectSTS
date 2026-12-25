@@ -68,6 +68,8 @@ struct EventBatch {
     Error code = Error::Stale;
     // On Ok, [firstAvailable, nextCursor] is the retained inclusive range.
     // Use nextCursor as lastSeen on the next poll. 0 means no events yet.
+    // If gap is true, events is deliberately empty: replace local state from
+    // the matching full BattleView/CoopSnapshot before resuming incremental reads.
     std::uint64_t battleId = 0, revision = 0, firstAvailable = 0, nextCursor = 0;
     bool gap = false;
     std::vector<BattleEvent> events;
