@@ -216,10 +216,18 @@ void CharacterSelectScene::startRun()
 
     starting_ = true;
     start_->setEnabled(false);
-    const auto seed = static_cast<std::uint32_t>(std::random_device{}());
-    const auto started = session_->run.startRun(selected_, seed);
-    if (started.code == sts::Error::Ok)
+    try
     {
+        const auto seed = static_cast<std::uint32_t>(std::random_device{}());
+        const auto started = session_->run.startRun(selected_, seed);
+        if (started.code != sts::Error::Ok)
+        {
+            starting_ = false;
+            start_->setEnabled(true);
+            feedback_->setString(started.message);
+            return;
+        }
+
         // Build the destination before deleting the previous continue slot.
         // If scene creation fails, the old save remains available to recover.
         auto map = MapScene::createScene(session_);
@@ -243,10 +251,17 @@ void CharacterSelectScene::startRun()
             return;
         }
         Director::getInstance()->replaceScene(map);
-        return;
     }
-
-    starting_ = false;
-    start_->setEnabled(true);
-    feedback_->setString(started.code == sts::Error::Ok ? u8"无法打开地图。" : started.message);
+    catch (const std::exception& error)
+    {
+        starting_ = false;
+        start_->setEnabled(true);
+        feedback_->setString(std::string(u8"开局失败：") + error.what());
+    }
+    catch (...)
+    {
+        starting_ = false;
+        start_->setEnabled(true);
+        feedback_->setString(u8"开局失败，请重试或检查游戏资源。");
+    }
 }
