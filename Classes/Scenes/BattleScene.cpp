@@ -234,38 +234,62 @@ BattleScene* BattleScene::createScene(std::shared_ptr<sts::GameData> data, Compl
 BattleScene* BattleScene::createCoopScene(std::shared_ptr<LobbyScene::Room> room,
     const std::vector<sts::net::CoopNotice>& initialNotices)
 {
-    if (!room || !room->connection.snapshot() || room->connection.room().localSlot < 0)
+    if (!room)
     {
         return nullptr;
     }
-    auto data = std::make_shared<CoopBattleData>(room);
-    // Only use the connection to identify the current battle, never to decode a batch.
-    const auto id = room->connection.snapshot()->battleId;
-    const auto opening = std::find_if(initialNotices.begin(), initialNotices.end(),
-        [id](const sts::net::CoopNotice& notice) {
-            return notice.kind == sts::net::Notice::Started && notice.battleId == id &&
-                notice.snapshot && notice.snapshot->battleId == id && notice.snapshot->revision == notice.revision;
-        });
-    if (opening == initialNotices.end() || !data->accept(*opening))
+
+    const auto current = room->connection.snapshot();
+    const auto localSlot = room->connection.room().localSlot;
+    if (!current || localSlot < 0 || localSlot > 1)
     {
         return nullptr;
     }
-    auto scene = createScene(data, [room](const sts::BattleResult& result) {
-        if (auto lobby = LobbyScene::createScene(room))
+
+    try
+    {
+        auto data = std::make_shared<CoopBattleData>(room);
+        // Only use the connection to identify the current battle, never to decode a batch.
+        const auto id = current->battleId;
+        const auto opening = std::find_if(initialNotices.begin(), initialNotices.end(),
+            [id](const sts::net::CoopNotice& notice) {
+                return notice.kind == sts::net::Notice::Started && notice.battleId == id &&
+                    notice.snapshot && notice.snapshot->battleId == id &&
+                    notice.snapshot->revision == notice.revision;
+            });
+        if (opening == initialNotices.end() || !data->accept(*opening))
         {
-            lobby->showResult(result.won);
-            Director::getInstance()->replaceScene(lobby);
-            return sts::Result{};
+            return nullptr;
         }
-        return sts::Result{sts::Error::BadResult, u8"无法返回联机大厅。"};
-    });
-    if (scene)
-    {
+
+        auto scene = createScene(data, [room](const sts::BattleResult& result) {
+            if (auto lobby = LobbyScene::createScene(room))
+            {
+                lobby->showResult(result.won);
+                Director::getInstance()->replaceScene(lobby);
+                return sts::Result{};
+            }
+            return sts::Result{sts::Error::BadResult, u8"无法返回联机大厅。"};
+        });
+        if (!scene)
+        {
+            return nullptr;
+        }
+
+        // A later notice can be malformed or fail while rendering. Keep the
+        // partially prepared scene out of the director and let the lobby
+        // perform its existing failure/leave recovery.
         for (auto next = opening + 1; next != initialNotices.end(); ++next)
+        {
             scene->applyNotice(*next);
+        }
         scene->scheduleUpdate();
+        return scene;
     }
-    return scene;
+    catch (...)
+    {
+        return nullptr;
+    }
 }
 
 bool BattleScene::init(std::shared_ptr<sts::GameData> data, Complete onComplete)
