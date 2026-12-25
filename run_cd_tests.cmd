@@ -25,7 +25,7 @@ echo Content: "%PROJECTSTS_CONTENT_DIR%"
 echo Logs: "%OUT%"
 echo.
 
-cl /nologo /EHsc /std:c++17 /utf-8 /UNDEBUG /I"Classes" /I"%ENGINE_ROOT%\external" ^
+cl /nologo /EHsc /std:c++17 /utf-8 /UNDEBUG /I"Classes" /I"%ENGINE_ROOT%\external" /I"%ENGINE_ROOT%\external\rapidjson\include" ^
   tests\test_main.cpp ^
   tests\test_map_generator.cpp ^
   tests\test_runstate_reward.cpp ^
