@@ -2,6 +2,7 @@
 
 #include "AdventureSession.h"
 #include "cocos2d.h"
+#include "ui/UIButton.h"
 
 #include <string>
 

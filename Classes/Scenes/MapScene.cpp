@@ -306,7 +306,7 @@ void MapScene::openBattle()
         switch (session->run.phase())
         {
         case sts::Phase::Reward:
-            next = MenuUI::prepareScene([&] { return RewardScene::createScene(session); });
+            next = MenuUI::prepareScene([session] { return RewardScene::createScene(session); });
             break;
         case sts::Phase::Won:
         case sts::Phase::Lost:
@@ -329,7 +329,7 @@ void MapScene::openBattle()
             {
                 summary.relics.push_back(session->data->relicName(relic).value_or(relic));
             }
-            next = MenuUI::prepareScene([&] {
+            next = MenuUI::prepareScene([&summary, session] {
                 return ResultScene::createScene(summary, [session] {
                     return session->clearOwnedSave() ?
                         std::string{} : std::string(u8"无法清除已结束对局的存档，请重试。");
