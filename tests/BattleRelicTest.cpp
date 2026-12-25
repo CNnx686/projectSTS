@@ -113,14 +113,28 @@ int main() {
         relicDefinitionProvider() = {&definition, &findRelicFixture};
         Battle b;
         assert(b.addPlayer(80,{}));
+        assert(b.addPlayer(65,{}));
         assert(b.addRelic(0,"iron_wall"));
+        assert(b.addRelic(1,"iron_wall"));
         assert(b.addEnemy(std::make_unique<Combatant>(40)));
         assert(b.startBattle());
         assert(b.getPlayer(0).unit.getBlock()==6);
-        next(b);
+        assert(b.getPlayer(1).unit.getBlock()==6);
+        // Player 1's first personal turn must not clear player 0's opening shield.
+        assert(b.endTurn(0)==PlayCardResult::Success);
+        assert(b.getPlayer(0).unit.getBlock()==6);
+        assert(b.getPlayer(1).unit.getBlock()==6);
+        // The enemy phase begins after player 1 ends; only player 0's second
+        // personal turn clears player 0's remaining opening shield.
+        assert(b.endTurn(1)==PlayCardResult::Success);
+        assert(b.resolveEnemyTurn());
         assert(b.getPlayer(0).unit.getBlock()==0);
+        assert(b.getPlayer(1).unit.getBlock()==6);
+        // Player 1's own second personal turn clears its shield independently.
+        assert(b.endTurn(0)==PlayCardResult::Success);
+        assert(b.getPlayer(1).unit.getBlock()==0);
         relicDefinitionProvider() = {};
-        std::cout<<"Iron wall data-backed first-turn lifecycle PASS\n";
+        std::cout<<"Iron wall data-backed per-player first-turn lifecycle PASS\n";
     }
     {
         Battle b; assert(b.addPlayer(80,{strike})); assert(b.addPlayer(65,{strike}));
