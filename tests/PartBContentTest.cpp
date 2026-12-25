@@ -963,6 +963,28 @@ static void testStrictSemanticContracts() {
         CardLibrary library;
         expectFailure(library, temp.root.string());
     }
+    // The roar fallback is consumed after the strength buff is exhausted,
+    // so it must be a valid attack rather than another buff or an unknown action.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\\"roarFallback\\"", "\\"type\\": \\"attack\\"",
+                     "\\"type\\": \\"buff\\" , \\"stacks\\": 2, \\"status\\": \\"strength\\"");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "roarFallback");
+    }
+    // Special intents must satisfy the same semantic contract as ordinary
+    // pattern entries, not merely carry the expected intent kind.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\\"burrow\\"", "\\"type\\": \\"burrow\\", \\"block\\": 8",
+                     "\\"type\\": \\"burrow\\", \\"damage\\": 4");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "burrow trigger");
+    }
     // rewardExclusions may reference only known common cards/variants.
     {
         TempContent temp;

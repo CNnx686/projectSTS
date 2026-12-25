@@ -648,14 +648,22 @@ bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error)
         error = enemy.id + ": maxRoars requires a roarFallback";
         return false;
     }
-    if (value.HasMember("roarFallback")) enemy.roarFallback = parseIntent(value["roarFallback"]);
+    if (value.HasMember("roarFallback")) {
+        enemy.roarFallback = parseIntent(value["roarFallback"]);
+        // A roar fallback replaces the exhausted strength buff with an attack.
+        if (enemy.roarFallback.kind != CoreIntentKind::Attack || !validIntent(enemy.roarFallback)) {
+            error = enemy.id + ": invalid roarFallback intent";
+            return false;
+        }
+    }
     if (value.HasMember("burrow")) {
         const Json& config = value["burrow"];
         enemy.burrowAtPercent = integer(config, "hpPercent");
         enemy.burrowIntent = parseIntent(config["intent"]);
         enemy.burrowText = text(config, "text");
         if (enemy.burrowAtPercent <= 0 || enemy.burrowAtPercent > 100 ||
-            enemy.burrowText.empty() || enemy.burrowIntent.kind != CoreIntentKind::Burrow) {
+            enemy.burrowText.empty() || enemy.burrowIntent.kind != CoreIntentKind::Burrow ||
+            !validIntent(enemy.burrowIntent)) {
             error = enemy.id + ": invalid burrow trigger";
             return false;
         }
@@ -666,7 +674,8 @@ bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error)
         enemy.stunIntent = parseIntent(config["intent"]);
         enemy.stunText = text(config, "text");
         if (enemy.stunAtPercent <= 0 || enemy.stunAtPercent > 100 ||
-            enemy.stunText.empty() || enemy.stunIntent.kind != CoreIntentKind::Stunned) {
+            enemy.stunText.empty() || enemy.stunIntent.kind != CoreIntentKind::Stunned ||
+            !validIntent(enemy.stunIntent)) {
             error = enemy.id + ": invalid stun trigger";
             return false;
         }
