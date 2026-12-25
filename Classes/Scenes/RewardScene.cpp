@@ -12,15 +12,24 @@ using namespace cocos2d;
 RewardScene* RewardScene::createScene(std::shared_ptr<AdventureSession> session)
 {
     auto scene = new RewardScene();
-    if (!scene->init(std::move(session)))
+    try
     {
+        if (!scene->init(std::move(session)))
+        {
+            delete scene;
+            return nullptr;
+        }
+    }
+    catch (...)
+    {
+        // init() may throw after allocating Cocos children. Release the
+        // partially initialized scene before propagating the failure.
         delete scene;
-        return nullptr;
+        throw;
     }
     scene->autorelease();
     return scene;
 }
-
 bool RewardScene::init(std::shared_ptr<AdventureSession> session)
 {
     if (!session || !Scene::init())

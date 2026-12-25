@@ -49,15 +49,24 @@ const char* nodeName(sts::NodeKind type)
 MapScene* MapScene::createScene(std::shared_ptr<AdventureSession> session, std::string message)
 {
     auto scene = new MapScene();
-    if (!scene->init(std::move(session), std::move(message)))
+    try
     {
+        if (!scene->init(std::move(session), std::move(message)))
+        {
+            delete scene;
+            return nullptr;
+        }
+    }
+    catch (...)
+    {
+        // init() may throw after allocating Cocos children. Release the
+        // partially initialized scene before propagating the failure.
         delete scene;
-        return nullptr;
+        throw;
     }
     scene->autorelease();
     return scene;
 }
-
 bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string message)
 {
     if (!session || !Scene::init())
