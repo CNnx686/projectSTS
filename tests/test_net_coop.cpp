@@ -1342,7 +1342,7 @@ void testN9_RehostAndRejoinAfterLeave() {
         return pair.host.room().ready[0] && pair.host.room().ready[1] &&
             pair.guest.room().ready[0] && pair.guest.room().ready[1];
     }));
-    std::cout << "Co-op session rehost/rejoin after leave without stale state PASS\\n";
+    std::cout << "Co-op session rehost/rejoin after leave without stale state PASS\n";
 }
 
 }  // namespace
