@@ -968,8 +968,8 @@ static void testStrictSemanticContracts() {
     {
         TempContent temp;
         std::string json = readText(temp.file("enemies.json"));
-        replaceAfter(json, "\\"roarFallback\\"", "\\"type\\": \\"attack\\"",
-                     "\\"type\\": \\"buff\\" , \\"stacks\\": 2, \\"status\\": \\"strength\\"");
+        replaceAfter(json, "\"roarFallback\"", "\"type\": \"attack\"",
+                     "\"type\": \"buff\", \"stacks\": 2, \"status\": \"strength\"");
         writeText(temp.file("enemies.json"), json);
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "roarFallback");
@@ -979,8 +979,8 @@ static void testStrictSemanticContracts() {
     {
         TempContent temp;
         std::string json = readText(temp.file("enemies.json"));
-        replaceAfter(json, "\\"burrow\\"", "\\"type\\": \\"burrow\\", \\"block\\": 8",
-                     "\\"type\\": \\"burrow\\", \\"damage\\": 4");
+        replaceAfter(json, "\"burrow\": {", "\"type\": \"burrow\", \"block\": 8",
+                     "\"type\": \"burrow\", \"block\": 8, \"damage\": 4");
         writeText(temp.file("enemies.json"), json);
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "burrow trigger");

@@ -642,6 +642,15 @@ bool validPattern(const std::vector<CoreEnemyIntent>& pattern) {
     return true;
 }
 
+bool hasOnlyKeys(const Json& value, const std::set<std::string>& allowed) {
+    if (!value.IsObject()) return false;
+    for (Json::ConstMemberIterator it = value.MemberBegin(); it != value.MemberEnd(); ++it) {
+        const std::string key(it->name.GetString(), it->name.GetStringLength());
+        if (allowed.find(key) == allowed.end()) return false;
+    }
+    return true;
+}
+
 bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error) {
     enemy.maxRoars = integer(value, "maxRoars");
     if (enemy.maxRoars < 0 || (enemy.maxRoars > 0 && !value.HasMember("roarFallback"))) {
@@ -663,7 +672,8 @@ bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error)
         enemy.burrowText = text(config, "text");
         if (enemy.burrowAtPercent <= 0 || enemy.burrowAtPercent > 100 ||
             enemy.burrowText.empty() || enemy.burrowIntent.kind != CoreIntentKind::Burrow ||
-            !validIntent(enemy.burrowIntent)) {
+            !validIntent(enemy.burrowIntent) ||
+            !hasOnlyKeys(config["intent"], {"type", "block"})) {
             error = enemy.id + ": invalid burrow trigger";
             return false;
         }
@@ -675,7 +685,8 @@ bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error)
         enemy.stunText = text(config, "text");
         if (enemy.stunAtPercent <= 0 || enemy.stunAtPercent > 100 ||
             enemy.stunText.empty() || enemy.stunIntent.kind != CoreIntentKind::Stunned ||
-            !validIntent(enemy.stunIntent)) {
+            !validIntent(enemy.stunIntent) ||
+            !hasOnlyKeys(config["intent"], {"type"})) {
             error = enemy.id + ": invalid stun trigger";
             return false;
         }
