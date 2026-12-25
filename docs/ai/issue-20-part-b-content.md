@@ -364,3 +364,11 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - 清理时同步复位 pendingStart、心跳时间戳与连接标志，避免下一轮 host/join 复用旧会话的瞬时状态。
 - 新增 N10：在真实 TCP loopback 联机战斗中模拟 guest 主动突然离开，等待 host 通过断线路径进入 Offline，再复用原 host/guest 对象重新建房、加入、选择角色和准备。用例同时锁定 lost() 保留最后完整快照供 UI 显示、而重新 host() 必须清除旧快照的语义。
 - **验证状态：**已完成远端源码级修改和差异检查；N10 尚未在 Windows/MSVC 环境编译或运行，需与 N9 一并复测。此提交不代表测试通过。
+
+
+## 2026-12-25：tick 异常边界与战斗结算重试提示
+
+- `CoopSession::Impl::tick()` 将 transport poll、注入时钟读取、消息处理、心跳和超时检查统一纳入异常边界；协议结构错误继续报告 `Invalid peer message`，其他标准/未知异常统一触发 Disconnected 并执行 close，避免留下半活跃 Session。
+- 新增 N11：注入一个会抛出 `std::runtime_error` 的 Clock，确认 `poll()` 不向调用方泄漏异常、Session 回到 Offline、产生 Disconnected 通知，且后续 leave() 幂等。
+- `BattleScene` 的结算按钮在完成回调失败后明确显示“重试返回大厅”或“重试结算”；重试仍调用原完成路径，成功后清除失败标记。失败路径保留结果页面和交互入口。
+- **验证状态：**已完成远端源码修改和静态差异核查；N11 尚未编译/运行，Cocos 按钮文案及失败重试需在 Win32 前台实测。不可视为测试通过。

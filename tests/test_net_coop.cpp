@@ -27,6 +27,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -1400,6 +1401,41 @@ void testN10_RehostAfterUnexpectedDisconnect() {
     std::cout << "Co-op session rehost/rejoin after unexpected disconnect PASS\n";
 }
 
+
+ 
+// ===========================================================================
+// N11 (Unexpected exceptions during tick close the session deterministically)
+// ===========================================================================
+void testN11_TickExceptionClosesSession() {
+    CoopCatalog catalog;
+    net::CoopSession session(catalog, []() -> std::uint64_t {
+        throw std::runtime_error("injected clock failure");
+    });
+    CHECK_EQ(session.host(0).code, sts::Error::Ok);
+    CHECK_EQ(session.room().phase, net::RoomPhase::Lobby);
+
+    std::vector<net::CoopNotice> notices;
+    bool escaped = false;
+    try {
+        notices = session.poll();
+    } catch (...) {
+        escaped = true;
+    }
+    CHECK_FALSE(escaped);
+    CHECK_EQ(session.room().phase, net::RoomPhase::Offline);
+    CHECK_FALSE(session.room().peerConnected);
+    bool disconnected = false;
+    for (const auto& notice : notices) {
+        if (notice.kind == net::Notice::Disconnected) {
+            disconnected = true;
+            CHECK_EQ(notice.result.code, sts::Error::BadResult);
+        }
+    }
+    CHECK_TRUE(disconnected);
+    session.leave();
+    CHECK_EQ(session.room().phase, net::RoomPhase::Offline);
+}
+
 }  // namespace
 
 void registerNetCoopTests() {
@@ -1413,4 +1449,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N8", "guest rejects non-empty EventList payloads marked as a gap", &testN8_GuestGapPayloadMustBeEmpty, "N");
     sts_test::registerTest("N9", "session rehost/rejoin after leave without stale battle/lobby state", &testN9_RehostAndRejoinAfterLeave, "N");
     sts_test::registerTest("N10", "session rehost/rejoin after unexpected peer disconnect without stale state", &testN10_RehostAfterUnexpectedDisconnect, "N");
+    sts_test::registerTest("N11", "unexpected tick exception closes session and emits disconnect notice", &testN11_TickExceptionClosesSession, "N");
 }

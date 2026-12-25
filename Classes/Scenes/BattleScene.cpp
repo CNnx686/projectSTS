@@ -407,7 +407,9 @@ void BattleScene::render()
     MenuUI::addLabel(*panel_, piles, 17.f, center + Vec2(-325.f, -22.f));
 
     const bool hasOutcome = data_->outcome().has_value();
-    auto end = MenuUI::addButton(*panel_, hasOutcome ? u8"继续结算" : u8"结束回合",
+    auto end = MenuUI::addButton(*panel_, hasOutcome ?
+        (completionFailed_ ? (coop_ ? u8"重试返回大厅" : u8"重试结算") : u8"继续结算") :
+        u8"结束回合",
         center + Vec2(480.f, -22.f));
     end->setContentSize({192.f, 42.f});
     end->setEnabled((battle.playerTurn || hasOutcome) && !finished_ && !settling_);
@@ -730,9 +732,11 @@ void BattleScene::completeBattle()
             const auto completed = onComplete_(*outcome);
             if (completed.code == sts::Error::Ok)
             {
+                completionFailed_ = false;
                 return;
             }
             finished_ = false;
+            completionFailed_ = true;
             message_ = completed.message;
         }
         catch (...)
@@ -742,11 +746,13 @@ void BattleScene::completeBattle()
             // cannot be prepared; the player can retry instead of escaping
             // the scheduled completion callback.
             finished_ = false;
+            completionFailed_ = true;
             message_ = u8"返回联机大厅失败，请重试。";
         }
     }
     else
     {
+        completionFailed_ = false;
         message_ = u8"战斗已结束。";
     }
     redraw();

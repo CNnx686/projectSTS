@@ -62,5 +62,6 @@ private:
     int mockEnergy_ = 1;
     int mockShield_ = 0;
     bool finished_ = false;
+    bool completionFailed_ = false;
     bool settling_ = false;
 };

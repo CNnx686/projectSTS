@@ -7,6 +7,7 @@
 #include <atomic>
 #include <charconv>
 #include <chrono>
+#include <exception>
 #include <limits>
 #include <random>
 #include <utility>
@@ -428,14 +429,14 @@ struct CoopSession::Impl {
     }
     void tick() {
         if (room.phase == RoomPhase::Offline) return;
-        std::vector<Message> incoming;
-        const Link link = room.isHost ? server.poll(incoming) : client.poll(incoming);
-        const U64 now = clock();
-        if (link == Link::Connected && !connected) {
-            lastRx = lastPing = now; connected = true;
-            if (!room.isHost && !send(Msg::Hello,{"Player 2"})) return;
-        }
         try {
+            std::vector<Message> incoming;
+            const Link link = room.isHost ? server.poll(incoming) : client.poll(incoming);
+            const U64 now = clock();
+            if (link == Link::Connected && !connected) {
+                lastRx = lastPing = now; connected = true;
+                if (!room.isHost && !send(Msg::Hello,{"Player 2"})) return;
+            }
             for (const auto& m : incoming) {
                 Reader r{m.fields};
                 if (m.type == Msg::Ping || m.type == Msg::Pong) {
@@ -446,21 +447,26 @@ struct CoopSession::Impl {
                 if (room.phase == RoomPhase::Offline) return;
                 lastRx = now;
             }
+            if (link == Link::Closed || link == Link::Error) {
+                lost(Notice::Disconnected,"Peer disconnected"); return;
+            }
+            if (!connected && room.isHost) return; // empty listening room has no peer deadline
+            if (now-lastRx >= timeout) {
+                lost(Notice::Timeout,u8"\u5bf9\u65b9\u8fde\u63a5\u8d85\u65f6"); return;
+            }
+            if (room.peerConnected && now-lastPing >= std::max<U64>(1,timeout/3)) {
+                lastPing = now; send(Msg::Ping);
+            }
         } catch (const BadMessage&) {
-            lost(Notice::Disconnected,"Invalid peer message"); return;
+            lost(Notice::Disconnected,"Invalid peer message");
+        } catch (const std::exception&) {
+            // Polling, injected clocks and adapter callbacks are external
+            // failure boundaries too; never leave a half-live session behind.
+            lost(Notice::Disconnected,"Session update failed");
+        } catch (...) {
+            lost(Notice::Disconnected,"Session update failed");
         }
-        if (link == Link::Closed || link == Link::Error) {
-            lost(Notice::Disconnected,"Peer disconnected"); return;
-        }
-        if (!connected && room.isHost) return; // empty listening room has no peer deadline
-        if (now-lastRx >= timeout) {
-            lost(Notice::Timeout,u8"\u5bf9\u65b9\u8fde\u63a5\u8d85\u65f6"); return;
-        }
-        if (room.peerConnected && now-lastPing >= std::max<U64>(1,timeout/3)) {
-            lastPing = now; send(Msg::Ping);
-        }
-    }
-};
+    }};
 
 CoopSession::CoopSession(const GameData& data,Clock clock,U64 timeoutMs)
     : impl_(std::make_unique<Impl>(data,std::move(clock),timeoutMs)) {}
