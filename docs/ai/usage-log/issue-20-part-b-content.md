@@ -93,3 +93,10 @@
 - 新增 `run_b_tests.cmd`，统一处理 MSVC 编译器检测、Cocos2d-x 3.17.2 RapidJSON 头文件定位、正式内容目录环境变量、独立临时日志和测试退出码。
 - 入口覆盖 `PartBContentTest.cpp`、`DefaultContentSource.cpp` 与 `CardLibrary.cpp` 的独立编译运行。
 - 当前尚未在 Windows/MSVC 环境实际执行；需项目负责人运行脚本并回传构建/运行日志。
+
+
+## 2026-12-25：内容加载异常的 UI 安全路径
+
+- 选角与联机大厅在创建正式 GameData / 内容源失败时显示错误说明和返回按钮；继续游戏在构造 AdventureSession 时捕获内容源异常并反馈可恢复错误，不再让异常逃出 UI 回调。
+- `run_b_tests.cmd` 增加对 `COCOS2DX_ROOT\\external\\json\\document.h` 布局的识别，并调整 MSVC 对象输出目录参数。
+- 提交 `6f717aab1499ee5d1b1ab0d2ef5039613822bd9c`。本轮未执行 Windows/MSVC 构建或测试，不标记 PASS。
