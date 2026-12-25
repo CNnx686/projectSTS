@@ -385,6 +385,9 @@ struct CoopSession::Impl {
             }
             const bool gap = r.pos < r.fields.size() && r.integer(0,1) != 0;
             r.done();
+            // A gap invalidates the retained event suffix. Never accept a
+            // non-empty batch here: consumers must replace state from snapshot.
+            require(!gap || batch.empty());
             require(pendingStart || gap || pending->revision == published->revision + 1);
             room.phase = RoomPhase::Battle;
             commit(std::move(*pending), pendingStart, std::move(batch), gap);
