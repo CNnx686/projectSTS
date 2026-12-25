@@ -210,3 +210,10 @@
 - 单机适配器现与 CoopBattleHost 一致：检测到游标落后或超前时，只返回 firstAvailable、nextCursor、revision 等恢复元数据，事件列表保持为空；调用方必须先用完整 battleView() 替换状态，再从有效游标继续读取。
 - 更新 BattleGameDataTest::testEventCursor：gap 场景断言不返回部分事件，同时验证边界游标 firstAvailable-1 仍可获取完整连续事件区间。
 - **验证状态：**已完成远端源码修改及差异审查；未执行 Windows/MSVC run_b_tests.cmd 或 A/C/D 全量测试，待当前 head 复测。
+
+
+## 2026-12-25：Cocos 场景初始化异常时释放半成品对象
+
+- 复核地图、奖励与篝火场景的异常恢复路径时发现：三个 `createScene()` 工厂在调用 `init()` 前使用裸 `new`；若 `init()` 在创建节点/控件过程中抛出异常，调用方虽然能捕获异常并恢复界面，但工厂内的半初始化 Scene 对象不会被释放。
+- 为 MapScene、RewardScene、RestScene 的工厂补充异常清理：`init()` 返回 false 时仍按原逻辑删除并返回 nullptr；若抛出任何异常，先 delete 半初始化对象，再重新抛出，让上层原有恢复逻辑继续处理。只有初始化成功才加入 autorelease pool。
+- **验证状态：**已推送并复核三个工厂的源码差异；未执行 Windows/MSVC、Cocos Win32 Debug/Release 构建或 UI 异常注入，待目标环境复测。此项不是测试通过声明。
