@@ -3,6 +3,8 @@
 #include "AdventureSession.h"
 #include "cocos2d.h"
 
+#include <string>
+
 class RewardScene : public cocos2d::Scene {
 public:
     static RewardScene* createScene(std::shared_ptr<AdventureSession> session);

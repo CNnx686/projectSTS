@@ -32,7 +32,7 @@ bool RewardScene::init(std::shared_ptr<AdventureSession> session)
     const auto center = MenuUI::center();
     MenuUI::addLabel(*this, u8"战斗奖励", 40.f, center + Vec2(0.f, 224.f));
     feedback_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -133.f));
-    retryMap_ = MenuUI::addButton(*this, u8"重试返回地图", center + Vec2(0.f, -213.f));
+    retryMap_ = MenuUI::addButton(*this, u8"重试返回地图", center + Vec2(0.f, -278.f));
     retryMap_->setVisible(false);
     retryMap_->addClickEventListener([this](Ref*) { openMap(); });
 
