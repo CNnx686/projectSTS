@@ -216,28 +216,57 @@ void MapScene::openNode()
     {
         return;
     }
-    switch (session_->run.phase())
+    try
     {
-    case sts::Phase::Battle:
-        openBattle();
-        break;
-    case sts::Phase::Rest:
-        if (auto rest = RestScene::createScene(session_))
+        switch (session_->run.phase())
         {
-            opening_ = true;
-            Director::getInstance()->replaceScene(rest);
+        case sts::Phase::Battle:
+            openBattle();
+            break;
+        case sts::Phase::Rest:
+            if (auto rest = RestScene::createScene(session_))
+            {
+                opening_ = true;
+                Director::getInstance()->replaceScene(rest);
+            }
+            else
+            {
+                feedback_->setString(u8"无法打开篝火。");
+                retry_->setVisible(true);
+            }
+            break;
+        case sts::Phase::Chest:
+            showChest();
+            break;
+        default:
+            break;
         }
-        else
+    }
+    catch (const std::exception& error)
+    {
+        // Scene construction can fail after a node has already been entered.
+        // Keep the map usable so the same node can be opened again.
+        if (overlay_)
         {
-            feedback_->setString(u8"无法打开篝火。");
-            retry_->setVisible(true);
+            overlay_->removeFromParent();
+            overlay_ = nullptr;
         }
-        break;
-    case sts::Phase::Chest:
-        showChest();
-        break;
-    default:
-        break;
+        chestFeedback_ = nullptr;
+        opening_ = false;
+        retry_->setVisible(true);
+        feedback_->setString(std::string(u8"无法打开当前节点：") + error.what());
+    }
+    catch (...)
+    {
+        if (overlay_)
+        {
+            overlay_->removeFromParent();
+            overlay_ = nullptr;
+        }
+        chestFeedback_ = nullptr;
+        opening_ = false;
+        retry_->setVisible(true);
+        feedback_->setString(u8"无法打开当前节点，请重试或返回主菜单。");
     }
 }
 
