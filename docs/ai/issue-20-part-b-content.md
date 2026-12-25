@@ -333,3 +333,12 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - 修正 ResultScene 的存档清理时机：此前 `init()` 构建结果页时就调用 `onReturn`，可能在玩家尚未离开结果页时提前清除结束对局存档；现在改为用户点击“返回主菜单”时才执行。清理失败或抛出标准/未知异常时保留结果页并显示错误，允许用户重试。
 - 加固 BattleScene::createCoopScene：校验 localSlot 必须为 0 或 1；捕获联机战斗场景准备阶段（数据适配器创建、初始 Started notice 校验、后续 notice 应用和渲染）中的异常，返回空指针交由 LobbyScene 既有失败离开流程处理，避免异常从 Cocos update 回调逃逸。
 - **验证状态：**已完成远端源码差异复核；未执行 Windows/MSVC 编译、Cocos Debug/Release、结果页存档故障注入或 TCP 双进程/双机联机测试，待目标环境复测。
+
+
+## 2026-12-25：联机运行期通知与场景转场异常隔离
+
+- `BattleScene::update()` 现在分别保护网络 `poll()` 和后续通知应用/重绘；发生异常时停止战斗相关调度、清理特效并退出到大厅错误遮罩，避免 Cocos 帧调度回调被异常穿透。
+- `BattleScene::completeBattle()` 对完成回调（创建并切换回联机大厅）增加异常隔离；转场准备失败时恢复结果页交互并提示重试，不让定时结算回调直接终止程序。
+- `LobbyScene::update()` 保护轮询异常；`openBattle()` 防止重复转场，并把战斗场景准备/Director 替换失败收敛到大厅退出恢复路径。
+- `LobbyScene::updateControls()` 对本地玩家槽位增加双边界校验，非法槽位不再访问固定长度数组，并禁用准备操作、显示恢复提示。
+- **验证状态：**已推送并逐段复核改动；未运行 Windows/MSVC、Cocos Debug/Release、异常注入或 TCP 双进程/双机联机测试，待目标环境复测。
