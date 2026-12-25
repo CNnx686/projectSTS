@@ -272,3 +272,10 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - `PartBContentTest` 增加非法 roarFallback 和带多余伤害字段的 burrow 意图负向用例。
 - 提交：`19ce8fa162fc43a042b2a4593e13be70dacbde29`、`6f0373fd95ab16df42245a4b2f3557531cbfde88`、`6aafaef8485f64bd414e514d04e7d04bdb4084f6`。
 - **验证状态：**已完成远端源码复核和差异检查；未执行 Windows/MSVC 编译、B 测试或 Cocos UI 故障注入，均待当前 HEAD 复测。
+
+
+## 2026-12-25：结算提交与地图转场的二次保护
+
+- 宝箱：将显示文案预构造移到 `takeRelic/skipChest` 之前；只有操作成功后才移动写入 `chestResult_`。若文案构造失败，宝箱仍保持未结算，可安全重试；若存档步骤抛出异常，已提交结果仍可继续返回地图，不会重复领取。
+- 奖励：在执行 `chooseReward/skipReward` 前预构造结算文案；成功后移动提交文案，并捕获存档异常。避免奖励已提交后因后续字符串构造异常导致 `resolving_` 永久锁定。
+- 提交：`5d52d2a1584f1d6482c872dbf7c981e6b53b58cd`。尚未执行 Windows/MSVC 或 UI 故障注入测试，待复测。
