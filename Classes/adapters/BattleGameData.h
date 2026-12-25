@@ -82,6 +82,7 @@ public:
                 const auto c = source_->coreCard(id);
                 const auto display = source_->card(id);
                 if (!c || !display || c->id != id || display->id != id ||
+                    (display->pool != "common" && display->pool != it->id) ||
                     c->cost != display->cost || !supported(*c) ||
                     !sameTypeAndTarget(*c, *display))
                     return {Error::BadCard, "卡牌不存在、显示与结算不一致或效果暂不支持：" + id};

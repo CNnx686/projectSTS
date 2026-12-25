@@ -423,6 +423,30 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
             bad.deck->push_back("ghost_card_999");
             expectIncompatibleWithoutMutation(bad);
         }
+        // A card exclusive to another character is not a valid deck entry.
+        // The same ownership rule applies to reward appearance history.
+        {
+            std::string foreignExclusive;
+            for (const auto& other : mock->characters()) {
+                if (other.id == defaultChar.id) continue;
+                const auto pools = mock->rewardPools(other.id);
+                if (!pools.exclusive.empty()) {
+                    foreignExclusive = pools.exclusive.front();
+                    break;
+                }
+            }
+            CHECK_TRUE(!foreignExclusive.empty());
+            if (!foreignExclusive.empty()) {
+                auto badDeck = baseline;
+                badDeck.deck = defaultChar.deck;
+                badDeck.deck->push_back(foreignExclusive);
+                expectIncompatibleWithoutMutation(badDeck);
+
+                auto badHistory = baseline;
+                badHistory.rewardAppearCount[foreignExclusive] = 1;
+                expectIncompatibleWithoutMutation(badHistory);
+            }
+        }
         // Unknown relic: do not restore a partially truncated relic inventory.
         {
             auto bad = baseline;

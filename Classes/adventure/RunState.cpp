@@ -207,7 +207,9 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     auto deck = saved.deck.value_or(character.deck);
     if (saved.deck && deck.size() < 5) return SaveStatus::Corrupt;
     for (const auto& id : deck) {
-        if (!data_.card(id)) return SaveStatus::Incompatible;
+        const auto card = data_.card(id);
+        if (!card || (card->pool != "common" && card->pool != saved.character))
+            return SaveStatus::Incompatible;
     }
 
     auto relics = saved.relics.value_or(character.relics);
@@ -221,7 +223,9 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
 
     Counts counts;
     for (const auto& entry : saved.rewardAppearCount) {
-        if (!data_.card(entry.first)) return SaveStatus::Incompatible;
+        const auto card = data_.card(entry.first);
+        if (!card || (card->pool != "common" && card->pool != saved.character))
+            return SaveStatus::Incompatible;
         counts.insert(entry);
     }
 
