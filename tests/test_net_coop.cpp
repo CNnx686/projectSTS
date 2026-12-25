@@ -1441,6 +1441,40 @@ void testN11_TickExceptionClosesSession() {
 // ===========================================================================
 // N12 (A clock failure during join rolls back the connecting transport)
 // ===========================================================================
+void testN13_BackwardsClockClosesSession() {
+    net::TcpServer fakeHost;
+    CHECK_TRUE(fakeHost.listen(0));
+    if (fakeHost.port() == 0) return;
+
+    CoopCatalog catalog;
+    int clockCalls = 0;
+    net::CoopSession session(catalog, [&clockCalls]() -> std::uint64_t {
+        return clockCalls++ == 0 ? 100 : 99;
+    });
+    CHECK_EQ(session.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+
+    std::vector<net::CoopNotice> notices;
+    bool escaped = false;
+    try {
+        notices = session.poll();
+    } catch (...) {
+        escaped = true;
+    }
+    CHECK_FALSE(escaped);
+    CHECK_EQ(session.room().phase, net::RoomPhase::Offline);
+    CHECK_FALSE(session.room().peerConnected);
+    bool disconnected = false;
+    for (const auto& notice : notices) {
+        if (notice.kind == net::Notice::Disconnected) {
+            disconnected = true;
+            CHECK_EQ(notice.result.code, sts::Error::BadResult);
+        }
+    }
+    CHECK_TRUE(disconnected);
+    session.leave();
+    fakeHost.close();
+}
+
 void testN12_JoinClockExceptionRollsBack() {
     net::TcpServer fakeHost;
     CHECK_TRUE(fakeHost.listen(0));
@@ -1480,4 +1514,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N10", "session rehost/rejoin after unexpected peer disconnect without stale state", &testN10_RehostAfterUnexpectedDisconnect, "N");
     sts_test::registerTest("N11", "unexpected tick exception closes session and emits disconnect notice", &testN11_TickExceptionClosesSession, "N");
     sts_test::registerTest("N12", "clock exception during join rolls back connecting transport", &testN12_JoinClockExceptionRollsBack, "N");
+    sts_test::registerTest("N13", "backwards injected clock closes session before unsigned elapsed-time underflow", &testN13_BackwardsClockClosesSession, "N");
 }

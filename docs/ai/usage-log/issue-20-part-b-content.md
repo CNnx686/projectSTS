@@ -273,3 +273,11 @@
 - 新增 N12：使用真实 TCP loopback listener 和抛异常的 Clock，验证 join 返回失败、Session 回到 Offline、后续 leave() 可重复调用。
 - 同时整理 tick() 的函数/Impl 结束括号格式，便于后续编译审查。
 - **验证状态：**源码级核查完成；N11/N12 仍待 Windows/MSVC 编译运行。
+
+
+## 2026-12-25：单调时钟回退防护
+
+- `CoopSession::tick()` 在计算超时与心跳间隔前验证当前时钟不早于 `lastRx` / `lastPing`，避免 `uint64_t` 无符号减法下溢把时钟回退误判为巨大经过时间。
+- 时钟回退作为运行期时钟故障抛入既有异常边界，统一触发 `Disconnected`、关闭 transport 并复位房间状态。
+- 新增 N13：使用真实 TCP loopback listener，注入 join 初始化读数 100、首次 poll 读数 99，验证异常不向调用方泄漏、Session 回到 Offline 并产生断线通知。
+- **验证状态：**源码与测试已修改，尚未在 Windows/MSVC 环境编译运行；N11–N13 均待复测。

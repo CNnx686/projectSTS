@@ -433,6 +433,11 @@ struct CoopSession::Impl {
             std::vector<Message> incoming;
             const Link link = room.isHost ? server.poll(incoming) : client.poll(incoming);
             const U64 now = clock();
+            // Clock is contractually monotonic. Guard before unsigned subtraction:
+            // a regressing injected/platform clock must close the session, not
+            // turn elapsed-time checks into a huge wrapped duration.
+            if (now < lastRx || now < lastPing)
+                throw std::runtime_error("Session clock moved backwards");
             if (link == Link::Connected && !connected) {
                 lastRx = lastPing = now; connected = true;
                 if (!room.isHost && !send(Msg::Hello,{"Player 2"})) return;
