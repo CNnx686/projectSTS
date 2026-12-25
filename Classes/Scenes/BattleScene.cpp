@@ -725,13 +725,25 @@ void BattleScene::completeBattle()
     finished_ = true;
     if (onComplete_)
     {
-        const auto completed = onComplete_(*outcome);
-        if (completed.code == sts::Error::Ok)
+        try
         {
-            return;
+            const auto completed = onComplete_(*outcome);
+            if (completed.code == sts::Error::Ok)
+            {
+                return;
+            }
+            finished_ = false;
+            message_ = completed.message;
         }
-        finished_ = false;
-        message_ = completed.message;
+        catch (...)
+        {
+            // Returning to the lobby constructs and replaces another Cocos
+            // scene. Keep the completed battle visible if that transition
+            // cannot be prepared; the player can retry instead of escaping
+            // the scheduled completion callback.
+            finished_ = false;
+            message_ = u8"返回联机大厅失败，请重试。";
+        }
     }
     else
     {

@@ -214,7 +214,17 @@ void LobbyScene::update(float)
     {
         return;
     }
-    const auto notices = room_->connection.poll();
+    std::vector<sts::net::CoopNotice> notices;
+    try
+    {
+        notices = room_->connection.poll();
+    }
+    catch (...)
+    {
+        transitioning_ = true;
+        leaveWithMessage(*this, room_, u8"读取房间状态失败，请重新加入房间。");
+        return;
+    }
     for (const auto& notice : notices)
     {
         using Notice = sts::net::Notice;
@@ -275,14 +285,24 @@ void LobbyScene::leaveWithMessage(Scene& scene, std::shared_ptr<Room> room, cons
 
 void LobbyScene::openBattle(const std::vector<sts::net::CoopNotice>& notices)
 {
-    if (auto scene = BattleScene::createCoopScene(room_, notices))
+    if (transitioning_)
     {
-        transitioning_ = true;
-        Director::getInstance()->replaceScene(scene);
+        return;
     }
-    else
+
+    transitioning_ = true;
+    try
     {
-        transitioning_ = true;
-        leaveWithMessage(*this, room_, u8"无法打开联机战斗。");
+        if (auto scene = BattleScene::createCoopScene(room_, notices))
+        {
+            Director::getInstance()->replaceScene(scene);
+            return;
+        }
     }
+    catch (...)
+    {
+        // Scene preparation and Director replacement are both part of the
+        // transition. If either fails, keep the lobby as the recovery screen.
+    }
+    leaveWithMessage(*this, room_, u8"无法打开联机战斗，请重新加入房间。");
 }
