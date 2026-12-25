@@ -1015,10 +1015,8 @@ void testN8_GuestGapPayloadMustBeEmpty() {
         for (int i = 0; i < 500; ++i) {
             fakeHost.poll(hostIncoming);
             guest.poll();
-            if (fakeHost.port() != 0) {
-                for (const auto& message : hostIncoming) {
-                    if (message.type == net::Msg::Hello) accepted = true;
-                }
+            for (const auto& message : hostIncoming) {
+                if (message.type == net::Msg::Hello) accepted = true;
             }
             if (accepted) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -1052,46 +1050,63 @@ void testN8_GuestGapPayloadMustBeEmpty() {
             "0", "3", "1", "0", "0", ""
         };
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
+        CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"77", "1", "0"}}));
 
-        std::vector<std::string> events{"77", "1", includeInvalidEvent ? "1" : "0"};
+        bool sawStarted = false;
+        for (int i = 0; i < 500 && !sawStarted; ++i) {
+            fakeHost.poll(hostIncoming);
+            const auto notices = guest.poll();
+            for (const auto& notice : notices) {
+                if (notice.kind == net::Notice::Started) sawStarted = true;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(sawStarted);
+        CHECK_TRUE(guest.snapshot().has_value());
+        if (!sawStarted || !guest.snapshot()) return;
+        CHECK_EQ(guest.snapshot()->revision, 1u);
+
+        // A later snapshot jumps from revision 1 to 3 and therefore requires
+        // gap=true. The snapshot itself is complete and must replace revision 1.
+        snapshot[1] = "3";
+        CHECK_TRUE(fakeHost.send({net::Msg::Snapshot, snapshot}));
+        std::vector<std::string> events{"77", "3", includeInvalidEvent ? "1" : "0"};
         if (includeInvalidEvent) {
             events.insert(events.end(), {"damage", "2", "0", "1", "0", ""});
         }
-        events.push_back("1"); // gap=true: the batch must be empty.
+        events.push_back("1");
         CHECK_TRUE(fakeHost.send({net::Msg::EventList, events}));
 
-        bool sawStarted = false;
-        bool sawDisconnected = false;
         bool sawUpdatedGap = false;
+        bool sawDisconnected = false;
         for (int i = 0; i < 500; ++i) {
             fakeHost.poll(hostIncoming);
             const auto notices = guest.poll();
             for (const auto& notice : notices) {
-                if (notice.kind == net::Notice::Started) {
-                    sawStarted = true;
+                if (notice.kind == net::Notice::Updated) {
                     sawUpdatedGap = notice.gap && notice.events.empty() &&
                                     notice.snapshot != nullptr;
                 }
                 if (notice.kind == net::Notice::Disconnected) sawDisconnected = true;
             }
-            if (guest.room().phase == net::RoomPhase::Offline) break;
-            if (sawStarted) break;
+            if (guest.room().phase == net::RoomPhase::Offline || sawUpdatedGap) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 
         if (includeInvalidEvent) {
-            CHECK_FALSE(sawStarted);
+            CHECK_FALSE(sawUpdatedGap);
             CHECK_TRUE(sawDisconnected);
             CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
-            CHECK_FALSE(guest.snapshot().has_value());
+            // A malformed replacement must not overwrite the last good snapshot.
+            CHECK_TRUE(guest.snapshot().has_value());
+            if (guest.snapshot()) CHECK_EQ(guest.snapshot()->revision, 1u);
         } else {
-            CHECK_TRUE(sawStarted);
             CHECK_TRUE(sawUpdatedGap);
             CHECK_EQ(guest.room().phase, net::RoomPhase::Battle);
             CHECK_TRUE(guest.snapshot().has_value());
             if (guest.snapshot()) {
                 CHECK_EQ(guest.snapshot()->battleId, 77u);
-                CHECK_EQ(guest.snapshot()->revision, 1u);
+                CHECK_EQ(guest.snapshot()->revision, 3u);
             }
         }
         guest.leave();
@@ -1099,7 +1114,7 @@ void testN8_GuestGapPayloadMustBeEmpty() {
     };
 
     runCase(false); // Empty gap batch: accept snapshot replacement.
-    runCase(true);  // Non-empty gap batch: reject before publishing state.
+    runCase(true);  // Non-empty gap batch: reject and preserve last good snapshot.
 }
 
 // ===========================================================================
