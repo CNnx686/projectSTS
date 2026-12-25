@@ -57,7 +57,7 @@ private:
     }
     static bool validWireIntent(const ::CoreEnemyIntent& i) {
         const bool signedStrength = i.kind == ::CoreIntentKind::Debuff && i.status == ::StatusType::Strength;
-        return i.damage >= 0 && i.damage <= wireCap && i.hits >= 0 && i.hits <= 16 &&
+        return i.damage >= 0 && i.damage <= wireCap && i.hits >= 0 && i.hits <= 100 &&
                i.block >= 0 && i.block <= wireCap && i.shieldLoss >= 0 && i.shieldLoss <= wireCap &&
                i.stacks >= (signedStrength ? -wireCap : 0) && i.stacks <= wireCap;
     }

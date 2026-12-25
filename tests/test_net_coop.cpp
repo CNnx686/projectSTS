@@ -372,7 +372,7 @@ void testN1_LoopbackSameCharStartAndEnemyHpScaling() {
             {17, "Slime17", {{sts::IntentKind::Attack, 3, 2, 0, 0, {}}}},
             {18, "Slime18", {{sts::IntentKind::Attack, 3, 2, 0, 0, {}}}},
             {24, "Slime24", {{sts::IntentKind::Attack, 4, 1, 0, 0, {}}}},
-            {40, "Elite40", {{sts::IntentKind::Attack, 6, 1, 0, 0, {}}}}
+            {40, "Elite40", {{sts::IntentKind::Attack, 6, 100, 0, 0, {}}}}
         };
 
         const std::uint32_t seed = 20261215u;
@@ -400,9 +400,26 @@ void testN1_LoopbackSameCharStartAndEnemyHpScaling() {
             CHECK_EQ(hSnap->enemies[2].maxHp, 44);
             CHECK_EQ(hSnap->enemies[3].hp, 72);
             CHECK_EQ(hSnap->enemies[3].maxHp, 72);
+            CHECK_TRUE(hSnap->enemies[3].intent.has_value());
+            CHECK_TRUE(gSnap->enemies[3].intent.has_value());
+            if (hSnap->enemies[3].intent && gSnap->enemies[3].intent) {
+                CHECK_EQ(hSnap->enemies[3].intent->hits, 100);
+                CHECK_EQ(gSnap->enemies[3].intent->hits, 100);
+            }
         }
         CHECK_TRUE(pair.findNotice(pair.hostNotices, net::Notice::Started, 1u) != nullptr);
         CHECK_TRUE(pair.findNotice(pair.guestNotices, net::Notice::Started, 1u) != nullptr);
+    }
+
+    // Part A2: The upper supported multi-hit boundary must survive the wire.
+    {
+        CoopPair pair;
+        CHECK_TRUE(pair.connectAndReady("hayek", "hayek"));
+        net::CoopEncounter enc;
+        enc.pattern = {{sts::IntentKind::Attack, 1, 101, 0, 0, {}}};
+        CHECK_EQ(pair.host.startBattle(100u, enc).code, sts::Error::BadResult);
+        CHECK_FALSE(pair.host.snapshot().has_value());
+        CHECK_EQ(pair.host.room().phase, net::RoomPhase::Lobby);
     }
 
     // Part B: Legacy single-enemy Boss HP scaling 120 -> 216
