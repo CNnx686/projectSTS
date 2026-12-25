@@ -1436,6 +1436,35 @@ void testN11_TickExceptionClosesSession() {
     CHECK_EQ(session.room().phase, net::RoomPhase::Offline);
 }
 
+
+ 
+// ===========================================================================
+// N12 (A clock failure during join rolls back the connecting transport)
+// ===========================================================================
+void testN12_JoinClockExceptionRollsBack() {
+    net::TcpServer fakeHost;
+    CHECK_TRUE(fakeHost.listen(0));
+    if (fakeHost.port() == 0) return;
+
+    CoopCatalog catalog;
+    net::CoopSession session(catalog, []() -> std::uint64_t {
+        throw std::runtime_error("injected join clock failure");
+    });
+    sts::Result result;
+    bool escaped = false;
+    try {
+        result = session.join("127.0.0.1", fakeHost.port());
+    } catch (...) {
+        escaped = true;
+    }
+    CHECK_FALSE(escaped);
+    CHECK_EQ(result.code, sts::Error::BadResult);
+    CHECK_EQ(session.room().phase, net::RoomPhase::Offline);
+    CHECK_FALSE(session.room().peerConnected);
+    session.leave();
+    fakeHost.close();
+}
+
 }  // namespace
 
 void registerNetCoopTests() {
@@ -1450,4 +1479,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N9", "session rehost/rejoin after leave without stale battle/lobby state", &testN9_RehostAndRejoinAfterLeave, "N");
     sts_test::registerTest("N10", "session rehost/rejoin after unexpected peer disconnect without stale state", &testN10_RehostAfterUnexpectedDisconnect, "N");
     sts_test::registerTest("N11", "unexpected tick exception closes session and emits disconnect notice", &testN11_TickExceptionClosesSession, "N");
+    sts_test::registerTest("N12", "clock exception during join rolls back connecting transport", &testN12_JoinClockExceptionRollsBack, "N");
 }

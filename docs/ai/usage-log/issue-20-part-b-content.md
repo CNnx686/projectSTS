@@ -264,3 +264,12 @@
 - 新增 N11：注入一个会抛出 `std::runtime_error` 的 Clock，确认 `poll()` 不向调用方泄漏异常、Session 回到 Offline、产生 Disconnected 通知，且后续 leave() 幂等。
 - `BattleScene` 的结算按钮在完成回调失败后明确显示“重试返回大厅”或“重试结算”；重试仍调用原完成路径，成功后清除失败标记。失败路径保留结果页面和交互入口。
 - **验证状态：**已完成远端源码修改和静态差异核查；N11 尚未编译/运行，Cocos 按钮文案及失败重试需在 Win32 前台实测。不可视为测试通过。
+
+
+## 2026-12-25：Join 初始化异常回滚
+
+- 进一步检查发现注入时钟不仅在 tick() 中调用，也在 `CoopSession::join()` 建立 Connecting 状态后立即调用；若时钟抛异常，原实现会让异常逸出并遗留已打开的 client transport。
+- `join()` 现对初始化时钟读取增加回滚：关闭底层 client、恢复 Offline 并返回 `BadResult`，不向调用方泄漏异常。
+- 新增 N12：使用真实 TCP loopback listener 和抛异常的 Clock，验证 join 返回失败、Session 回到 Offline、后续 leave() 可重复调用。
+- 同时整理 tick() 的函数/Impl 结束括号格式，便于后续编译审查。
+- **验证状态：**源码级核查完成；N11/N12 仍待 Windows/MSVC 编译运行。

@@ -466,7 +466,8 @@ struct CoopSession::Impl {
         } catch (...) {
             lost(Notice::Disconnected,"Session update failed");
         }
-    }};
+    }
+};
 
 CoopSession::CoopSession(const GameData& data,Clock clock,U64 timeoutMs)
     : impl_(std::make_unique<Impl>(data,std::move(clock),timeoutMs)) {}
@@ -481,7 +482,13 @@ Result CoopSession::join(const std::string& ipv4,std::uint16_t port) {
     leave(); auto& s = *impl_;
     if (!s.client.connect(ipv4,port)) return fail(Error::BadResult,"Cannot connect");
     s.room.localSlot = 1; s.room.port = port; s.room.phase = RoomPhase::Connecting;
-    s.lastRx = s.lastPing = s.clock(); return {};
+    try {
+        s.lastRx = s.lastPing = s.clock();
+    } catch (...) {
+        s.close();
+        return fail(Error::BadResult,"Session initialization failed");
+    }
+    return {};
 }
 Result CoopSession::selectCharacter(const std::string& id) {
     auto& s = *impl_;
