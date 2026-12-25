@@ -1397,7 +1397,7 @@ void testN10_RehostAfterUnexpectedDisconnect() {
         return pair.host.room().ready[0] && pair.host.room().ready[1] &&
             pair.guest.room().ready[0] && pair.guest.room().ready[1];
     }));
-    std::cout << "Co-op session rehost/rejoin after unexpected disconnect PASS\\n";
+    std::cout << "Co-op session rehost/rejoin after unexpected disconnect PASS\n";
 }
 
 }  // namespace
