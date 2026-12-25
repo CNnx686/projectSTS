@@ -448,21 +448,50 @@ void BattleScene::update(float)
     {
         return;
     }
-    const auto notices = coop_->room->connection.poll();
+
+    const auto leaveBattle = [this](const std::string& message) {
+        disconnected_ = true;
+        unschedule("battle-complete");
+        unschedule("battle-render");
+        if (effects_)
+        {
+            effects_->removeAllChildren();
+        }
+        LobbyScene::leaveWithMessage(*this, coop_->room, message);
+    };
+
+    std::vector<sts::net::CoopNotice> notices;
+    try
+    {
+        notices = coop_->room->connection.poll();
+    }
+    catch (...)
+    {
+        leaveBattle(u8"读取联机状态失败，已退出本场战斗。");
+        return;
+    }
+
     using Notice = sts::net::Notice;
     for (const auto& notice : notices)
     {
         if (notice.kind == Notice::Timeout || notice.kind == Notice::Disconnected)
         {
-            disconnected_ = true;
-            unschedule("battle-complete");
-            unschedule("battle-render");
-            effects_->removeAllChildren();
-            LobbyScene::leaveWithMessage(*this, coop_->room,
-                notice.kind == Notice::Timeout ? u8"对方连接超时。" : u8"与队友的连接已断开。");
+            leaveBattle(notice.kind == Notice::Timeout ? u8"对方连接超时。" : u8"与队友的连接已断开。");
             return;
         }
-        applyNotice(notice);
+
+        try
+        {
+            applyNotice(notice);
+        }
+        catch (...)
+        {
+            // Rendering a received revision may allocate Cocos nodes. Never
+            // let a malformed/incomplete view or allocation failure escape
+            // the scheduler callback and terminate the application.
+            leaveBattle(u8"处理联机战斗数据失败，已退出本场战斗。");
+            return;
+        }
     }
 }
 

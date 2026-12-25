@@ -154,8 +154,11 @@ void LobbyScene::updateControls()
     const auto offline = state.phase == Phase::Offline;
     const auto inLobby = state.phase == Phase::Lobby;
     const auto local = state.localSlot;
-    const bool selected = local >= 0 && !state.characters.at(local).empty();
-    const bool ready = local >= 0 && state.ready.at(local);
+    const bool localValid = local >= 0 &&
+        static_cast<std::size_t>(local) < state.characters.size() &&
+        static_cast<std::size_t>(local) < state.ready.size();
+    const bool selected = localValid && !state.characters[local].empty();
+    const bool ready = localValid && state.ready[local];
 
     host_->setEnabled(offline);
     join_->setEnabled(offline);
@@ -182,12 +185,16 @@ void LobbyScene::updateControls()
     }
     for (auto& entry : characters_)
     {
-        const bool active = inLobby && local >= 0;
+        const bool active = inLobby && localValid;
         entry.second->setEnabled(active && !ready);
         entry.second->setTitleText((active && state.characters[local] == entry.first ? u8"✓ " : u8"")
             + characterName(*room_->catalog, entry.first));
     }
-    ready_->setEnabled(inLobby && selected && state.peerConnected);
+    if (inLobby && !localValid)
+    {
+        feedback_->setString(u8"房间玩家槽位无效，请退出后重新加入。");
+    }
+    ready_->setEnabled(inLobby && localValid && selected && state.peerConnected);
     ready_->setTitleText(ready ? u8"取消准备" : u8"准备");
     start_->setVisible(inLobby && state.isHost);
     start_->setEnabled(inLobby && state.isHost && state.peerConnected &&
