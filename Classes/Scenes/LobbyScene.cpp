@@ -28,15 +28,25 @@ std::string characterName(const sts::GameData& catalog, const std::string& id)
 LobbyScene* LobbyScene::createScene(std::shared_ptr<Room> room)
 {
     auto scene = new LobbyScene();
-    if (!scene->init(std::move(room)))
+    try
     {
+        if (!scene->init(std::move(room)))
+        {
+            delete scene;
+            return nullptr;
+        }
+    }
+    catch (...)
+    {
+        // init() can allocate child nodes before a later operation throws.
+        // Release the partially initialized scene, then preserve the caller's
+        // existing exception/recovery path.
         delete scene;
-        return nullptr;
+        throw;
     }
     scene->autorelease();
     return scene;
 }
-
 bool LobbyScene::init(std::shared_ptr<Room> room)
 {
     if (!Scene::init())

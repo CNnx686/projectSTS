@@ -57,16 +57,25 @@ const char* saveStatusMessage(sts::SaveStatus status)
 MainMenuScene* MainMenuScene::createScene(Action newGame, Action continueGame, Action openLobby)
 {
     auto scene = new MainMenuScene();
-    if (!scene->init(std::move(newGame), std::move(continueGame), std::move(openLobby)))
+    try
     {
-        delete scene;
-        return nullptr;
+        if (!scene->init(std::move(newGame), std::move(continueGame), std::move(openLobby)))
+        {
+            delete scene;
+            return nullptr;
+        }
     }
-
+    catch (...)
+    {
+        // init() can allocate child nodes before a later operation throws.
+        // Release the partially initialized scene, then preserve the caller's
+        // existing exception/recovery path.
+        delete scene;
+        throw;
+    }
     scene->autorelease();
     return scene;
 }
-
 bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby)
 {
     if (!Scene::init())

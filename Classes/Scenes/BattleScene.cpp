@@ -212,15 +212,25 @@ private:
 BattleScene* BattleScene::createScene(std::shared_ptr<sts::GameData> data, Complete onComplete)
 {
     auto scene = new BattleScene();
-    if (!scene->init(std::move(data), std::move(onComplete)))
+    try
     {
+        if (!scene->init(std::move(data), std::move(onComplete)))
+        {
+            delete scene;
+            return nullptr;
+        }
+    }
+    catch (...)
+    {
+        // init() can allocate child nodes before a later operation throws.
+        // Release the partially initialized scene, then preserve the caller's
+        // existing exception/recovery path.
         delete scene;
-        return nullptr;
+        throw;
     }
     scene->autorelease();
     return scene;
 }
-
 BattleScene* BattleScene::createCoopScene(std::shared_ptr<LobbyScene::Room> room,
     const std::vector<sts::net::CoopNotice>& initialNotices)
 {

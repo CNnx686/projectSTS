@@ -9,15 +9,25 @@ using namespace cocos2d;
 ResultScene* ResultScene::createScene(const Summary& summary, ReturnToMenu onReturn)
 {
     auto scene = new ResultScene();
-    if (!scene->init(summary, std::move(onReturn)))
+    try
     {
+        if (!scene->init(summary, std::move(onReturn)))
+        {
+            delete scene;
+            return nullptr;
+        }
+    }
+    catch (...)
+    {
+        // init() can allocate child nodes before a later operation throws.
+        // Release the partially initialized scene, then preserve the caller's
+        // existing exception/recovery path.
         delete scene;
-        return nullptr;
+        throw;
     }
     scene->autorelease();
     return scene;
 }
-
 bool ResultScene::init(const Summary& summary, ReturnToMenu onReturn)
 {
     if (!Scene::init())
