@@ -149,3 +149,9 @@
 - 修复宝箱结算成功但地图场景创建失败时，遮罩未关闭导致重试按钮被遮挡、且原回调无法在 `MapSelect` 阶段重建地图的问题。
 - 重试时复用已记录的 `chestResult_`，不重复领取/跳过宝箱；新增 `retryMapAfterChest()` 并恢复失败后的按钮状态。
 - 提交 `249bfc5b00785359fe9e384dc46bd320321861e2`。仅源码检查与远端提交，尚未运行 Windows/MSVC、Cocos Win32 或 UI 故障注入测试。
+
+
+## 2026-12-25：RewardScene 返回地图异常保护
+
+- `RewardScene::openMap()` 对地图创建/切换增加标准异常与未知异常捕获，失败后恢复“重试返回地图”按钮；不会重复领取或跳过奖励。
+- 提交 `bdc75f12fd08c520c73ef8bf1e1fbf0d83d3846e`。仅源码检查和提交，未执行 Windows/MSVC、Cocos Win32 或 UI 故障注入测试。
