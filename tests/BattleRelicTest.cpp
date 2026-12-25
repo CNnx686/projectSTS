@@ -20,6 +20,16 @@ void next(Battle& b, int p = 0) {
     assert(b.endTurn(p) == PlayCardResult::Success);
     assert(b.resolveEnemyTurn());
 }
+
+const RelicDefinition* findRelicFixture(const void* context, const std::string& id) {
+    const auto* definition = static_cast<const RelicDefinition*>(context);
+    if (!definition) return nullptr;
+    if (id == definition->id ||
+        std::find(definition->aliases.begin(), definition->aliases.end(), id) != definition->aliases.end())
+        return definition;
+    return nullptr;
+}
+
 int main() {
     const auto strike = makeCard("strike", CardType::Attack, TargetType::Enemy, EffectKind::Damage, 6);
     const auto multi = makeCard("multi", CardType::Attack, TargetType::Enemy, EffectKind::Damage, 4, 2);
@@ -88,6 +98,28 @@ int main() {
         next(b);
         assert(b.getPlayer(0).unit.getBlock()==0);
         assert(!b.addRelic(0,"star_poker")); std::cout<<"Iron wall literal start order PASS\n";
+    }
+    {
+        // Exercise the production JSON-backed DataRelic path, not only the
+        // legacy fallback factory used by isolated A tests.
+        RelicDefinition definition;
+        definition.id = "relic_iron_wall";
+        definition.name = "Iron Wall";
+        definition.trigger = RelicTrigger::BattleStart;
+        definition.effect = RelicEffectKind::Block;
+        definition.value = 6;
+        definition.aliases = {"iron_wall"};
+        relicDefinitionProvider() = {&definition, &findRelicFixture};
+        Battle b;
+        assert(b.addPlayer(80,{}));
+        assert(b.addRelic(0,"iron_wall"));
+        assert(b.addEnemy(std::make_unique<Combatant>(40)));
+        assert(b.startBattle());
+        assert(b.getPlayer(0).unit.getBlock()==6);
+        next(b);
+        assert(b.getPlayer(0).unit.getBlock()==0);
+        relicDefinitionProvider() = {};
+        std::cout<<"Iron wall data-backed first-turn lifecycle PASS\\n";
     }
     {
         Battle b; assert(b.addPlayer(80,{strike})); assert(b.addPlayer(65,{strike}));
