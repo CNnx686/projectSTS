@@ -205,14 +205,16 @@ SaveManager::SaveManager(std::filesystem::path file) : file_(std::move(file)) {}
 
 LoadResult SaveManager::load() const {
     if (file_.empty()) return {SaveStatus::IoError, {}};
+    // Match clearSlot(): never follow a symlink or attempt to parse a directory
+    // as a save file. The slot is an application-owned regular file.
+    std::error_code ec;
+    const auto linkStatus = fs::symlink_status(file_, ec);
+    if (ec == std::errc::no_such_file_or_directory ||
+        (!ec && linkStatus.type() == fs::file_type::not_found))
+        return {SaveStatus::Missing, {}};
+    if (ec || !fs::is_regular_file(linkStatus)) return {SaveStatus::IoError, {}};
     std::ifstream in(file_, std::ios::binary);
-    if (!in) {
-        std::error_code ec;
-        const auto status = fs::status(file_, ec);
-        if (status.type() == fs::file_type::not_found &&
-            (!ec || ec == std::errc::no_such_file_or_directory)) return {SaveStatus::Missing, {}};
-        return {SaveStatus::IoError, {}};
-    }
+    if (!in) return {SaveStatus::IoError, {}};
     std::string bytes;
     std::array<char, 8192> chunk;
     do {
@@ -232,8 +234,16 @@ SaveStatus SaveManager::save(const RunSnapshot& snapshot) const {
     if (savedAt.empty()) return SaveStatus::IoError;
     json::StringBuffer buffer;
     if (!encode(snapshot, savedAt, buffer)) return SaveStatus::Corrupt;
+    if (file_.empty()) return SaveStatus::IoError;
+    // Refuse to replace symlinks, directories, or other special slot targets.
+    std::error_code targetError;
+    const auto targetStatus = fs::symlink_status(file_, targetError);
+    if (targetError && targetError != std::errc::no_such_file_or_directory)
+        return SaveStatus::IoError;
+    if (!targetError && targetStatus.type() != fs::file_type::not_found &&
+        !fs::is_regular_file(targetStatus)) return SaveStatus::IoError;
     StagingFile staging;
-    if (file_.empty() || !staging.create(file_)) return SaveStatus::IoError;
+    if (!staging.create(file_)) return SaveStatus::IoError;
     std::ofstream out(staging.file, std::ios::binary | std::ios::trunc);
     out.write(buffer.GetString(), static_cast<std::streamsize>(buffer.GetSize()));
     out.close();

@@ -1742,6 +1742,51 @@ void testS9_ProductionCatalogRewardIdConsistency() {
     CHECK_TRUE(unknown.exclusive.empty());
 }
 
+// ===========================================================================
+// S10: Save slots must be regular files; never follow filesystem symlinks
+// ===========================================================================
+void testS10_RejectNonRegularSaveSlotTargets() {
+    TempDirGuard temp("s10");
+    sts::RunSnapshot snapshot;
+    snapshot.version = 1;
+    snapshot.character = "hayek";
+    snapshot.hp = 60;
+    snapshot.maxHp = 80;
+    snapshot.mapSeed = 7;
+    snapshot.currentNode = 1;
+    snapshot.visitedNodes = {0, 1};
+
+    const fs::path directoryPath = temp.path() / "directory-slot";
+    std::error_code ec;
+    fs::create_directory(directoryPath, ec);
+    CHECK_FALSE(static_cast<bool>(ec));
+    if (!ec) {
+        const sts::SaveManager directorySlot(directoryPath);
+        CHECK_EQ(directorySlot.load().status, sts::SaveStatus::IoError);
+        CHECK_EQ(directorySlot.save(snapshot), sts::SaveStatus::IoError);
+        CHECK_EQ(directorySlot.clearSlot(), sts::SaveStatus::IoError);
+    }
+
+#ifndef _WIN32
+    // Symlink creation is permission-gated on Windows; exercise it on POSIX,
+    // while the directory-target checks above remain cross-platform.
+    const fs::path targetPath = temp.path() / "real-save.json";
+    const fs::path linkPath = temp.path() / "linked-save.json";
+    const sts::SaveManager targetSlot(targetPath);
+    CHECK_EQ(targetSlot.save(snapshot), sts::SaveStatus::Ok);
+    fs::create_symlink(targetPath, linkPath, ec);
+    CHECK_FALSE(static_cast<bool>(ec));
+    if (!ec) {
+        const sts::SaveManager linkedSlot(linkPath);
+        CHECK_EQ(linkedSlot.load().status, sts::SaveStatus::IoError);
+        CHECK_EQ(linkedSlot.save(snapshot), sts::SaveStatus::IoError);
+        CHECK_EQ(linkedSlot.clearSlot(), sts::SaveStatus::IoError);
+        CHECK_EQ(targetSlot.load().status, sts::SaveStatus::Ok);
+        fs::remove(linkPath, ec);
+    }
+#endif
+}
+
 }  // namespace
 
 void registerSaveRestTests() {
@@ -1754,4 +1799,5 @@ void registerSaveRestTests() {
     sts_test::registerTest("S7", "BattleEvent ordered stream, shield vs damage detail, 200-cap & cursor gap", &testS7_BattleEventStreamCapAndCursorGap, "S");
     sts_test::registerTest("S8", "production JSON GameData save restore and incompatible catalog IDs are rejected atomically", &testS8_ProductionJsonCatalogRestore, "S");
     sts_test::registerTest("S9", "production catalog deck/relic/reward ID consistency and reward sampling", &testS9_ProductionCatalogRewardIdConsistency, "S");
+    sts_test::registerTest("S10", "save slot regular-file policy and symlink rejection", &testS10_RejectNonRegularSaveSlotTargets, "S");
 }
