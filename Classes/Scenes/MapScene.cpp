@@ -413,17 +413,40 @@ void MapScene::resolveChest(const sts::ChestOffer& offer, bool claim)
     }
     if (chestResult_.empty())
     {
-        const auto result = claim && offer.relic ? session_->run.takeRelic(offer.id, *offer.relic)
-            : session_->run.skipChest(offer.id);
-        if (result.code != sts::Error::Ok)
+        try
         {
-            chestFeedback_->setString(result.message);
-            return;
+            // Build all display text before committing the one-shot chest action.
+            std::string resultMessage = claim && offer.relic ?
+                u8"已领取遗物「" + session_->data->relicName(*offer.relic).value_or(*offer.relic) + u8"」。" :
+                std::string(u8"已离开宝箱。");
+            const auto result = claim && offer.relic ? session_->run.takeRelic(offer.id, *offer.relic)
+                : session_->run.skipChest(offer.id);
+            if (result.code != sts::Error::Ok)
+            {
+                chestFeedback_->setString(result.message);
+                return;
+            }
+            chestResult_ = std::move(resultMessage);
+            session_->saveCheckpoint();
         }
-        chestResult_ = claim && offer.relic ?
-            u8"已领取遗物「" + session_->data->relicName(*offer.relic).value_or(*offer.relic) + u8"」。" :
-            std::string(u8"已离开宝箱。");
-        session_->saveCheckpoint();
+        catch (const std::exception& error)
+        {
+            // If the action was not committed, keep the offer open for retry.
+            // If it was committed, chestResult_ prevents a second claim/skip.
+            if (chestResult_.empty())
+            {
+                chestFeedback_->setString(std::string(u8"宝箱操作失败：") + error.what());
+                return;
+            }
+        }
+        catch (...)
+        {
+            if (chestResult_.empty())
+            {
+                chestFeedback_->setString(u8"宝箱操作失败，请重试。");
+                return;
+            }
+        }
     }
     // The chest action is already committed. Guard the transition and keep
     // a reachable map-level retry if scene construction throws or returns null.

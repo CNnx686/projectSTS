@@ -94,22 +94,49 @@ void RewardScene::resolve(sts::OfferId id, const std::optional<sts::CardId>& car
 
     const auto before = session_->run.deck().size();
     const auto chosen = card ? session_->data->card(*card) : std::nullopt;
-    resolving_ = true;
-    const auto result = card ? session_->run.chooseReward(id, *card) : session_->run.skipReward(id);
-    if (result.code != sts::Error::Ok)
-    {
-        resolving_ = false;
-        feedback_->setString(result.message);
-        return;
-    }
-
-    session_->saveCheckpoint();
-    const auto after = std::to_string(session_->run.deck().size());
-    mapMessage_ = card
+    const auto after = std::to_string(before + (card ? 1u : 0u));
+    std::string nextMessage = card
         ? u8"已获得「" + (chosen ? chosen->name : *card) + u8"」，牌组 "
             + std::to_string(before) + u8" → " + after + u8" 张。"
         : u8"已跳过奖励，牌组保持 " + after + u8" 张。";
-    openMap();
+
+    resolving_ = true;
+    try
+    {
+        const auto result = card ? session_->run.chooseReward(id, *card) : session_->run.skipReward(id);
+        if (result.code != sts::Error::Ok)
+        {
+            resolving_ = false;
+            feedback_->setString(result.message);
+            return;
+        }
+
+        // Move the prebuilt message only after the one-shot reward is committed.
+        mapMessage_ = std::move(nextMessage);
+        try
+        {
+            session_->saveCheckpoint();
+        }
+        catch (const std::exception& error)
+        {
+            feedback_->setString(std::string(u8"奖励已结算，但存档失败：") + error.what());
+        }
+        catch (...)
+        {
+            feedback_->setString(u8"奖励已结算，但存档失败。");
+        }
+        openMap();
+    }
+    catch (const std::exception& error)
+    {
+        resolving_ = false;
+        feedback_->setString(std::string(u8"奖励结算失败：") + error.what());
+    }
+    catch (...)
+    {
+        resolving_ = false;
+        feedback_->setString(u8"奖励结算失败，请重试。");
+    }
 }
 
 void RewardScene::openMap()
