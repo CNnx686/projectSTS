@@ -5,6 +5,7 @@
 #include "Views/CardView.h"
 
 #include <utility>
+#include <exception>
 
 using namespace cocos2d;
 
@@ -117,11 +118,24 @@ void RewardScene::openMap()
     {
         return;
     }
-    if (auto map = MapScene::createScene(session_, mapMessage_))
+
+    retryMap_->setVisible(false);
+    try
     {
-        Director::getInstance()->replaceScene(map);
-        return;
+        if (auto map = MapScene::createScene(session_, mapMessage_))
+        {
+            Director::getInstance()->replaceScene(map);
+            return;
+        }
+        feedback_->setString(u8"奖励已结算，无法打开地图。可重试返回地图。");
     }
-    feedback_->setString(u8"奖励已结算，无法打开地图。可重试返回地图。");
+    catch (const std::exception& error)
+    {
+        feedback_->setString(std::string(u8"返回地图失败：") + error.what());
+    }
+    catch (...)
+    {
+        feedback_->setString(u8"奖励已结算，但返回地图失败。可重试或返回主菜单。");
+    }
     retryMap_->setVisible(true);
 }
