@@ -32,6 +32,9 @@ bool RewardScene::init(std::shared_ptr<AdventureSession> session)
     const auto center = MenuUI::center();
     MenuUI::addLabel(*this, u8"战斗奖励", 40.f, center + Vec2(0.f, 224.f));
     feedback_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -133.f));
+    retryMap_ = MenuUI::addButton(*this, u8"重试返回地图", center + Vec2(0.f, -213.f));
+    retryMap_->setVisible(false);
+    retryMap_->addClickEventListener([this](Ref*) { openMap(); });
 
     const auto offer = session_->run.currentOffer();
     if (!offer)
@@ -105,12 +108,20 @@ void RewardScene::resolve(sts::OfferId id, const std::optional<sts::CardId>& car
         ? u8"已获得「" + (chosen ? chosen->name : *card) + u8"」，牌组 "
             + std::to_string(before) + u8" → " + after + u8" 张。"
         : u8"已跳过奖励，牌组保持 " + after + u8" 张。";
-    if (auto map = MapScene::createScene(session_, message))
+    openMap();
+}
+
+void RewardScene::openMap()
+{
+    if (Director::getInstance()->getRunningScene() != this)
+    {
+        return;
+    }
+    if (auto map = MapScene::createScene(session_))
     {
         Director::getInstance()->replaceScene(map);
+        return;
     }
-    else
-    {
-        feedback_->setString(u8"奖励已结算，无法打开地图。");
-    }
+    feedback_->setString(u8"奖励已结算，无法打开地图。可重试返回地图。");
+    retryMap_->setVisible(true);
 }
