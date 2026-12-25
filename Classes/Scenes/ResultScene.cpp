@@ -2,6 +2,7 @@
 
 #include "MenuUI.h"
 
+#include <exception>
 #include <utility>
 
 using namespace cocos2d;
@@ -57,10 +58,9 @@ bool ResultScene::init(const Summary& summary, ReturnToMenu onReturn)
     relicList->setDimensions(406.f, 75.f);
     relicList->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
 
-    const auto initialError = onReturn ? onReturn() : std::string{};
-    auto feedback = MenuUI::addLabel(*this, initialError, 18.f, center + Vec2(0.f, -104.f));
+    auto feedback = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -104.f));
     auto back = MenuUI::addButton(*this, u8"返回主菜单", center + Vec2(0.f, -178.f));
-    back->addClickEventListener([this, back, feedback, done = initialError.empty(),
+    back->addClickEventListener([this, back, feedback, done = !static_cast<bool>(onReturn),
         action = std::move(onReturn)](Ref*) mutable {
         if (Director::getInstance()->getRunningScene() != this || !back->isEnabled())
         {
@@ -68,7 +68,19 @@ bool ResultScene::init(const Summary& summary, ReturnToMenu onReturn)
         }
         if (!done)
         {
-            const auto error = action();
+            std::string error;
+            try
+            {
+                error = action();
+            }
+            catch (const std::exception& exception)
+            {
+                error = std::string(u8"清理存档失败：") + exception.what();
+            }
+            catch (...)
+            {
+                error = u8"清理存档失败，请重试。";
+            }
             feedback->setString(error);
             if (!error.empty())
             {
