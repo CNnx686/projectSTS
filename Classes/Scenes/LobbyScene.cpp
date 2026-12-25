@@ -119,17 +119,33 @@ bool LobbyScene::init(std::shared_ptr<Room> room)
     ready_ = MenuUI::addButton(*this, u8"准备", center + Vec2(-133.f, -122.f));
     ready_->setContentSize({246.f, 47.f});
     ready_->addClickEventListener([this](Ref*) {
-        const auto& room = room_->connection.room();
-        if (room.localSlot >= 0)
+        const auto& state = room_->connection.room();
+        if (state.phase != sts::net::RoomPhase::Lobby ||
+            state.localSlot < 0 ||
+            static_cast<std::size_t>(state.localSlot) >= state.ready.size())
         {
-            report(room_->connection.ready(!room.ready.at(room.localSlot)));
+            feedback_->setString(u8"当前玩家槽位无效，请重新加入房间。");
+            updateControls();
+            return;
         }
+        report(room_->connection.ready(!state.ready[static_cast<std::size_t>(state.localSlot)]));
     });
 
     start_ = MenuUI::addButton(*this, u8"开始战斗", center + Vec2(133.f, -122.f));
     start_->setContentSize({246.f, 47.f});
     start_->addClickEventListener([this](Ref*) {
-        report(room_->connection.startBattle(static_cast<std::uint32_t>(std::random_device{}())));
+        if (transitioning_ || Director::getInstance()->getRunningScene() != this)
+        {
+            return;
+        }
+        try
+        {
+            report(room_->connection.startBattle(static_cast<std::uint32_t>(std::random_device{}())));
+        }
+        catch (...)
+        {
+            feedback_->setString(u8"无法生成本局随机种子，请重试。");
+        }
     });
 
     feedback_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -188.f));
