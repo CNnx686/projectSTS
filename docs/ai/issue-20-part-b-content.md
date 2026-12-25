@@ -205,3 +205,10 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 当前分支状态（2026-12-25）：`dev-partB@d2794f378620ff702675d43339b731a16b5e2ba4`，相对 `main@80068157f01147b8ff1fd5cce9afb64076c23d1f` ahead 81 / behind 0。PR #34 Open、未合并。最新 head 无对应 Actions run；本轮未执行 Windows/MSVC、Win32 Debug/Release、完整 A/B/C/D 或双机联机测试。
 
 最新追加提交 `6f717aab` 为内容加载失败时的选角/联机大厅错误页和继续游戏异常反馈；提交 `d2794f3` 更新本报告与台账。当前 head 的全部新增内容均待目标环境复测。
+
+
+## 2026-12-25：联机房间内容依赖空指针防护
+
+- 复核 `LobbyScene::Room` 构造边界时发现：公开构造函数直接解引用传入的 `GameData` shared_ptr，误传空指针会产生未定义行为。
+- 在 `LobbyScene.h` 中增加构造前校验，空内容目录明确抛出 `std::invalid_argument`，不再执行空指针解引用。
+- 提交：`395d5db0b91a6d643bbb70a0d6d432e79bbbdda5`。未执行 Windows/MSVC 编译或测试，当前状态为已提交、待复测。

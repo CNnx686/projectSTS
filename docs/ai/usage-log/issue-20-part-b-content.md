@@ -108,3 +108,9 @@
 - 更新当前 head 为 `d2794f378620ff702675d43339b731a16b5e2ba4`（相对 main ahead 81 / behind 0）。
 - 补充内容加载异常 UI 安全路径提交 `6f717aab` 的范围。
 - 当前 head 无 Actions run，未执行 Windows/MSVC 或完整 A/B/C/D 测试；所有后续提交均待复测。
+
+
+## 2026-12-25：联机房间内容依赖空指针防护
+
+- `LobbyScene::Room` 现在在初始化 `CoopSession` 前验证 `GameData` 非空；空指针输入抛出明确异常，避免解引用未定义行为。
+- 已提交 `395d5db0b91a6d643bbb70a0d6d432e79bbbdda5`。本轮未执行 Windows/MSVC 编译或运行测试，待目标环境复测。
