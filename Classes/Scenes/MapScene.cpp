@@ -253,7 +253,8 @@ void MapScene::openBattle()
     const auto input = session_->run.battleInput();
     if (!input)
     {
-        feedback_->setString(u8"暂无可进入的战斗。");
+        feedback_->setString(u8"暂无可进入的战斗，请重试或返回主菜单。");
+        retry_->setVisible(true);
         opening_ = false;
         return;
     }
