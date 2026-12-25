@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <random>
+#include <vector>
 
 using namespace cocos2d;
 
@@ -24,13 +25,25 @@ std::string characterStrategy(const sts::Character& character)
 void addExample(Node& panel, const sts::Character& character, const sts::GameData& data,
     const Color4F& accent)
 {
-    const auto count = std::min<std::size_t>(3, character.deck.size());
+    std::vector<sts::CardId> examples;
+    for (const auto& id : character.deck)
+    {
+        if (std::find(examples.begin(), examples.end(), id) == examples.end())
+        {
+            examples.push_back(id);
+            if (examples.size() == 3)
+            {
+                break;
+            }
+        }
+    }
+    const auto count = examples.size();
     if (count == 0)
     {
         return;
     }
 
-    MenuUI::addLabel(panel, u8"起始牌组示例（部分）", 17.f, {242.f, 106.f});
+    MenuUI::addLabel(panel, u8"起始牌组示例（不同卡牌）", 17.f, {242.f, 106.f});
     auto route = DrawNode::create();
     route->drawSegment({87.f, 78.f}, {397.f, 78.f}, 1.5f, accent);
     panel.addChild(route);
@@ -41,7 +54,7 @@ void addExample(Node& panel, const sts::Character& character, const sts::GameDat
             (static_cast<float>(count) - 1.f) / 2.f) * 155.f;
         route->drawSolidCircle({x, 78.f}, 5.f, 0.f, 18, accent);
 
-        const auto card = data.card(character.deck[index]);
+        const auto card = data.card(examples[index]);
         const auto titleText = card
             ? card->name + u8" · " + std::to_string(card->cost) + u8" 费"
             : std::string(u8"卡牌资料不可用");
