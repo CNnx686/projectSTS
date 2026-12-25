@@ -199,10 +199,28 @@ struct CoopSession::Impl {
                            std::make_shared<const CoopSnapshot>(*published)});
     }
     void close() {
-        if (activeBattle) bridge.abandonBattle(activeBattle);
+        // Tear down the transport and public room state before asking the battle
+        // adapter to discard its in-memory battle. Cleanup is shared by leave(),
+        // disconnect handling, and the session destructor.
+        const U64 abandonedBattle = activeBattle;
         activeBattle = 0;
-        server.close(); client.close();
-        room = {}; pending.reset(); connected = false;
+        server.close();
+        client.close();
+        room = {};
+        pending.reset();
+        pendingStart = false;
+        connected = false;
+        lastRx = lastPing = 0;
+
+        // Socket cleanup must not be skipped if a future battle implementation
+        // throws while abandoning its state.
+        if (abandonedBattle) {
+            try {
+                (void)bridge.abandonBattle(abandonedBattle);
+            } catch (...) {
+                // The session is already offline and its transport is closed.
+            }
+        }
     }
     void lost(Notice kind, const char* why) {
         // The previous complete publication remains available for display.

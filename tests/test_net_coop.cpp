@@ -1345,6 +1345,61 @@ void testN9_RehostAndRejoinAfterLeave() {
     std::cout << "Co-op session rehost/rejoin after leave without stale state PASS\n";
 }
 
+
+ 
+// ===========================================================================
+// N10 (A session can be rehosted/rejoined after an unexpected peer disconnect)
+// ===========================================================================
+void testN10_RehostAfterUnexpectedDisconnect() {
+    CoopPair pair;
+    CHECK_TRUE(pair.connectAndReady("hayek", "lainly"));
+    CHECK_EQ(pair.host.startBattle(910u).code, sts::Error::Ok);
+    CHECK_TRUE(pair.syncSnapshots());
+
+    // Simulate an abrupt peer exit while the battle is active.
+    pair.guest.leave();
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        return pair.host.room().phase == net::RoomPhase::Offline;
+    }));
+    CHECK_FALSE(pair.host.room().peerConnected);
+    // lost() retains the last complete snapshot for display. A new host()
+    // must clear that old publication before the same object is reused.
+    CHECK_TRUE(pair.host.snapshot().has_value());
+
+    CHECK_EQ(pair.host.host(0).code, sts::Error::Ok);
+    const auto port = pair.host.room().port;
+    CHECK_NE(port, 0u);
+    CHECK_EQ(pair.guest.join("127.0.0.1", port).code, sts::Error::Ok);
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        return pair.host.room().peerConnected && pair.guest.room().peerConnected &&
+            pair.host.room().phase == net::RoomPhase::Lobby &&
+            pair.guest.room().phase == net::RoomPhase::Lobby;
+    }));
+
+    CHECK_FALSE(pair.host.snapshot().has_value());
+    CHECK_FALSE(pair.guest.snapshot().has_value());
+    CHECK_TRUE(pair.host.room().characters[0].empty());
+    CHECK_TRUE(pair.host.room().characters[1].empty());
+    CHECK_FALSE(pair.host.room().ready[0]);
+    CHECK_FALSE(pair.host.room().ready[1]);
+
+    CHECK_EQ(pair.host.selectCharacter("hayek").code, sts::Error::Ok);
+    CHECK_EQ(pair.guest.selectCharacter("lainly").code, sts::Error::Ok);
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        return pair.host.room().characters[0] == "hayek" &&
+            pair.host.room().characters[1] == "lainly" &&
+            pair.guest.room().characters[0] == "hayek" &&
+            pair.guest.room().characters[1] == "lainly";
+    }));
+    CHECK_EQ(pair.host.ready(true).code, sts::Error::Ok);
+    CHECK_EQ(pair.guest.ready(true).code, sts::Error::Ok);
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        return pair.host.room().ready[0] && pair.host.room().ready[1] &&
+            pair.guest.room().ready[0] && pair.guest.room().ready[1];
+    }));
+    std::cout << "Co-op session rehost/rejoin after unexpected disconnect PASS\\n";
+}
+
 }  // namespace
 
 void registerNetCoopTests() {
@@ -1357,4 +1412,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N7", "NetProtocol framing: normal, 1-byte fragmented, sticky & invalid/truncated frames", &testN7_NetProtocolFramingBoundaries, "N");
     sts_test::registerTest("N8", "guest rejects non-empty EventList payloads marked as a gap", &testN8_GuestGapPayloadMustBeEmpty, "N");
     sts_test::registerTest("N9", "session rehost/rejoin after leave without stale battle/lobby state", &testN9_RehostAndRejoinAfterLeave, "N");
+    sts_test::registerTest("N10", "session rehost/rejoin after unexpected peer disconnect without stale state", &testN10_RehostAfterUnexpectedDisconnect, "N");
 }
