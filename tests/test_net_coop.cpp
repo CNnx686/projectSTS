@@ -1441,9 +1441,6 @@ void testN11_TickExceptionClosesSession() {
 // ===========================================================================
 // N12 (A clock failure during join rolls back the connecting transport)
 // ===========================================================================
-// ===========================================================================
-// N12 (A clock failure during join rolls back the connecting transport)
-// ===========================================================================
 void testN12_JoinClockExceptionRollsBack() {
     net::TcpServer fakeHost;
     CHECK_TRUE(fakeHost.listen(0));
