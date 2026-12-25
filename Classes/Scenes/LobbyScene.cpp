@@ -5,6 +5,7 @@
 #include "adapters/DefaultContentSource.h"
 
 #include <algorithm>
+#include <exception>
 #include <random>
 #include <utility>
 
@@ -42,7 +43,23 @@ bool LobbyScene::init(std::shared_ptr<Room> room)
     {
         return false;
     }
-    room_ = room ? std::move(room) : std::make_shared<Room>(sts::makeBattleGameData());
+    try
+    {
+        room_ = room ? std::move(room) : std::make_shared<Room>(sts::makeBattleGameData());
+    }
+    catch (const std::exception& error)
+    {
+        MenuUI::addBackground(*this);
+        const auto center = MenuUI::center();
+        MenuUI::addLabel(*this, u8"无法加载联机内容", 34.f, center + Vec2(0.f, 90.f));
+        auto details = MenuUI::addLabel(*this, error.what(), 15.f, center + Vec2(0.f, 20.f));
+        details->setDimensions(980.f, 90.f);
+        details->setOverflow(Label::Overflow::SHRINK);
+        details->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
+        auto back = MenuUI::addButton(*this, u8"返回主菜单", center + Vec2(0.f, -100.f));
+        back->addClickEventListener([](Ref*) { Director::getInstance()->popScene(); });
+        return true;
+    }
 
     MenuUI::addBackground(*this);
     const auto center = MenuUI::center();

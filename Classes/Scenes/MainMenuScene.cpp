@@ -5,6 +5,7 @@
 #include "MenuUI.h"
 #include "SettingsScene.h"
 
+#include <exception>
 #include <utility>
 
 using namespace cocos2d;
@@ -24,9 +25,19 @@ std::shared_ptr<AdventureSession> readAdventure(sts::SaveStatus& status)
         status = sts::SaveStatus::Corrupt;
         return nullptr;
     }
-    auto session = std::make_shared<AdventureSession>();
-    status = session->restore(*saved.snapshot);
-    return status == sts::SaveStatus::Ok ? session : nullptr;
+    try
+    {
+        auto session = std::make_shared<AdventureSession>();
+        status = session->restore(*saved.snapshot);
+        return status == sts::SaveStatus::Ok ? session : nullptr;
+    }
+    catch (const std::exception&)
+    {
+        // Content loading can fail independently of the save file. Surface it
+        // through the existing recoverable menu feedback instead of crashing.
+        status = sts::SaveStatus::IoError;
+        return nullptr;
+    }
 }
 
 const char* saveStatusMessage(sts::SaveStatus status)
@@ -36,7 +47,7 @@ const char* saveStatusMessage(sts::SaveStatus status)
     case sts::SaveStatus::Missing: return u8"未找到存档。";
     case sts::SaveStatus::Corrupt: return u8"存档损坏，无法继续。";
     case sts::SaveStatus::Incompatible: return u8"存档版本不兼容，无法继续。";
-    case sts::SaveStatus::IoError: return u8"无法读取存档，请检查文件权限后重试。";
+    case sts::SaveStatus::IoError: return u8"无法读取存档或加载游戏内容，请检查文件与 Resources 目录后重试。";
     default: return "";
     }
 }
