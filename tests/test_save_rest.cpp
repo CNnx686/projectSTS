@@ -1,4 +1,4 @@
-// Unit tests S1-S7 for SaveManager, RunState Rest/Chest/checkpoint/restore,
+// Unit tests S1-S10 for SaveManager, RunState Rest/Chest/checkpoint/restore,
 // Issue #13 cross-run abandonBattle regression, and BattleEvent ordered stream
 // (Issues #15, #13, #21). Pure C++17; zero Cocos2d-x dependencies.
 
@@ -377,9 +377,7 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         }
     }
 
-    // 5. Catalog references must never be silently substituted or discarded.
-    //    Incompatible restores preserve the already-running state. A valid save
-    //    with hp above maxHp keeps the existing clamp behavior.
+    // 5. Old saves may need fallback defaults, deck filtering and alias resolution.
     {
         sts::RunSnapshot baseline;
         baseline.version = 1;
@@ -410,18 +408,33 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
             CHECK_EQ(run.currentNode(), oldNode);
         };
 
-        // Unknown character: do not fall back to characters.front().
         {
-            auto bad = baseline;
-            bad.character = "invalid_hero_id";
-            expectIncompatibleWithoutMutation(bad);
+            auto old = baseline;
+            old.deck.reset();
+            old.relics.reset();
+            old.hp.reset();
+            old.maxHp.reset();
+            const auto second = mock->characters().at(1);
+            old.character = second.id;
+            sts::RunState run(*mock);
+            CHECK_EQ(run.restore(old), sts::SaveStatus::Ok);
+            CHECK_TRUE(run.deck() == second.deck);
+            old.character = "invalid_hero_id";
+            CHECK_EQ(run.restore(old), sts::SaveStatus::Ok);
+            CHECK_EQ(run.character()->id, defaultChar.id);
+            CHECK_TRUE(run.deck() == defaultChar.deck);
+            CHECK_TRUE(run.relics() == defaultChar.relics);
         }
-        // Unknown card: do not erase it even when five valid cards remain.
         {
-            auto bad = baseline;
-            bad.deck = defaultChar.deck;
-            bad.deck->push_back("ghost_card_999");
-            expectIncompatibleWithoutMutation(bad);
+            auto old = baseline;
+            old.deck = {"strike", "ghost_card_999", "defend", "strike", "defend", "strike"};
+            old.relics = {"iron_wall", "poison_coating", "embers"};
+            sts::RunState run(*mock);
+            CHECK_EQ(run.restore(old), sts::SaveStatus::Ok);
+            CHECK_TRUE(run.deck() == std::vector<sts::CardId>({"strike", "defend", "strike", "defend", "strike"}));
+            CHECK_TRUE(run.relics() == std::vector<std::string>({"relic_iron_wall", "relic_poison", "relic_ember"}));
+            old.relics->push_back("relic_iron_wall");
+            expectIncompatibleWithoutMutation(old);
         }
         // A card exclusive to another character is not a valid deck entry.
         // The same ownership rule applies to reward appearance history.
@@ -597,13 +610,13 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
     }
 
     // Explicit deck with 5 IDs including 1 unknown ID:
-    // must return Incompatible and preserve existing RunState & disk slot without auto-filling.
+    // filtering leaves only four cards. Return Corrupt and preserve existing RunState & disk slot without auto-filling.
     {
         auto bad = validSnap;
         bad.deck = std::vector<sts::CardId>{
             "strike", "strike", "defend", "defend", "unknown_card_id"
         };
-        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Incompatible);
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
 
@@ -1034,7 +1047,7 @@ void testS5_ChestRelicOfferSkipAndAllOwnedFallback() {
     }
     CHECK_FALSE(mock->relicName("nonexistent_relic_id").has_value());
 
-    const std::set<std::string> chestPool = {"iron_wall", "poison_coating", "embers"};
+    const std::set<std::string> chestPool = {"relic_iron_wall", "relic_poison", "relic_ember"};
 
     // 2. Enter Row 1 Chest, verify offer is unowned from chestPool, takeRelic, and Stale guards
     {
@@ -1133,7 +1146,7 @@ void testS5_ChestRelicOfferSkipAndAllOwnedFallback() {
         const auto offer = run.chestOffer();
         CHECK_TRUE(offer.has_value() && offer->relic.has_value());
         if (offer && offer->relic) {
-            CHECK_EQ(*offer->relic, "embers");
+            CHECK_EQ(*offer->relic, "relic_ember");
         }
     }
     {
@@ -1637,13 +1650,16 @@ void testS8_ProductionJsonCatalogRestore() {
     CHECK_EQ(restored.hp(), 57);
     if (restored.character()) CHECK_EQ(restored.character()->maxHp, heroIt->maxHp);
     CHECK_TRUE(restored.deck() == *saved.deck);
-    CHECK_TRUE(restored.relics() == *saved.relics);
+    auto canonical = heroIt->relics;
+    canonical.push_back("relic_iron_wall");
+    CHECK_TRUE(restored.relics() == canonical);
+    CHECK_TRUE(restored.checkpoint()->relics == canonical);
     CHECK_EQ(restored.currentNode(), 1);
     CHECK_TRUE(restored.visitedNodes() == saved.visitedNodes);
     CHECK_EQ(restored.appearances().at("strike"), 1u);
 
-    // Every invalid catalog reference must be rejected without mutating the live run.
-    const auto expectRejectedWithoutMutation = [&](const sts::RunSnapshot& invalid) {
+    const auto expectRejectedWithoutMutation = [&](const sts::RunSnapshot& invalid,
+                                                   sts::SaveStatus expected = sts::SaveStatus::Incompatible) {
         sts::RunState live(*restoredData);
         CHECK_EQ(live.restore(saved), sts::SaveStatus::Ok);
         const auto oldCharacter = live.character();
@@ -1654,7 +1670,7 @@ void testS8_ProductionJsonCatalogRestore() {
         const auto oldVisited = live.visitedNodes();
         const auto oldAppearances = live.appearances();
 
-        CHECK_EQ(live.restore(invalid), sts::SaveStatus::Incompatible);
+        CHECK_EQ(live.restore(invalid), expected);
         CHECK_EQ(live.hp(), oldHp);
         CHECK_EQ(live.currentNode(), oldNode);
         CHECK_TRUE(live.visitedNodes() == oldVisited);
@@ -1668,14 +1684,29 @@ void testS8_ProductionJsonCatalogRestore() {
     };
 
     {
-        auto invalid = saved;
-        invalid.character = "missing_production_character";
-        expectRejectedWithoutMutation(invalid);
+        auto old = saved;
+        old.character = "missing_production_character";
+        old.rewardAppearCount["execute"] = 1; // belongs to the fallback hero
+        old.deck.reset();
+        CHECK_EQ(restored.restore(old), sts::SaveStatus::Ok);
+        CHECK_EQ(restored.character()->id, characters.front().id);
+        CHECK_TRUE(restored.deck() == characters.front().deck);
+        CHECK_EQ(restored.appearances().at("execute"), 1u);
+        old.deck = {"strike", "defend", "missing_production_card", "strike", "defend", "strike"};
+        CHECK_EQ(restored.restore(old), sts::SaveStatus::Ok);
+        CHECK_TRUE(restored.deck() == std::vector<sts::CardId>({"strike", "defend", "strike", "defend", "strike"}));
+        old.deck->pop_back();
+        expectRejectedWithoutMutation(old, sts::SaveStatus::Corrupt);
     }
     {
-        auto invalid = saved;
-        invalid.deck->push_back("missing_production_card");
-        expectRejectedWithoutMutation(invalid);
+        auto foreign = saved;
+        foreign.deck->push_back("spark");
+        expectRejectedWithoutMutation(foreign);
+    }
+    {
+        auto duplicate = saved;
+        duplicate.relics->push_back("relic_iron_wall");
+        expectRejectedWithoutMutation(duplicate);
     }
     {
         auto invalid = saved;
@@ -1821,7 +1852,7 @@ void registerSaveRestTests() {
     sts_test::registerTest("S5", "Chest unowned relic offer, relicName, take/skip, Stale guard & all-owned fallback", &testS5_ChestRelicOfferSkipAndAllOwnedFallback, "S");
     sts_test::registerTest("S6", "Issue #13 regression: abandonBattle & shared MockGameData cross-run isolation", &testS6_Issue13AbandonBattleAndCrossRunIsolation, "S");
     sts_test::registerTest("S7", "BattleEvent ordered stream, shield vs damage detail, 200-cap & cursor gap", &testS7_BattleEventStreamCapAndCursorGap, "S");
-    sts_test::registerTest("S8", "production JSON GameData save restore and incompatible catalog IDs are rejected atomically", &testS8_ProductionJsonCatalogRestore, "S");
+    sts_test::registerTest("S8", "production JSON restore: fallback, filtered deck, canonical relics and atomic rejection", &testS8_ProductionJsonCatalogRestore, "S");
     sts_test::registerTest("S9", "production catalog deck/relic/reward ID consistency and reward sampling", &testS9_ProductionCatalogRewardIdConsistency, "S");
     sts_test::registerTest("S10", "save slot regular-file policy and symlink rejection", &testS10_RejectNonRegularSaveSlotTargets, "S");
 }

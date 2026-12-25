@@ -21,6 +21,7 @@ struct CoreEncounterEnemy {
 class BattleContentSource {
 public:
     virtual ~BattleContentSource() = default;
+    virtual const ::BattleCatalog* battleCatalog() const { return nullptr; }
     virtual std::vector<Character> characters() const = 0;
     virtual std::optional<Card> card(const CardId&) const = 0;
     virtual Pools rewardPools(const std::string&) const = 0;
@@ -44,6 +45,7 @@ public:
         if (!source_) throw std::invalid_argument("Missing content source");
     }
 
+    std::shared_ptr<const BattleContentSource> battleContent() const override { return source_; }
     std::vector<Character> characters() const override { return source_->characters(); }
     std::optional<Card> card(const CardId& id) const override { return source_->card(id); }
     Pools rewardPools(const std::string& id) const override { return source_->rewardPools(id); }
@@ -106,14 +108,14 @@ public:
                 return {Error::BadCharacter, "无法配置连锁施法"};
             // 以冒险传入的当前遗物列表为准，不重复添加角色初始遗物。
             for (const auto& id : in.relics)
-                if (!candidate->addRelic(0, id))
+                if (!candidate->addRelic(0, id, source_->battleCatalog()))
                     return {Error::BadResult, "未知或重复遗物：" + id};
             std::vector<std::string> names;
             for (const auto& e : *enemies) {
                 const bool added = e.kind == ::CoreEnemyKind::Generic
                     ? (e.maxHp > 0 && !e.pattern.empty() &&
                        candidate->addEnemy(std::make_unique<::Combatant>(e.maxHp), e.pattern))
-                    : (e.pattern.empty() && candidate->addRuleEnemy(e.kind, e.maxHp));
+                    : (e.pattern.empty() && candidate->addRuleEnemy(e.kind, e.maxHp, false, source_->battleCatalog()));
                 if (!added)
                     return {Error::BadResult, "敌人配置非法"};
                 names.push_back(e.name);

@@ -28,10 +28,20 @@ bool hasCatalogFiles(const fs::path& directory) {
     }
     return true;
 }
-std::string resolveContentDirectory() {
+} // namespace
+
+std::string defaultContentDirectory() {
     std::vector<fs::path> candidates;
+#ifdef _MSC_VER
+    char* value = nullptr;
+    if (_dupenv_s(&value, nullptr, "PROJECTSTS_CONTENT_DIR") != 0)
+        throw std::runtime_error("Cannot read PROJECTSTS_CONTENT_DIR");
+    std::unique_ptr<char, decltype(&std::free)> configured(value, &std::free);
+    if (value && *value) return value;
+#else
     if (const char* configured = std::getenv("PROJECTSTS_CONTENT_DIR"))
-        if (*configured) candidates.emplace_back(fs::u8path(configured));
+        if (*configured) return configured;
+#endif
 #ifdef _WIN32
     std::vector<wchar_t> executable(32768, wchar_t());
     const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
@@ -57,6 +67,8 @@ std::string resolveContentDirectory() {
         if (hasCatalogFiles(candidate)) return utf8Path(candidate);
     return candidates.empty() ? std::string("Resources") : utf8Path(candidates.front());
 }
+
+namespace {
 using Enemy = ::CoreEnemyKind;
 using Encounter = std::vector<CoreEncounterEnemy>;
 
@@ -85,18 +97,16 @@ Card displayCard(const content::CardDefinition& definition) {
 
 class DefaultContentSource final : public BattleContentSource {
 public:
-    explicit DefaultContentSource(const std::string& directory)
-        : library_(std::make_shared<content::CardLibrary>()) {
+    explicit DefaultContentSource(const std::string& directory) {
         std::string error;
-        if (!library_->loadDirectory(directory, error))
+        if (!library_.loadDirectory(directory, error))
             throw std::invalid_argument("Content loading failed: " + error);
-        library_->activate();
     }
-    ~DefaultContentSource() override { library_->deactivate(); }
+    const ::BattleCatalog* battleCatalog() const override { return &library_; }
 
     std::vector<Character> characters() const override {
         std::vector<Character> result;
-        for (const auto& source : library_->characters()) {
+        for (const auto& source : library_.characters()) {
             Character character;
             character.id = source.id;
             character.name = source.name;
@@ -114,18 +124,18 @@ public:
     }
 
     std::optional<Card> card(const CardId& id) const override {
-        const auto* definition = library_->findCard(id);
+        const auto* definition = library_.findCard(id);
         return definition ? std::optional<Card>(displayCard(*definition)) : std::nullopt;
     }
 
     std::optional<::Card> coreCard(const CardId& id) const override {
-        const auto* definition = library_->findCard(id);
+        const auto* definition = library_.findCard(id);
         return definition ? std::optional<::Card>(definition->card) : std::nullopt;
     }
 
     Pools rewardPools(const std::string& character) const override {
         Pools pools;
-        const auto* definition = library_->findCharacter(character);
+        const auto* definition = library_.findCharacter(character);
         if (!definition) return pools;
         const auto excluded = [&](const std::string& id) {
             const auto& exclusions = definition->rewardExclusions;
@@ -139,8 +149,8 @@ public:
             if (card.pool != "common" || excluded(card.card.id)) return;
             pools.common.push_back(card.card.id);
         };
-        for (const auto& entry : library_->cards()) append(entry);
-        for (const auto& entry : library_->variants()) append(entry);
+        for (const auto& entry : library_.cards()) append(entry);
+        for (const auto& entry : library_.variants()) append(entry);
         return pools;
     }
 
@@ -157,29 +167,29 @@ public:
     }
 
     std::optional<std::string> relicName(const std::string& id) const override {
-        const auto* definition = library_->findRelic(id);
+        const auto* definition = library_.findRelic(id);
         return definition ? std::optional<std::string>(definition->name) : std::nullopt;
     }
     std::optional<std::string> canonicalRelicId(const std::string& id) const override {
-        return library_->canonicalRelicId(id);
+        return library_.canonicalRelicId(id);
     }
 
 private:
     CoreEncounterEnemy configuredEnemy(Enemy kind) const {
-        const auto* definition = library_->findEnemy(kind);
+        const auto* definition = library_.findEnemy(kind);
         if (!definition) throw std::invalid_argument("Missing enemy in content catalog");
         // A ranged HP value must be resolved by Battle's seeded RNG, not here.
         const int hp = definition->maxHpMax > definition->maxHp ? 0 : definition->maxHp;
         return CoreEncounterEnemy{definition->name, hp, {}, definition->kind};
     }
 
-    std::shared_ptr<content::CardLibrary> library_;
+    content::CardLibrary library_;
 };
 } // namespace
 
 std::shared_ptr<const BattleContentSource> makeDefaultContentSource() {
-    static const auto source = std::make_shared<const DefaultContentSource>(resolveContentDirectory());
-    return source;
+    // Resolve on each request so a changed or incomplete override cannot reuse a stale catalog.
+    return makeContentSource(defaultContentDirectory());
 }
 std::shared_ptr<const BattleContentSource> makeContentSource(const std::string& directory) {
     return std::make_shared<const DefaultContentSource>(directory);

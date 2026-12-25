@@ -215,11 +215,21 @@ public:
 
     std::vector<Character> characters() const override { return {roster.begin(), roster.end()}; }
 
+    std::optional<std::string> canonicalRelicId(const std::string& id) const override {
+        if (id == "iron_wall" || id == "relic_iron_wall") return "relic_iron_wall";
+        if (id == "poison_coating" || id == "relic_poison") return "relic_poison";
+        if (id == "embers" || id == "relic_ember") return "relic_ember";
+        if (id == "veteran_gloves" || id == "star_poker") return id;
+        return std::nullopt;
+    }
+
     std::optional<std::string> relicName(const std::string& id) const override {
         static const std::unordered_map<std::string, std::string> names{
             {"veteran_gloves", u8"老练手套"}, {"star_poker", u8"星空扑克牌"},
-            {"iron_wall", u8"铁壁"}, {"poison_coating", u8"淬毒"}, {"embers", u8"余烬"}};
-        const auto it = names.find(id);
+            {"relic_iron_wall", u8"铁壁"}, {"relic_poison", u8"淬毒"}, {"relic_ember", u8"余烬"}};
+        const auto canonical = canonicalRelicId(id);
+        if (!canonical) return std::nullopt;
+        const auto it = names.find(*canonical);
         if (it == names.end()) return std::nullopt;
         return it->second;
     }
@@ -261,7 +271,8 @@ public:
         next.prepareDeck(fixture_ && fixture_->presentationHand);
         if (fixture_) {
             next.applyCase(*fixture_); // test cases specify the exact initial shields
-        } else if (std::find(input.relics.begin(), input.relics.end(), "iron_wall") != input.relics.end()) {
+        } else if (std::any_of(input.relics.begin(), input.relics.end(),
+                   [&](const std::string& id) { return canonicalRelicId(id) == "relic_iron_wall"; })) {
             next.record(EventKind::RelicTriggered, u8"铁壁触发：获得 6 点临时盾", next.view.player.id);
             next.changeBlock(next.view.player.id, next.view.player, false, 6);
         }

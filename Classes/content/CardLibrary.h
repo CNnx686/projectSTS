@@ -48,10 +48,9 @@ struct EnemyDefinition {
 };
 
 // Immutable content catalog. Battle instances copy all definitions they use.
-class CardLibrary {
+class CardLibrary final : public BattleCatalog {
 public:
     CardLibrary() = default;
-    ~CardLibrary();
     CardLibrary(const CardLibrary&) = delete;
     CardLibrary& operator=(const CardLibrary&) = delete;
 
@@ -59,11 +58,6 @@ public:
     bool loadDirectory(const std::string& directory, std::string& error);
     bool isLoaded() const { return loaded_; }
     const std::string& directory() const { return directory_; }
-
-    // Providers are scoped to this catalog's lifetime and can be replaced by a
-    // test catalog. Activation never copies battle state.
-    void activate();
-    void deactivate();
 
     const std::vector<CardDefinition>& cards() const { return cards_; }
     const std::vector<CardDefinition>& variants() const { return variants_; }
@@ -75,15 +69,11 @@ public:
     const CharacterDefinition* findCharacter(const std::string& id) const;
     const EnemyDefinition* findEnemy(const std::string& id) const;
     const EnemyDefinition* findEnemy(CoreEnemyKind kind) const;
-    const RelicDefinition* findRelic(const std::string& id) const;
+    const RelicDefinition* findRelic(const std::string& id) const override;
+    bool loadEnemy(CoreEnemyKind kind, EnemySlot& slot) const override;
     std::optional<std::string> canonicalRelicId(const std::string& id) const;
 
 private:
-    static const RelicDefinition* relicForProvider(const void* context,
-                                                   const std::string& id);
-    static bool enemyForProvider(const void* context, CoreEnemyKind kind,
-                                 EnemySlot& slot);
-
     bool loaded_ = false;
     std::string directory_;
     std::vector<CardDefinition> cards_;
@@ -91,7 +81,6 @@ private:
     std::vector<CharacterDefinition> characters_;
     std::vector<EnemyDefinition> enemies_;
     std::vector<RelicDefinition> relics_;
-    bool active_ = false;
 };
 
 } // namespace content

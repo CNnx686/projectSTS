@@ -17,6 +17,7 @@ using Fields = std::vector<std::string>;
 using U64 = std::uint64_t;
 using std::to_string;
 constexpr int cap = 1000000;
+static_assert(maxBaseDamage == cap);
 constexpr int firstEnemyId = 2;
 constexpr int maxEnemies = 4;
 bool signedStrength(const Intent& i) {
@@ -80,7 +81,7 @@ Unit readEnemy(Reader& r, int id) {
     auto enemy = readUnit(r,id);
     Intent i;
     i.kind = static_cast<IntentKind>(r.integer(0, static_cast<int>(IntentKind::Unknown)));
-    i.damage = r.integer(); i.hits = r.integer(0,100);
+    i.damage = r.integer(); i.hits = r.integer(i.kind == IntentKind::Attack ? 1 : 0, maxAttackHits);
     i.block = r.integer(); i.stacks = r.integer(-cap,cap); i.status = r.str(true);
     require(i.stacks >= 0 || signedStrength(i));
     enemy.intent = std::move(i);
@@ -140,7 +141,10 @@ CoopSnapshot unpack(Reader& r) {
 // rosters (including fixed-encounter test decks), but never infer effects from text.
 class RoomContent final : public BattleContentSource {
 public:
-    explicit RoomContent(const GameData& catalog) : catalog_(catalog) {}
+    explicit RoomContent(const GameData& catalog) : catalog_(catalog), rules_(catalog.battleContent()) {
+        if (!rules_) rules_ = makeDefaultContentSource();
+    }
+    const ::BattleCatalog* battleCatalog() const override { return rules_->battleCatalog(); }
     std::vector<Character> characters() const override { return catalog_.characters(); }
     std::optional<Card> card(const CardId& id) const override { return catalog_.card(id); }
     Pools rewardPools(const std::string& id) const override { return catalog_.rewardPools(id); }
@@ -153,7 +157,7 @@ public:
     }
 private:
     const GameData& catalog_;
-    const std::shared_ptr<const BattleContentSource> rules_ = makeDefaultContentSource();
+    std::shared_ptr<const BattleContentSource> rules_;
 };
 
 // Shared by every host instance. A randomized process epoch also separates restarts.

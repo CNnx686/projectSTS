@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -94,9 +95,12 @@ struct BattleInput {
 };
 struct BattleResult { std::uint64_t battleId; bool won; int hp; };
 
+class BattleContentSource;
 class GameData {
 public:
     virtual ~GameData() = default;
+    // A room using this adapter must resolve rules from the same directory.
+    virtual std::shared_ptr<const BattleContentSource> battleContent() const { return {}; }
     virtual std::vector<Character> characters() const = 0;
     virtual std::optional<Card> card(const CardId&) const = 0;
     virtual Pools rewardPools(const std::string& characterId) const = 0;

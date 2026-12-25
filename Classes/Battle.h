@@ -57,6 +57,10 @@ enum class CoreIntentKind
 
 enum class CoreEnemyKind { Generic, RockBeast, SkeletonMage, Slime, Gatekeeper };
 
+// Per-hit base values shared by content validation, battle setup and snapshots.
+inline constexpr int maxBaseDamage = 1'000'000;
+inline constexpr int maxAttackHits = 100;
+
 struct CoreEnemyIntent
 {
     CoreIntentKind kind = CoreIntentKind::Unknown;
@@ -71,6 +75,15 @@ struct CoreEnemyIntent
     int damageMin = -1, damageMax = -1;
     int blockMin = -1, blockMax = -1;
     int stacksMin = -1, stacksMax = -1;
+
+    bool validAttack() const {
+        const bool fixed = damageMin == -1 && damageMax == -1;
+        return damage >= 0 && damage <= maxBaseDamage &&
+            (fixed || (damageMin >= 0 && damageMin <= damage && damage <= damageMax &&
+                       damageMax <= maxBaseDamage)) &&
+            hits >= 1 && hits <= maxAttackHits && shieldLoss == 0 &&
+            (stacks == 0 || (status == StatusType::Vulnerable && stacks > 0));
+    }
 };
 
 // 将敌人及其意图循环保存在一起，避免两个数组下标不一致
@@ -96,16 +109,13 @@ struct EnemySlot
     std::vector<CoreEnemyIntent> phaseTwoPattern;
 };
 
-// A validated CardLibrary can supply complete rule enemies without changing
-// the legacy header-only battle tests. All special fields remain data-driven.
-struct RuleEnemyProvider {
-    const void* context = nullptr;
-    bool (*load)(const void*, CoreEnemyKind, EnemySlot&) = nullptr;
+// Lookups are scoped to setup. Battle copies definitions and never retains the catalog.
+class BattleCatalog {
+public:
+    virtual ~BattleCatalog() = default;
+    virtual const RelicDefinition* findRelic(const std::string& id) const = 0;
+    virtual bool loadEnemy(CoreEnemyKind kind, EnemySlot& slot) const = 0;
 };
-inline RuleEnemyProvider& ruleEnemyProvider() {
-    static RuleEnemyProvider provider;
-    return provider;
-}
 
 // 玩家在本场战斗中的数据
 struct BattlePlayer
@@ -283,7 +293,7 @@ public:
         double damageMultiplier = 1.0)
     {
         // 第一阶段：基础伤害加上力量
-        double damage = baseDamage
+        double damage = static_cast<double>(baseDamage)
             + attacker.getStatus(StatusType::Strength);
 
         // 第二阶段：攻击方虚弱修正
@@ -361,12 +371,19 @@ public:
     }
 
     // 只能在开战前装备遗物，同一玩家不得重复持有同一遗物。
-    bool addRelic(int playerIndex, const std::string& id)
+    bool addRelic(int playerIndex, const std::string& id, const BattleCatalog* catalog = nullptr)
     {
         if (phase_ != BattlePhase::NotStarted || playerIndex < 0 ||
             playerIndex >= getPlayerCount()) return false;
         auto& relics = players_[playerIndex].relics;
-        auto candidate = makeRelic(id);
+        std::unique_ptr<Relic> candidate;
+        if (catalog) {
+            const auto* definition = catalog->findRelic(id);
+            if (!definition) return false;
+            candidate = std::make_unique<DataRelic>(*definition);
+        } else {
+            candidate = makeRelic(id);
+        }
         if (!candidate) return false;
         for (const auto& relic : relics)
             if (relic->id() == candidate->id()) return false;
@@ -409,15 +426,16 @@ public:
     }
 
     // 规则基准敌人；maxHp=0 采用默认生命，正数允许内容模块指定生命。
-    bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false)
+    bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false,
+                      const BattleCatalog* catalog = nullptr)
     {
         if (phase_ != BattlePhase::NotStarted || maxHp < 0 ||
             (coopScale && getPlayerCount() != 2)) return false;
 
         EnemySlot slot;
         slot.kind = kind;
-        if (ruleEnemyProvider().load) {
-            if (!ruleEnemyProvider().load(ruleEnemyProvider().context, kind, slot)) return false;
+        if (catalog) {
+            if (!catalog->loadEnemy(kind, slot)) return false;
         } else {
             CoreEnemyIntent curse;
             curse.kind = CoreIntentKind::Debuff;
@@ -483,6 +501,10 @@ public:
         if (!slot.unit || !slot.unit->isAlive() || slot.pattern.empty()) return false;
         for (const auto& intent : slot.pattern)
             if (!isValidIntent(intent)) return false;
+        for (const auto& intent : slot.phaseTwoPattern)
+            if (!isValidIntent(intent)) return false;
+        if (!isValidIntent(slot.roarFallback) || !isValidIntent(slot.burrowIntent) ||
+            !isValidIntent(slot.stunIntent)) return false;
         int hp = slot.unit->getMaxHp();
         if (maxHp) hp = maxHp;
         else if (slot.maxHpMax > hp) hp = rollEnemy(hp, slot.maxHpMax);
@@ -940,8 +962,7 @@ private:
         switch (intent.kind)
         {
         case CoreIntentKind::Attack:
-            return intent.damage >= 0 && intent.hits > 0 && intent.hits <= 100 && intent.shieldLoss == 0 &&
-                (intent.stacks == 0 || (intent.status == StatusType::Vulnerable && intent.stacks > 0));
+            return intent.validAttack();
         case CoreIntentKind::Defend:
             return intent.block >= 0;
         case CoreIntentKind::Buff:
@@ -1104,17 +1125,19 @@ public:
             switch (effect.kind)
             {
             case EffectKind::Damage:
-                if (!enemyTarget || effect.value < 0 || effect.times <= 0 || effect.times > 100)
+                if (!enemyTarget || effect.value < 0 || effect.value > maxBaseDamage ||
+                    effect.times <= 0 || effect.times > maxAttackHits)
                     return false;
                 break;
             case EffectKind::ExecuteDamage:
                 if (card.type != CardType::Attack || card.target != TargetType::Enemy ||
-                    effect.value <= 0 || effect.lowHpDamage < effect.value || effect.times != 1)
+                    effect.value <= 0 || effect.lowHpDamage < effect.value ||
+                    effect.lowHpDamage > maxBaseDamage || effect.times != 1)
                     return false;
                 break;
             case EffectKind::DamageRandom:
                 // 随机伤害是单段，value 为随机基础伤害上限。
-                if (!enemyTarget || effect.value < 0 || effect.times != 1)
+                if (!enemyTarget || effect.value < 0 || effect.value > maxBaseDamage || effect.times != 1)
                     return false;
                 break;
             case EffectKind::Poison:
@@ -1146,7 +1169,8 @@ public:
                 break;
             case EffectKind::AddPower:
                 if (card.type != CardType::Power || card.target != TargetType::Self ||
-                    !isSupportedPower(effect.powerId, effect.value)) return false;
+                    !isSupportedPower(effect.powerId, effect.value) ||
+                    (effect.powerId == "thousand_blades" && effect.value > maxBaseDamage)) return false;
                 hasPower = true;
                 break;
             default:
@@ -1343,10 +1367,10 @@ private:
         // The relic hook is evaluated per owner, so co-op players retain their own
         // opening shield until their second personal turn.
         emit(CoreEventKind::TurnStart, unitId(player.unit), -1, 0, -1, -1, "玩家回合开始");
-        bool preserveOpeningBlock = false;
+        int allowance = 0;
         for (auto& relic : player.relics)
-            if (relic->preserveOpeningBlockOnTurnStart()) preserveOpeningBlock = true;
-        if (!preserveOpeningBlock) changeBlock(player.unit, 0, false, -1);
+            allowance = (std::max)(allowance, relic->takeOpeningBlockAllowance());
+        changeBlock(player.unit, (std::min)(player.unit.getBlock(), allowance), false, -1);
 
         // 2. 中毒扣血
         // 3. 中毒层数减1
@@ -1490,11 +1514,11 @@ inline void DataRelic::onBattleStart(Battle& battle, BattlePlayer& owner)
         -1, -1, definition_.name + "触发", id());
     battle.changeBlock(owner.unit, definition_.value, true, actor);
 }
-inline bool DataRelic::preserveOpeningBlockOnTurnStart()
+inline int DataRelic::takeOpeningBlockAllowance()
 {
     const bool preserve = openingBlockPending_;
     openingBlockPending_ = false;
-    return preserve;
+    return preserve ? definition_.value : 0;
 }
 inline void DataRelic::onTurnStart(Battle& battle, BattlePlayer& owner)
 {

@@ -195,22 +195,21 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     if (characters.empty()) return SaveStatus::Corrupt;
     const auto chosen = std::find_if(characters.begin(), characters.end(),
         [&](const Character& c) { return c.id == saved.character; });
-    // A save tied to a character that no longer exists cannot be safely
-    // interpreted as another character's run.
-    if (chosen == characters.end()) return SaveStatus::Incompatible;
-
-    Character character = *chosen;
+    // §9.2: old saves may reference a retired hero or cards.
+    Character character = chosen == characters.end() ? characters.front() : *chosen;
     character.maxHp = saved.maxHp.value_or(character.maxHp);
     const int hp = saved.hp.value_or(character.maxHp);
     if (character.maxHp <= 0 || hp <= 0) return SaveStatus::Corrupt;
 
-    auto deck = saved.deck.value_or(character.deck);
-    if (saved.deck && deck.size() < 5) return SaveStatus::Corrupt;
-    for (const auto& id : deck) {
+    std::vector<CardId> deck;
+    for (const auto& id : saved.deck ? *saved.deck : character.deck) {
         const auto card = data_.card(id);
-        if (!card || (card->pool != "common" && card->pool != saved.character))
+        if (!card && saved.deck) continue;
+        if (!card || (card->pool != "common" && card->pool != character.id))
             return SaveStatus::Incompatible;
+        deck.push_back(id);
     }
+    if (saved.deck && deck.size() < 5) return SaveStatus::Corrupt;
 
     auto relics = saved.relics.value_or(character.relics);
     std::set<std::string> canonicalRelics;
@@ -224,7 +223,7 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     Counts counts;
     for (const auto& entry : saved.rewardAppearCount) {
         const auto card = data_.card(entry.first);
-        if (!card || (card->pool != "common" && card->pool != saved.character))
+        if (!card || (card->pool != "common" && card->pool != character.id))
             return SaveStatus::Incompatible;
         counts.insert(entry);
     }

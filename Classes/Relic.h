@@ -35,8 +35,8 @@ public:
     virtual std::string id() const = 0;
     virtual void onBattleStart(Battle&, BattlePlayer&) {}
     virtual void onTurnStart(Battle&, BattlePlayer&) {}
-    // Return true once to preserve a battle-start shield through the owner's first turn.
-    virtual bool preserveOpeningBlockOnTurnStart() { return false; }
+    // Consume only the temporary shield granted by this relic, once per owner.
+    virtual int takeOpeningBlockAllowance() { return 0; }
     virtual void onTurnEnd(Battle&, BattlePlayer&) {}
     virtual void onCardPlayed(Battle&, BattlePlayer&, const Card&, int) {}
     // 查询倍率不改变状态；成功结算后才标记手套已使用。
@@ -51,7 +51,7 @@ public:
     const RelicDefinition& definition() const { return definition_; }
     void onBattleStart(Battle&, BattlePlayer&) override;
     void onTurnStart(Battle&, BattlePlayer&) override;
-    bool preserveOpeningBlockOnTurnStart() override;
+    int takeOpeningBlockAllowance() override;
     void onTurnEnd(Battle&, BattlePlayer&) override;
     void onCardPlayed(Battle&, BattlePlayer&, const Card&, int) override;
     double cardDamageMultiplier(const Card& card) const override;
@@ -61,25 +61,14 @@ private:
     bool openingBlockPending_ = false;
 };
 
-// CardLibrary installs a scoped provider after all JSON files pass validation.
-// The legacy factories below remain available to isolated A-module tests.
-struct RelicDefinitionProvider {
-    const void* context = nullptr;
-    const RelicDefinition* (*find)(const void*, const std::string&) = nullptr;
-};
-inline RelicDefinitionProvider& relicDefinitionProvider() {
-    static RelicDefinitionProvider provider;
-    return provider;
-}
-
 class IronWallRelic final : public Relic {
 public:
     std::string id() const override { return "relic_iron_wall"; }
     void onBattleStart(Battle&, BattlePlayer&) override;
-    bool preserveOpeningBlockOnTurnStart() override {
+    int takeOpeningBlockAllowance() override {
         const bool preserve = openingBlockPending_;
         openingBlockPending_ = false;
-        return preserve;
+        return preserve ? 6 : 0;
     }
 private:
     bool openingBlockPending_ = false;
@@ -114,11 +103,6 @@ public:
 };
 
 inline std::unique_ptr<Relic> makeRelic(const std::string& id) {
-    if (relicDefinitionProvider().find) {
-        const RelicDefinition* definition =
-            relicDefinitionProvider().find(relicDefinitionProvider().context, id);
-        return definition ? std::unique_ptr<Relic>(new DataRelic(*definition)) : nullptr;
-    }
     if (id == "relic_iron_wall" || id == "iron_wall") return std::make_unique<IronWallRelic>();
     if (id == "relic_poison" || id == "poison_coating") return std::make_unique<VenomRelic>();
     if (id == "relic_ember" || id == "embers") return std::make_unique<EmberRelic>();

@@ -1,6 +1,16 @@
 #include "CardLibrary.h"
 
+// Match SaveManager.cpp: GCC 15+ diagnoses the SDK's unused, ill-formed
+// GenericStringRef assignment even without instantiating it. Limit the
+// diagnostic change to the unmodified RapidJSON header.
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 15
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wtemplate-body"
+#endif
 #include <json/document.h>
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 15
+#pragma GCC diagnostic pop
+#endif
 #include <json/error/en.h>
 
 #include <algorithm>
@@ -485,10 +495,6 @@ bool parseEffect(const Json& value, CardEffect& effect) {
     return true;
 }
 
-bool enemyTarget(TargetType target) {
-    return target == TargetType::Enemy || target == TargetType::AllEnemies;
-}
-
 bool validateCard(const CardDefinition& definition, std::string& error) {
     const ::Card& card = definition.card;
     if (card.id.empty() || card.name.empty() || definition.description.empty() ||
@@ -496,50 +502,12 @@ bool validateCard(const CardDefinition& definition, std::string& error) {
         error = card.id + ": incomplete card definition";
         return false;
     }
-    bool hasPower = false;
-    for (std::vector<CardEffect>::const_iterator it = card.effects.begin(); it != card.effects.end(); ++it) {
-        const CardEffect& effect = *it;
-        switch (effect.kind) {
-        case EffectKind::Damage:
-            if (!enemyTarget(card.target) || effect.value < 0 || effect.times <= 0 || effect.times > 100) goto invalid;
-            break;
-        case EffectKind::ExecuteDamage:
-            if (card.type != CardType::Attack || card.target != TargetType::Enemy ||
-                effect.value <= 0 || effect.lowHpDamage < effect.value || effect.times != 1) goto invalid;
-            break;
-        case EffectKind::DamageRandom:
-            if (!enemyTarget(card.target) || effect.value < 0 || effect.times != 1) goto invalid;
-            break;
-        case EffectKind::Poison:
-            if (!enemyTarget(card.target) || effect.value < 0) goto invalid;
-            break;
-        case EffectKind::Block:
-        case EffectKind::Draw:
-        case EffectKind::GainEnergy:
-            if (effect.value < 0) goto invalid;
-            break;
-        case EffectKind::ApplyStatus:
-            if (effect.status == StatusType::Poison ||
-                (effect.status != StatusType::Strength && effect.value < 0) ||
-                (!enemyTarget(card.target) && card.target != TargetType::Self)) goto invalid;
-            break;
-        case EffectKind::AddPower:
-            if (card.type != CardType::Power || card.target != TargetType::Self ||
-                !isSupportedPower(effect.powerId, effect.value)) goto invalid;
-            hasPower = true;
-            break;
-        default:
-            goto invalid;
-        }
-    }
-    if (card.type == CardType::Power && !hasPower) {
-        error = card.id + ": power card has no AddPower effect";
+    // Keep every direct, random, repeated and execute damage bound in one place.
+    if (!Battle::canResolveCard(card)) {
+        error = card.id + ": effect/target/parameter combination is invalid";
         return false;
     }
     return true;
-invalid:
-    error = card.id + ": effect/target/parameter combination is invalid";
-    return false;
 }
 
 bool parseCard(const Json& value, CardDefinition& definition, std::string& error) {
@@ -614,8 +582,7 @@ bool validIntent(const CoreEnemyIntent& intent) {
         (intent.stacks < intent.stacksMin || intent.stacks > intent.stacksMax)) return false;
     switch (intent.kind) {
     case CoreIntentKind::Attack:
-        return intent.damage >= 0 && intent.hits > 0 && intent.hits <= 100 && intent.shieldLoss == 0 &&
-            (intent.stacks == 0 || (intent.status == StatusType::Vulnerable && intent.stacks > 0));
+        return intent.validAttack();
     case CoreIntentKind::Defend:
         return intent.block >= 0;
     case CoreIntentKind::Buff:
@@ -794,21 +761,7 @@ bool containsRequired(const std::vector<std::string>& actual, const std::vector<
     });
 }
 
-struct ActiveCatalogRegistry {
-    std::vector<const CardLibrary*> active;
-    RelicDefinitionProvider baselineRelic;
-    RuleEnemyProvider baselineEnemy;
-    bool baselineCaptured = false;
-};
-
-ActiveCatalogRegistry& activeCatalogRegistry() {
-    static ActiveCatalogRegistry registry;
-    return registry;
-}
-
 } // namespace
-
-CardLibrary::~CardLibrary() { deactivate(); }
 
 const CardDefinition* CardLibrary::findCard(const std::string& id) const {
     for (std::vector<CardDefinition>::const_iterator it = cards_.begin(); it != cards_.end(); ++it)
@@ -845,15 +798,8 @@ std::optional<std::string> CardLibrary::canonicalRelicId(const std::string& id) 
     return definition ? std::optional<std::string>(definition->id) : std::nullopt;
 }
 
-const RelicDefinition* CardLibrary::relicForProvider(const void* context,
-                                                     const std::string& id) {
-    return static_cast<const CardLibrary*>(context)->findRelic(id);
-}
-
-bool CardLibrary::enemyForProvider(const void* context, CoreEnemyKind kind,
-                                   EnemySlot& slot) {
-    const CardLibrary* library = static_cast<const CardLibrary*>(context);
-    const EnemyDefinition* definition = library->findEnemy(kind);
+bool CardLibrary::loadEnemy(CoreEnemyKind kind, EnemySlot& slot) const {
+    const EnemyDefinition* definition = findEnemy(kind);
     if (!definition) return false;
     slot.unit = std::unique_ptr<Combatant>(new Combatant(definition->maxHp));
     slot.pattern = definition->pattern;
@@ -869,56 +815,6 @@ bool CardLibrary::enemyForProvider(const void* context, CoreEnemyKind kind,
     slot.stunText = definition->stunText;
     slot.phaseTwoPattern = definition->phaseTwoPattern;
     return true;
-}
-
-void CardLibrary::activate() {
-    if (!loaded_) return;
-    auto& registry = activeCatalogRegistry();
-    if (!registry.baselineCaptured) {
-        registry.baselineRelic = relicDefinitionProvider();
-        registry.baselineEnemy = ruleEnemyProvider();
-        registry.baselineCaptured = true;
-    }
-    registry.active.erase(
-        std::remove(registry.active.begin(), registry.active.end(), this),
-        registry.active.end());
-    registry.active.push_back(this);
-    active_ = true;
-
-    relicDefinitionProvider().context = this;
-    relicDefinitionProvider().find = &CardLibrary::relicForProvider;
-    ruleEnemyProvider().context = this;
-    ruleEnemyProvider().load = &CardLibrary::enemyForProvider;
-}
-void CardLibrary::deactivate() {
-    if (!active_) return;
-    auto& registry = activeCatalogRegistry();
-    registry.active.erase(
-        std::remove(registry.active.begin(), registry.active.end(), this),
-        registry.active.end());
-    active_ = false;
-
-    // Restore the most recently activated catalog that is still alive. This
-    // also handles out-of-order destruction: an older catalog may disappear
-    // while a newer catalog is still active.
-    const CardLibrary* next = registry.active.empty() ? nullptr : registry.active.back();
-    if (relicDefinitionProvider().context == this) {
-        if (next) {
-            relicDefinitionProvider().context = next;
-            relicDefinitionProvider().find = &CardLibrary::relicForProvider;
-        } else {
-            relicDefinitionProvider() = registry.baselineRelic;
-        }
-    }
-    if (ruleEnemyProvider().context == this) {
-        if (next) {
-            ruleEnemyProvider().context = next;
-            ruleEnemyProvider().load = &CardLibrary::enemyForProvider;
-        } else {
-            ruleEnemyProvider() = registry.baselineEnemy;
-        }
-    }
-    if (registry.active.empty()) registry.baselineCaptured = false;
 }
 
 bool CardLibrary::loadDirectory(const std::string& directory, std::string& error) {
