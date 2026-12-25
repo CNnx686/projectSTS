@@ -15,5 +15,6 @@ private:
     std::shared_ptr<AdventureSession> session_;
     cocos2d::Label* feedback_ = nullptr;
     cocos2d::ui::Button* retryMap_ = nullptr;
+    std::string mapMessage_;
     bool resolving_ = false;
 };

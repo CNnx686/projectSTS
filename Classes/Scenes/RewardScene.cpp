@@ -104,7 +104,7 @@ void RewardScene::resolve(sts::OfferId id, const std::optional<sts::CardId>& car
 
     session_->saveCheckpoint();
     const auto after = std::to_string(session_->run.deck().size());
-    const auto message = card
+    mapMessage_ = card
         ? u8"已获得「" + (chosen ? chosen->name : *card) + u8"」，牌组 "
             + std::to_string(before) + u8" → " + after + u8" 张。"
         : u8"已跳过奖励，牌组保持 " + after + u8" 张。";
@@ -117,7 +117,7 @@ void RewardScene::openMap()
     {
         return;
     }
-    if (auto map = MapScene::createScene(session_))
+    if (auto map = MapScene::createScene(session_, mapMessage_))
     {
         Director::getInstance()->replaceScene(map);
         return;
