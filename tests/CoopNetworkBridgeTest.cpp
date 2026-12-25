@@ -142,7 +142,40 @@ static void testStartNames(bool explicitEncounter) {
     std::cout << (explicitEncounter ? "Explicit encounter" : "Content source")
               << " name bounds, preserved settlement and same-ID retry PASS\n";
 }
+static void testMultiEnemyNetworkIdMapping() {
+    auto source=std::make_shared<CoopContent>();
+    sts::CoopNetworkBridge bridge(source);
+    sts::net::CoopEncounter encounter;
+    encounter.enemies={
+        {24,"first",{{sts::IntentKind::Attack,2,1,0,0,{}}}},
+        {24,"second",{{sts::IntentKind::Attack,3,1,0,0,{}}}}
+    };
+    const auto in=input(79);
+    assert(bridge.start(in,encounter).code==Error::Ok);
+    // P1 结束子回合后轮到 P2；P2 攻击第二名敌人（协议 ID=3）。
+    assert(bridge.endTurn(0,79,1).code==Error::Ok);
+    auto snap=bridge.snapshot(); assert(snap && snap->activeSlot==1 && snap->enemies.size()==2);
+    CardInstanceId strike=0;
+    for(const auto& card:snap->players[1].hand)
+        if(card.card=="strike") { strike=card.instance; break; }
+    assert(strike);
+    assert(bridge.playCard(1,79,2,strike,3).code==Error::Ok);
+    assert(bridge.endTurn(1,79,3).code==Error::Ok);
+    const auto batch=bridge.eventsAfter(79,0);
+    assert(batch.core.code==Error::Ok && !batch.core.gap);
+    bool p2Card=false,p2Damage=false,secondEnemyStart=false,secondEnemyDamage=false;
+    for(const auto& event:batch.events) {
+        if(event.kind=="card" && event.source==1 && event.target==3) p2Card=true;
+        if(event.kind=="damage" && event.source==1 && event.target==3) p2Damage=true;
+        if(event.kind=="turn" && event.source==3) secondEnemyStart=true;
+        if(event.kind=="damage" && event.source==3 && (event.target==0 || event.target==1))
+            secondEnemyDamage=true;
+    }
+    assert(p2Card && p2Damage && secondEnemyStart && secondEnemyDamage);
+    std::cout<<"Two-player/two-enemy wire ID mapping PASS\\n";
+}
 int main() {
+    testMultiEnemyNetworkIdMapping();
     testChainConfigurationValidation();
     testUnknownInitializationException();
     testStartNames(false);

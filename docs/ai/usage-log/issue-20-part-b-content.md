@@ -194,3 +194,11 @@
 - 单机 `BattleGameData` 与双人 `CoopBattleHost` 现无条件调用内核配置校验；合法关闭配置（0 概率、0 次）仍然通过。
 - `BattleGameDataTest` 与 `CoopNetworkBridgeTest` 各新增 NaN、负概率、负连锁次数三种负向用例，并验证失败后相同 battleId 可正常重试。
 - **验证状态：**完成源码修改与差异核查；未执行 Windows/MSVC 测试，待 `run_b_tests.cmd` 及 A/C/D 联调复测。
+
+
+## 2026-12-25：双玩家多敌人联机事件 ID 映射回归
+
+- 新增 CoopNetworkBridgeTest::testMultiEnemyNetworkIdMapping，使用两名玩家、两名敌人的显式遭遇验证协议 ID 与战斗内核 ID 的双向映射。
+- 覆盖 P2 出牌/伤害事件（source=1）、第二名敌人作为目标（target=3）、第二名敌人行动事件（source=3），以及敌人对两名玩家造成伤害时的 target=0/1。
+- 该测试锁定 D 协议约定：玩家 ID 为 0/1，敌人 ID 为 2+i；内核敌人 ID 为 1+i，P2 内核 ID 随敌人数变化。
+- **验证状态：**新增回归测试源码并完成差异核查；未在 Windows/MSVC 环境执行，待 `run_b_tests.cmd` 与联机集成测试复测。
