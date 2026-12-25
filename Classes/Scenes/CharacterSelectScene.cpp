@@ -203,6 +203,16 @@ void CharacterSelectScene::startRun()
     const auto started = session_->run.startRun(selected_, seed);
     if (started.code == sts::Error::Ok)
     {
+        // A new run replaces the single continue slot. Clear the previous run
+        // before entering the map so an early defeat cannot resurrect its save.
+        const auto cleared = AdventureSession::saveSlot().clearSlot();
+        if (cleared != sts::SaveStatus::Ok)
+        {
+            starting_ = false;
+            start_->setEnabled(true);
+            feedback_->setString(u8"无法清理上一局存档，请检查存档文件后重试。");
+            return;
+        }
         if (auto map = MapScene::createScene(session_))
         {
             Director::getInstance()->replaceScene(map);
