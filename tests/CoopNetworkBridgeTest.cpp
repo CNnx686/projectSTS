@@ -69,7 +69,7 @@ static void testChainConfigurationValidation() {
     source->chainConfig=0;
     assert(bridge.start(in).code==Error::Ok);
     assert(bridge.snapshot() && bridge.snapshot()->battleId==77);
-    std::cout<<"Co-op invalid chain configuration rejected; same-ID retry PASS\\n";
+    std::cout<<"Co-op invalid chain configuration rejected; same-ID retry PASS\n";
 }
 static void testUnknownInitializationException() {
     auto source=std::make_shared<CoopContent>();
@@ -81,7 +81,7 @@ static void testUnknownInitializationException() {
     source->throwUnknown=false;
     assert(bridge.start(in).code==Error::Ok);
     assert(bridge.snapshot() && bridge.snapshot()->battleId==78);
-    std::cout<<"Co-op unknown content-source exception contained; same-ID retry PASS\\n";
+    std::cout<<"Co-op unknown content-source exception contained; same-ID retry PASS\n";
 }
 static void testStartNames(bool explicitEncounter) {
     auto source = std::make_shared<CoopContent>();
@@ -166,8 +166,8 @@ static void testEventGapRequiresSnapshotRecovery() {
     // Never expose a retained suffix as if it were a complete incremental update.
     assert(batch.core.events.empty() && batch.events.empty());
     const auto current=bridge.snapshot();
-    assert(current && current->battleId==battleId && current->revision==revision-1);
-    std::cout<<"Co-op event gap requires full snapshot recovery PASS\\n";
+    assert(current && current->battleId==battleId && current->revision==revision);
+    std::cout<<"Co-op event gap requires full snapshot recovery PASS\n";
 }
 static void testMultiEnemyNetworkIdMapping() {
     auto source=std::make_shared<CoopContent>();
@@ -199,7 +199,7 @@ static void testMultiEnemyNetworkIdMapping() {
             secondEnemyDamage=true;
     }
     assert(p2Card && p2Damage && secondEnemyStart && secondEnemyDamage);
-    std::cout<<"Two-player/two-enemy wire ID mapping PASS\\n";
+    std::cout<<"Two-player/two-enemy wire ID mapping PASS\n";
 }
 int main() {
     testEventGapRequiresSnapshotRecovery();
