@@ -594,6 +594,16 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         assertLivePreserved();
     }
 
+    // Invalid intermediate node IDs are range-checked before any map indexing.
+    for (int invalidNode : {-1, 1000000}) {
+        auto bad = validSnap;
+        bad.visitedNodes = {0, 1, invalidNode, 1};
+        bad.currentNode = 1;
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+
     // 7. clearSlot removes existing file -> load returns Missing; repeat clearSlot still Ok
     CHECK_EQ(slot.clearSlot(), sts::SaveStatus::Ok);
     CHECK_EQ(slot.load().status, sts::SaveStatus::Missing);

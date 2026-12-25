@@ -62,11 +62,18 @@ inline bool validCheckpoint(const RunSnapshot& s) {
     if (map.empty() || path.size() > map.size()) return false;
     int previous = path.front();
     for (std::size_t i = 1; i < path.size(); ++i) {
-        // Only follow an ID after finding it in the generated adjacency list.
+        if (previous < 0 || static_cast<std::size_t>(previous) >= map.size())
+            return false;
+        const int candidate = path[i];
+        if (candidate < 0 || static_cast<std::size_t>(candidate) >= map.size())
+            return false;
+        // Range-check both endpoints before indexing the map, then verify the
+        // directed edge. This keeps the validator safe even if map topology changes.
         const auto& next = map[static_cast<std::size_t>(previous)].next;
-        if (std::find(next.begin(), next.end(), path[i]) == next.end()) return false;
-        previous = path[i];
+        if (std::find(next.begin(), next.end(), candidate) == next.end()) return false;
+        previous = candidate;
     }
+    if (previous < 0 || static_cast<std::size_t>(previous) >= map.size()) return false;
     return map[static_cast<std::size_t>(previous)].kind != NodeKind::Boss;
 }
 
