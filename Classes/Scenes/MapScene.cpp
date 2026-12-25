@@ -154,7 +154,14 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string messa
     retry_ = MenuUI::addButton(*this, u8"重试进入节点", center + Vec2(0.f, -304.f));
     retry_->setVisible(run.phase() == sts::Phase::Battle || run.phase() == sts::Phase::Rest
         || run.phase() == sts::Phase::Chest);
-    retry_->addClickEventListener([this](Ref*) { openNode(); });
+    retry_->addClickEventListener([this](Ref*) {
+        if (!chestResult_.empty() && session_->run.phase() == sts::Phase::MapSelect)
+        {
+            retryMapAfterChest();
+            return;
+        }
+        openNode();
+    });
 
     retrySave_ = MenuUI::addButton(*this, u8"存档失败 · 重试写档", center + Vec2(405.f, -304.f));
     retrySave_->setContentSize({230.f, 44.f});
@@ -424,5 +431,45 @@ void MapScene::resolveChest(const sts::ChestOffer& offer, bool claim)
         Director::getInstance()->replaceScene(map);
         return;
     }
-    chestFeedback_->setString(u8"节点已结算，无法打开地图。可点击重试。");
+    // The chest result has already been committed. Remove the modal so the
+    // map-level retry button is reachable; retrying must only rebuild the map.
+    if (overlay_)
+    {
+        overlay_->removeFromParent();
+        overlay_ = nullptr;
+    }
+    chestFeedback_ = nullptr;
+    feedback_->setString(u8"宝箱已结算，但地图暂时无法打开。可重试返回地图。");
+    retry_->setVisible(true);
+}
+
+void MapScene::retryMapAfterChest()
+{
+    if (opening_ || chestResult_.empty() || !isRunning() ||
+        session_->run.phase() != sts::Phase::MapSelect)
+    {
+        return;
+    }
+
+    opening_ = true;
+    retry_->setVisible(false);
+    try
+    {
+        if (auto map = MapScene::createScene(session_, chestResult_))
+        {
+            Director::getInstance()->replaceScene(map);
+            return;
+        }
+        feedback_->setString(u8"地图创建失败，请再次重试或返回主菜单。");
+    }
+    catch (const std::exception& error)
+    {
+        feedback_->setString(std::string(u8"返回地图失败：") + error.what());
+    }
+    catch (...)
+    {
+        feedback_->setString(u8"返回地图失败，请再次重试或返回主菜单。");
+    }
+    opening_ = false;
+    retry_->setVisible(true);
 }

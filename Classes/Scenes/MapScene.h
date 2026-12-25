@@ -15,6 +15,7 @@ private:
     void openBattle();
     void showChest();
     void resolveChest(const sts::ChestOffer& offer, bool claim);
+    void retryMapAfterChest();
 
     std::shared_ptr<AdventureSession> session_;
     cocos2d::DrawNode* guide_ = nullptr;
