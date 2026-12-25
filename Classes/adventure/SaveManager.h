@@ -57,14 +57,17 @@ inline bool validCheckpoint(const RunSnapshot& s) {
     if (s.currentNode <= 0 || path.size() < 2 ||
         path.front() != 0 || path.back() != s.currentNode) return false;
     const auto map = MapGenerator::generate(s.mapSeed);
+    // The map is a finite layered DAG. A longer path cannot be valid, and
+    // rejecting it here also bounds work for caller-constructed snapshots.
+    if (map.empty() || path.size() > map.size()) return false;
     int previous = path.front();
     for (std::size_t i = 1; i < path.size(); ++i) {
         // Only follow an ID after finding it in the generated adjacency list.
-        const auto& next = map[previous].next;
+        const auto& next = map[static_cast<std::size_t>(previous)].next;
         if (std::find(next.begin(), next.end(), path[i]) == next.end()) return false;
         previous = path[i];
     }
-    return map[previous].kind != NodeKind::Boss;
+    return map[static_cast<std::size_t>(previous)].kind != NodeKind::Boss;
 }
 
 // One injected slot path. RunState resolves omitted character-dependent fields

@@ -98,7 +98,11 @@ LoadResult decode(std::string_view bytes) {
         if (!names.insert(stringView(entry.name)).second) return {SaveStatus::Corrupt, {}};
     }
     RunSnapshot s;
-    if (!field(doc, "version", s.version)) return {SaveStatus::Corrupt, {}};
+    // Version is the format discriminator and must never be inferred from the
+    // in-memory default when an unversioned/partial document is encountered.
+    const auto version = doc.FindMember("version");
+    if (version == doc.MemberEnd() || !read(version->value, s.version))
+        return {SaveStatus::Corrupt, {}};
     if (s.version != 1) return {SaveStatus::Incompatible, {}};
     if (!field(doc, "savedAt", s.savedAt) || !field(doc, "character", s.character) ||
         !field(doc, "hp", s.hp) || !field(doc, "maxHp", s.maxHp) ||

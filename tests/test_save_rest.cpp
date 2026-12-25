@@ -342,6 +342,17 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         CHECK_FALSE(res.snapshot.has_value());
     }
 
+    // The format discriminator is mandatory; do not silently default a missing
+    // version to the current in-memory version.
+    {
+        writeRawFile(slotPath,
+                     "{\"character\":\"hayek\",\"mapSeed\":7,"
+                     "\"currentNode\":1,\"visitedNodes\":[0,1]}");
+        const auto res = slot.load();
+        CHECK_EQ(res.status, sts::SaveStatus::Corrupt);
+        CHECK_FALSE(res.snapshot.has_value());
+    }
+
     auto mock = sts::makeMock();
     const auto defaultChar = mock->characters().front();
 
@@ -569,6 +580,17 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
             "strike", "strike", "defend", "defend", "unknown_card_id"
         };
         CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Incompatible);
+        assertLivePreserved();
+    }
+
+    // Oversized in-memory path vectors are rejected before traversing map edges.
+    {
+        auto bad = validSnap;
+        bad.visitedNodes.assign(1000, 1);
+        bad.visitedNodes.front() = 0;
+        bad.visitedNodes.back() = bad.currentNode;
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
 
