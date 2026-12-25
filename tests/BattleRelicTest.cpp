@@ -120,7 +120,7 @@ int main() {
         next(b);
         assert(b.getPlayer(0).unit.getBlock()==0);
         relicDefinitionProvider() = {};
-        std::cout<<"Iron wall data-backed first-turn lifecycle PASS\\n";
+        std::cout<<"Iron wall data-backed first-turn lifecycle PASS\n";
     }
     {
         Battle b; assert(b.addPlayer(80,{strike})); assert(b.addPlayer(65,{strike}));
