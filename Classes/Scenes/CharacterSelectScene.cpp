@@ -220,8 +220,20 @@ void CharacterSelectScene::startRun()
     const auto started = session_->run.startRun(selected_, seed);
     if (started.code == sts::Error::Ok)
     {
+        // Build the destination before deleting the previous continue slot.
+        // If scene creation fails, the old save remains available to recover.
+        auto map = MapScene::createScene(session_);
+        if (!map)
+        {
+            starting_ = false;
+            start_->setEnabled(true);
+            feedback_->setString(u8"无法打开地图，上一局存档仍保留。");
+            return;
+        }
+
         // A new run replaces the single continue slot. Clear the previous run
-        // before entering the map so an early defeat cannot resurrect its save.
+        // only after the destination scene is ready, so an early defeat cannot
+        // resurrect its save.
         const auto cleared = AdventureSession::saveSlot().clearSlot();
         if (cleared != sts::SaveStatus::Ok)
         {
@@ -230,11 +242,8 @@ void CharacterSelectScene::startRun()
             feedback_->setString(u8"无法清理上一局存档，请检查存档文件后重试。");
             return;
         }
-        if (auto map = MapScene::createScene(session_))
-        {
-            Director::getInstance()->replaceScene(map);
-            return;
-        }
+        Director::getInstance()->replaceScene(map);
+        return;
     }
 
     starting_ = false;
