@@ -217,3 +217,11 @@
 - 复核地图、奖励与篝火场景的异常恢复路径时发现：三个 `createScene()` 工厂在调用 `init()` 前使用裸 `new`；若 `init()` 在创建节点/控件过程中抛出异常，调用方虽然能捕获异常并恢复界面，但工厂内的半初始化 Scene 对象不会被释放。
 - 为 MapScene、RewardScene、RestScene 的工厂补充异常清理：`init()` 返回 false 时仍按原逻辑删除并返回 nullptr；若抛出任何异常，先 delete 半初始化对象，再重新抛出，让上层原有恢复逻辑继续处理。只有初始化成功才加入 autorelease pool。
 - **验证状态：**已推送并复核三个工厂的源码差异；未执行 Windows/MSVC、Cocos Win32 Debug/Release 构建或 UI 异常注入，待目标环境复测。此项不是测试通过声明。
+
+
+## 2026-12-25：场景工厂异常清理与结果页存档提交时机
+
+- 为 MainMenuScene、LobbyScene、ResultScene、BattleScene 的 `createScene()` 工厂补充与地图/奖励/篝火场景一致的异常清理：初始化失败返回空指针；初始化抛异常时释放半初始化场景后继续向上传播；成功后才进入 autorelease pool。
+- 修正 ResultScene 的存档清理时机：此前 `init()` 构建结果页时就调用 `onReturn`，可能在玩家尚未离开结果页时提前清除结束对局存档；现在改为用户点击“返回主菜单”时才执行。清理失败或抛出标准/未知异常时保留结果页并显示错误，允许用户重试。
+- 加固 BattleScene::createCoopScene：校验 localSlot 必须为 0 或 1；捕获联机战斗场景准备阶段（数据适配器创建、初始 Started notice 校验、后续 notice 应用和渲染）中的异常，返回空指针交由 LobbyScene 既有失败离开流程处理，避免异常从 Cocos update 回调逃逸。
+- **验证状态：**已完成远端源码差异复核；未执行 Windows/MSVC 编译、Cocos Debug/Release、结果页存档故障注入或 TCP 双进程/双机联机测试，待目标环境复测。
