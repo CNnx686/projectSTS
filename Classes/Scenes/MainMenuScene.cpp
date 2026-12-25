@@ -11,7 +11,8 @@ using namespace cocos2d;
 
 namespace {
 
-std::shared_ptr<AdventureSession> readAdventure(sts::SaveStatus& status)
+std::shared_ptr<AdventureSession> readAdventure(sts::SaveStatus& status, std::string& error)
+try
 {
     const auto saved = AdventureSession::saveSlot().load();
     status = saved.status;
@@ -24,9 +25,18 @@ std::shared_ptr<AdventureSession> readAdventure(sts::SaveStatus& status)
         status = sts::SaveStatus::Corrupt;
         return nullptr;
     }
+    // Distinguish invalid content from an incompatible or corrupt save.
+    error = u8"游戏内容加载失败，请检查 Resources 中的配置和 Schema 后重试。";
     auto session = std::make_shared<AdventureSession>();
+    error.clear();
     status = session->restore(*saved.snapshot);
     return status == sts::SaveStatus::Ok ? session : nullptr;
+}
+catch (const std::exception& cause)
+{
+    cocos2d::log("Continue failed: %s", cause.what());
+    status = sts::SaveStatus::IoError;
+    return nullptr;
 }
 
 const char* saveStatusMessage(sts::SaveStatus status)
@@ -141,10 +151,11 @@ void MainMenuScene::onEnter()
 void MainMenuScene::refreshSave()
 {
     sts::SaveStatus status;
-    const auto session = readAdventure(status);
+    std::string error;
+    const auto session = readAdventure(status, error);
     continue_->setEnabled(static_cast<bool>(session));
     continue_->setTitleColor(session ? Color3B(235, 241, 246) : Color3B(164, 176, 185));
-    showFeedback(status == sts::SaveStatus::Missing ? "" : saveStatusMessage(status));
+    showFeedback(status == sts::SaveStatus::Missing ? "" : (error.empty() ? saveStatusMessage(status) : error));
 }
 
 void MainMenuScene::loadAdventure()
@@ -154,21 +165,24 @@ void MainMenuScene::loadAdventure()
         return;
     }
     sts::SaveStatus status;
-    const auto session = readAdventure(status);
+    std::string error;
+    const auto session = readAdventure(status, error);
     if (!session)
     {
         continue_->setEnabled(false);
         continue_->setTitleColor(Color3B(164, 176, 185));
-        showFeedback(saveStatusMessage(status));
+        showFeedback(error.empty() ? saveStatusMessage(status) : error);
         return;
     }
-    if (auto map = MapScene::createScene(session, u8"已读取进度，请继续选路。"))
+    if (auto map = MenuUI::prepareScene([&] {
+        return MapScene::createScene(session, u8"已读取进度，请继续选路。");
+    }))
     {
         continue_->setEnabled(false);
         Director::getInstance()->pushScene(map);
         return;
     }
-    showFeedback(u8"无法打开存档地图。");
+    showFeedback(u8"无法打开存档地图，请重试。");
 }
 
 void MainMenuScene::showFeedback(const std::string& message)

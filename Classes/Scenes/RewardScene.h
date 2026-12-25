@@ -19,4 +19,5 @@ private:
     cocos2d::ui::Button* retryMap_ = nullptr;
     std::string mapMessage_;
     bool resolving_ = false;
+    bool openingMap_ = false;
 };

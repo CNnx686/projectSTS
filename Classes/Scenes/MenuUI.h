@@ -3,6 +3,8 @@
 #include "cocos2d.h"
 #include "ui/CocosGUI.h"
 
+#include <exception>
+
 namespace MenuUI {
 
 inline constexpr auto font = "Microsoft YaHei UI";
@@ -57,6 +59,48 @@ inline cocos2d::ui::Button* addButton(cocos2d::Node& parent, const std::string& 
     button->setPosition(position);
     parent.addChild(button);
     return button;
+}
+
+// Normalize failed factories to the SDK's null result. Queue transitions only on success.
+template<class Factory>
+auto prepareScene(Factory create) -> decltype(create())
+{
+    try
+    {
+        return create();
+    }
+    catch (const std::exception& error)
+    {
+        cocos2d::log("Scene creation failed: %s", error.what());
+    }
+    catch (...)
+    {
+        cocos2d::log("Scene creation failed");
+    }
+    return nullptr;
+}
+
+// A failed content load must leave a way back without starting a session.
+inline void showContentError(cocos2d::Scene& scene, const std::string& title,
+    const std::string& detail)
+{
+    using namespace cocos2d;
+    addBackground(scene);
+    addLabel(scene, title, 30.f, center() + Vec2(0.f, 118.f));
+    addLabel(scene, u8"请检查 Resources 中的配置和 Schema 后重试。", 17.f,
+        center() + Vec2(0.f, 68.f));
+    auto reason = addLabel(scene, detail, 15.f, center() + Vec2(0.f, -12.f));
+    reason->setDimensions(450.f, 108.f);
+    reason->setOverflow(Label::Overflow::SHRINK);
+    reason->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
+    auto back = addButton(scene, u8"返回主菜单", center() + Vec2(0.f, -126.f));
+    back->addClickEventListener([&scene, back](Ref*) {
+        if (back->isEnabled() && Director::getInstance()->getRunningScene() == &scene)
+        {
+            back->setEnabled(false);
+            Director::getInstance()->popScene();
+        }
+    });
 }
 
 } // namespace MenuUI

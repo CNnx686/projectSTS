@@ -32,6 +32,9 @@ bool RewardScene::init(std::shared_ptr<AdventureSession> session)
     const auto center = MenuUI::center();
     MenuUI::addLabel(*this, u8"战斗奖励", 40.f, center + Vec2(0.f, 224.f));
     feedback_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -133.f));
+    feedback_->setDimensions(1040.f, 40.f);
+    feedback_->setOverflow(Label::Overflow::SHRINK);
+    feedback_->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
     retryMap_ = MenuUI::addButton(*this, u8"重试返回地图", center + Vec2(0.f, -278.f));
     retryMap_->setVisible(false);
     retryMap_->addClickEventListener([this](Ref*) { openMap(); });
@@ -113,15 +116,19 @@ void RewardScene::resolve(sts::OfferId id, const std::optional<sts::CardId>& car
 
 void RewardScene::openMap()
 {
-    if (Director::getInstance()->getRunningScene() != this)
+    if (openingMap_ || mapMessage_.empty() || Director::getInstance()->getRunningScene() != this)
     {
         return;
     }
-    if (auto map = MapScene::createScene(session_, mapMessage_))
+    // replaceScene queues the destination. Keep this lock through the rest of the frame.
+    openingMap_ = true;
+    retryMap_->setVisible(false);
+    if (auto map = MenuUI::prepareScene([this] { return MapScene::createScene(session_, mapMessage_); }))
     {
         Director::getInstance()->replaceScene(map);
         return;
     }
-    feedback_->setString(u8"奖励已结算，无法打开地图。可重试返回地图。");
+    openingMap_ = false;
+    feedback_->setString(mapMessage_ + u8" 暂时无法打开地图，请重试。");
     retryMap_->setVisible(true);
 }

@@ -5,12 +5,15 @@
 #include "ui/CocosGUI.h"
 
 #include <array>
+#include <stdexcept>
 #include <utility>
 
 class LobbyScene : public cocos2d::Scene {
 public:
     struct Room {
-        explicit Room(std::shared_ptr<sts::GameData> source) : catalog(std::move(source)), connection(*catalog) {}
+        explicit Room(std::shared_ptr<sts::GameData> source)
+            : catalog(std::move(source)),
+              connection(catalog ? *catalog : throw std::invalid_argument("Missing lobby catalog")) {}
 
         std::shared_ptr<sts::GameData> catalog;
         sts::net::CoopSession connection;
