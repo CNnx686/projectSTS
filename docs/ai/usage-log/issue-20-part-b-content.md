@@ -3,18 +3,17 @@
 | 日期 | 关联任务 | 工具与用途 | 验证及人工复核 |
 | --- | --- | --- | --- |
 | 2026-12-20 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB` | ChatGPT 辅助审阅 B JSON/Schema/加载器与《数据格式.md》的一致性，提出并协助实现严格语义校验及负向测试，整理 AI 使用报告。 | 本轮新增代码尚待 Windows/MSVC 原始 SDK 环境重新编译运行；此前 10 组 PASS 对应修改前版本，不作为本轮验收结论。需人工审阅代码差异并附最新 SHA 的测试日志。详见 [AI 使用报告](../issue-20-part-b-content.md)。 |
-
 | 2026-12-21 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB` | ChatGPT 辅助补充 `PartBContentTest` 的合作战斗集成回归，验证 `CoopBattleHost` 读取 `characters.json` 中的 `chainChance/maxChain`，并同步更新测试报告。 | 新增测试尚未编译运行，状态为待复测；不得把预期 12 组通过写成实际结果。 |
-
 | 2026-12-21 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@91f393be` | 项目负责人确认最新提交上的 B 复测通过，覆盖当前 12 组 `PartBContentTest`（含合作战斗 JSON 连锁配置回归）。 | 记录为负责人确认 PASS；本对话未收到原始构建日志/测试输出，需补充日志附件以形成完整可审计证据。 |
-
 | 2026-12-23 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@e6dca8c9` | ChatGPT 辅助分析独立审查反馈并修改敌人意图索引、旧版莱恩利连锁兼容、资源目录定位、卡牌目录扩展、Schema/语义校验、遗物规范 ID 归一化和内容提供器生命周期。 | 源码已提交；当前 head 无 Actions 运行记录，未完成 Windows/MSVC 原样 SDK 复测。所有新增修复待完整 A/B/C/D 回归，不能标记 PASS。 |
-
 | 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@8cce788a` | ChatGPT 辅助补充缺失敌人意图字段、Schema 形状、卡牌追加、角色协议字段边界、奖励排除和遗物别名的回归测试；调整内容提供器作用域测试以验证恢复此前 provider。 | 测试代码已提交，未在 Windows/MSVC 环境执行；所有新增用例待复测。 |
-
 | 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@3afdbb13` | 更新审查修复后的最终 head 记录，补充缺失敌人意图字段校验和扩展回归用例说明。 | 当前 head 无 GitHub Actions 运行记录；Windows/MSVC 原样 SDK 复测待执行。 |
-
 | 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@af582fa8` | 强化轻量 Schema 子集的结构和约束合法性预检查，修复 RapidJSON `GetInt()` 对超范围无符号整数的潜在断言，并补充非法 Schema 约束与整数溢出回归测试。 | 已提交，尚未在 Windows/MSVC 执行。 |
+| 2026-12-25 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [#21](https://github.com/CNnx686/projectSTS/issues/21) · [集成 PR](https://github.com/CNnx686/projectSTS/pulls?q=is%3Apr+head%3Afeat%2F20-final-integration) · [后端接续修复](https://github.com/CNnx686/projectSTS/commit/7e5ea67334660905b7bd40be5d78d98c5881f331) | Codex 协助恢复旧档容错、隔离内容目录、修正铁壁与数值边界、补测试及执行双工具链验证。 | MSVC x86 和 GCC 16.2 均通过 A 19/19、B 16/16、C/D 48/48、独立桥接 7/7。见[验收记录](../issue-20-final-integration.md)。非作者复核和 Win32 客户端验收待完成。 |
+
+## B 组原提交补充记录
+
+以下保留各次提交当时的检查状态。
 
 
 ## 2026-12-23：战斗数值边界保护

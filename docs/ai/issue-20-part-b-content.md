@@ -2,6 +2,8 @@
 
 2026-12-21 · [Issue #20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · [AI 使用台账](usage-log/issue-20-part-b-content.md)
 
+> 本文保留 B 组原提交及当时的验证状态。2026-12-25 后端接续修复见[独立报告、复跑命令与输出](issue-20-final-integration.md)。
+
 ## 一、任务范围与基线
 
 - 模块：B（正式 JSON 内容系统）。
