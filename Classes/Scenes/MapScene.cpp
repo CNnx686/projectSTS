@@ -425,21 +425,36 @@ void MapScene::resolveChest(const sts::ChestOffer& offer, bool claim)
             std::string(u8"已离开宝箱。");
         session_->saveCheckpoint();
     }
-    if (auto map = MapScene::createScene(session_, chestResult_))
+    // The chest action is already committed. Guard the transition and keep
+    // a reachable map-level retry if scene construction throws or returns null.
+    opening_ = true;
+    std::string failure;
+    try
     {
-        opening_ = true;
-        Director::getInstance()->replaceScene(map);
-        return;
+        if (auto map = MapScene::createScene(session_, chestResult_))
+        {
+            Director::getInstance()->replaceScene(map);
+            return;
+        }
+        failure = u8"宝箱已结算，但地图暂时无法打开。可重试返回地图。";
     }
-    // The chest result has already been committed. Remove the modal so the
-    // map-level retry button is reachable; retrying must only rebuild the map.
+    catch (const std::exception& error)
+    {
+        failure = std::string(u8"宝箱已结算，返回地图失败：") + error.what();
+    }
+    catch (...)
+    {
+        failure = u8"宝箱已结算，但返回地图失败。可重试或返回主菜单。";
+    }
+
+    opening_ = false;
     if (overlay_)
     {
         overlay_->removeFromParent();
         overlay_ = nullptr;
     }
     chestFeedback_ = nullptr;
-    feedback_->setString(u8"宝箱已结算，但地图暂时无法打开。可重试返回地图。");
+    feedback_->setString(failure);
     retry_->setVisible(true);
 }
 

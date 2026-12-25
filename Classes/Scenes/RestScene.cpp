@@ -4,6 +4,7 @@
 #include "MenuUI.h"
 
 #include <algorithm>
+#include <exception>
 #include <utility>
 
 using namespace cocos2d;
@@ -126,10 +127,29 @@ void RestScene::apply(const std::function<sts::Result()>& action, const std::str
 
 void RestScene::openMap()
 {
-    if (auto map = MapScene::createScene(session_, mapMessage_))
+    if (openingMap_ || !isRunning() ||
+        Director::getInstance()->getRunningScene() != this)
     {
-        Director::getInstance()->replaceScene(map);
         return;
     }
-    feedback_->setString(u8"已完成篝火操作，无法打开地图。可再次点击重试。");
+
+    openingMap_ = true;
+    try
+    {
+        if (auto map = MapScene::createScene(session_, mapMessage_))
+        {
+            Director::getInstance()->replaceScene(map);
+            return;
+        }
+        feedback_->setString(u8"已完成篝火操作，但地图暂时无法打开。可再次点击当前操作重试。");
+    }
+    catch (const std::exception& error)
+    {
+        feedback_->setString(std::string(u8"篝火操作已完成，返回地图失败：") + error.what());
+    }
+    catch (...)
+    {
+        feedback_->setString(u8"篝火操作已完成，但返回地图失败。可再次点击当前操作重试。");
+    }
+    openingMap_ = false;
 }

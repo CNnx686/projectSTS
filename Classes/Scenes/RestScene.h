@@ -21,4 +21,5 @@ private:
     std::string selectedName_;
     std::string mapMessage_;
     bool committed_ = false;
+    bool openingMap_ = false;
 };
