@@ -32,13 +32,30 @@ struct LoadResult {
 // Shared by save and restore. Version and character-specific defaults are
 // handled by the caller; a missing HP is distinct from an explicit zero.
 inline bool validCheckpoint(const RunSnapshot& s) {
-    if ((s.hp && *s.hp <= 0) || (s.maxHp && *s.maxHp <= 0)) return false;
+    // A checkpoint is a resumable post-node state, never the initial start node.
+    // Keep this structural gate independent of the content catalog; RunState
+    // performs the catalog-specific checks before applying the snapshot.
+    if (s.character.empty() || s.character.size() > 128 ||
+        (s.hp && *s.hp <= 0) || (s.maxHp && *s.maxHp <= 0)) return false;
+    if (s.deck) {
+        if (s.deck->size() < 5) return false;
+        for (const auto& id : *s.deck) {
+            if (id.empty() || id.size() > 128) return false;
+        }
+    }
+    if (s.relics) {
+        for (const auto& id : *s.relics) {
+            if (id.empty() || id.size() > 128) return false;
+        }
+    }
     for (const auto& entry : s.rewardAppearCount) {
-        if (entry.second > 2) return false;
+        if (entry.first.empty() || entry.first.size() > 128 ||
+            entry.second == 0 || entry.second > 2) return false;
     }
 
     const auto& path = s.visitedNodes;
-    if (path.empty() || path.front() != 0 || path.back() != s.currentNode) return false;
+    if (s.currentNode <= 0 || path.size() < 2 ||
+        path.front() != 0 || path.back() != s.currentNode) return false;
     const auto map = MapGenerator::generate(s.mapSeed);
     int previous = path.front();
     for (std::size_t i = 1; i < path.size(); ++i) {

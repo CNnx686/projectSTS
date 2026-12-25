@@ -529,6 +529,38 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         assertLivePreserved();
     }
 
+    // A checkpoint cannot represent the initial start node, omit its character,
+    // carry a too-short explicit deck, or store meaningless zero reward counters.
+    {
+        auto bad = validSnap;
+        bad.currentNode = 0;
+        bad.visitedNodes = {0};
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+    {
+        auto bad = validSnap;
+        bad.character.clear();
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+    {
+        auto bad = validSnap;
+        bad.deck = std::vector<sts::CardId>{"strike", "defend", "defend", "strike"};
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+    {
+        auto bad = validSnap;
+        bad.rewardAppearCount["strike"] = 0;
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+
     // Explicit deck with 5 IDs including 1 unknown ID:
     // must return Incompatible and preserve existing RunState & disk slot without auto-filling.
     {
