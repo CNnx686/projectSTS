@@ -4,54 +4,57 @@
 #include "MenuUI.h"
 
 #include <algorithm>
-#include <array>
 #include <random>
 
 using namespace cocos2d;
 
 namespace {
 
-struct Matchup {
-    const char* strategy;
-    std::array<const char*, 3> cards;
-    std::array<const char*, 3> moves;
-};
-
-constexpr Matchup hayek{u8"先铺垫，再放重击", {"battle_spirit", "break_guard", "heavy_slash"},
-    {u8"加 1 点力量", u8"施加 1 层脆弱", u8"用掉首攻翻倍"}};
-constexpr Matchup lainly{u8"低费试探，靠技能连锁", {"light_strike", "spark", nullptr},
-    {u8"先打伤害，留能量", u8"打出技能牌", u8"60% 概率再结算"}};
+std::string characterStrategy(const sts::Character& character)
+{
+    if (character.chainChance > 0.0 && character.maxChain > 0)
+    {
+        const int percent = static_cast<int>(character.chainChance * 100.0 + 0.5);
+        return u8"技能连锁 " + std::to_string(percent) + u8"% · 最多追加 "
+            + std::to_string(character.maxChain) + u8" 次";
+    }
+    return character.text;
+}
 
 void addExample(Node& panel, const sts::Character& character, const sts::GameData& data,
-    const Matchup& matchup, const Color4F& accent)
+    const Color4F& accent)
 {
-    std::array<std::string, 3> titles;
-    for (std::size_t index = 0; index < titles.size(); ++index)
+    const auto count = std::min<std::size_t>(3, character.deck.size());
+    if (count == 0)
     {
-        const auto id = matchup.cards[index];
-        if (!id)
-        {
-            titles[index] = u8"自动判定连锁";
-            continue;
-        }
-        const auto card = data.card(id);
-        if (!card || std::find(character.deck.begin(), character.deck.end(), id) == character.deck.end())
-        {
-            return;
-        }
-        titles[index] = card->name + u8" · " + std::to_string(card->cost) + u8" 费";
+        return;
     }
 
-    MenuUI::addLabel(panel, u8"首回合示例 · 若抽到这些牌", 17.f, {242.f, 106.f});
+    MenuUI::addLabel(panel, u8"起始牌组示例（部分）", 17.f, {242.f, 106.f});
     auto route = DrawNode::create();
     route->drawSegment({87.f, 78.f}, {397.f, 78.f}, 1.5f, accent);
     panel.addChild(route);
-    for (std::size_t index = 0; index < titles.size(); ++index)
+
+    for (std::size_t index = 0; index < count; ++index)
     {
-        const auto x = 87.f + 155.f * static_cast<float>(index);
+        const float x = 242.f + (static_cast<float>(index) -
+            (static_cast<float>(count) - 1.f) / 2.f) * 155.f;
         route->drawSolidCircle({x, 78.f}, 5.f, 0.f, 18, accent);
-        MenuUI::addLabel(panel, titles[index], 16.f, {x, 56.f});
-        MenuUI::addLabel(panel, matchup.moves[index], 15.f, {x, 31.f});
+
+        const auto card = data.card(character.deck[index]);
+        const auto titleText = card
+            ? card->name + u8" · " + std::to_string(card->cost) + u8" 费"
+            : std::string(u8"卡牌资料不可用");
+        auto title = MenuUI::addLabel(panel, titleText, 16.f, {x, 56.f});
+        title->setDimensions(148.f, 23.f);
+        title->setOverflow(Label::Overflow::SHRINK);
+        title->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
+
+        auto description = MenuUI::addLabel(panel, card ? card->text : std::string{},
+            13.f, {x, 31.f});
+        description->setDimensions(148.f, 31.f);
+        description->setOverflow(Label::Overflow::SHRINK);
+        description->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
     }
 }
 
@@ -80,8 +83,7 @@ bool CharacterSelectScene::init()
     for (std::size_t index = 0; index < roster.size(); ++index)
     {
         const auto& character = roster[index];
-        const auto* matchup = character.id == "hayek" ? &hayek : character.id == "lainly" ? &lainly : nullptr;
-        const auto accent = character.id == "hayek" ? Color4F(0.98f, 0.77f, 0.50f, 1.f) :
+        const auto accent = index % 2 == 0 ? Color4F(0.98f, 0.77f, 0.50f, 1.f) :
             Color4F(0.54f, 0.86f, 0.81f, 1.f);
         const float x = (static_cast<float>(index) - (count - 1.f) / 2.f) * 518.f;
         auto button = MenuUI::addButton(*this, "", center + Vec2(x, 15.f));
@@ -90,7 +92,10 @@ bool CharacterSelectScene::init()
 
         auto heading = MenuUI::addLabel(*button, character.name, 28.f, {242.f, 301.f});
         heading->setTextColor(Color4B(accent));
-        MenuUI::addLabel(*button, matchup ? matchup->strategy : character.text, 22.f, {242.f, 253.f});
+        auto strategy = MenuUI::addLabel(*button, characterStrategy(character), 22.f, {242.f, 253.f});
+        strategy->setDimensions(450.f, 31.f);
+        strategy->setOverflow(Label::Overflow::SHRINK);
+        strategy->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
         MenuUI::addLabel(*button, u8"生命 " + std::to_string(character.maxHp) + u8"　起始牌组 "
             + std::to_string(character.deck.size()) + u8" 张", 19.f, {242.f, 209.f});
 
@@ -103,11 +108,10 @@ bool CharacterSelectScene::init()
         {
             relics += u8" · " + session_->data->relicName(id).value_or(id);
         }
-        MenuUI::addLabel(*button, relics, 18.f, {242.f, 166.f});
-        if (matchup)
-        {
-            addExample(*button, character, *session_->data, *matchup, accent);
-        }
+        auto relicLabel = MenuUI::addLabel(*button, relics, 18.f, {242.f, 166.f});
+        relicLabel->setDimensions(450.f, 28.f);
+        relicLabel->setOverflow(Label::Overflow::SHRINK);
+        addExample(*button, character, *session_->data, accent);
 
         auto frame = DrawNode::create();
         frame->drawRect({3.f, 3.f}, {481.f, 369.f}, Color4F(1.f, 0.95f, 0.81f, 1.f));
