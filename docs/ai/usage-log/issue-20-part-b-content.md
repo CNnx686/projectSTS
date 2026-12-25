@@ -135,3 +135,10 @@
 - `CharacterSelectScene::startRun()` 现在捕获开局流程中的标准异常和未知异常，失败时恢复确认按钮和场景状态，避免异常逃出点击回调后界面永久禁用。
 - 保留“先创建地图场景、再清理旧存档、最后切换场景”的数据保护顺序。
 - 提交 `e9feea406ea53e0fbf5d7ebc3b1c8f4f7b4f591c`；尚未执行 Windows/MSVC、Cocos Win32 编译和 UI 异常路径测试。
+
+
+## 2026-12-25：地图节点打开异常恢复
+
+- `MapScene::openNode()` 现在捕获节点场景/宝箱界面创建过程中的标准异常与未知异常；失败时清理可能半创建的宝箱遮罩、复位打开状态、恢复重试按钮并显示错误。
+- 同一战斗输入的 beginBattle 幂等语义允许战斗场景创建失败后再次打开，不需要生成新的 battleId。
+- 提交 `443af21b7f06982fefa560445c52185e8b341504`、`bca91e820d7cc90f4d7dcdee2fe9f34c98979f8a`。尚未执行 Windows/MSVC、Cocos Win32 或前台 UI 测试。
