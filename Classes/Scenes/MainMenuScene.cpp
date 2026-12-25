@@ -173,13 +173,24 @@ void MainMenuScene::loadAdventure()
         showFeedback(saveStatusMessage(status));
         return;
     }
-    if (auto map = MapScene::createScene(session, u8"已读取进度，请继续选路。"))
+    try
     {
-        continue_->setEnabled(false);
-        Director::getInstance()->pushScene(map);
-        return;
+        if (auto map = MapScene::createScene(session, u8"已读取进度，请继续选路。"))
+        {
+            continue_->setEnabled(false);
+            Director::getInstance()->pushScene(map);
+            return;
+        }
+        showFeedback(u8"无法打开存档地图。");
     }
-    showFeedback(u8"无法打开存档地图。");
+    catch (const std::exception& error)
+    {
+        showFeedback(std::string(u8"打开存档地图失败：") + error.what());
+    }
+    catch (...)
+    {
+        showFeedback(u8"打开存档地图失败，请检查游戏资源后重试。");
+    }
 }
 
 void MainMenuScene::showFeedback(const std::string& message)

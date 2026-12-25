@@ -120,7 +120,18 @@ void RestScene::apply(const std::function<sts::Result()>& action, const std::str
         }
         committed_ = true;
         mapMessage_ = message;
-        session_->saveCheckpoint();
+        try
+        {
+            session_->saveCheckpoint();
+        }
+        catch (const std::exception& error)
+        {
+            feedback_->setString(std::string(u8"篝火操作已完成，但存档失败：") + error.what());
+        }
+        catch (...)
+        {
+            feedback_->setString(u8"篝火操作已完成，但存档失败。");
+        }
     }
     openMap();
 }
