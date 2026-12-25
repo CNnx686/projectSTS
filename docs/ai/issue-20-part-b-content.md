@@ -147,7 +147,7 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 
 - PR #33 已于 2026-12-25 合入 `main`，PR #35 随后合入 `main`。
 - 提交 `36fcd222e0109f597233373e26de83d41072e677` 将当前 `main` 合并进 `dev-partB`，保留 B 的 `CardLibrary.cpp/.h` 工程登记，同时同步 PR #35 的 Debug/Release `LocalDebuggerWorkingDirectory=$(OutDir)`，以及 PR #33 的 AI 留痕文件和联调说明。
-- 同步后分支比较为 ahead 72 / behind 0，merge base 为 `80068157f01147b8ff1fd5cce9afb64076c23d1f`。PR #34 仍为 Open、未合并。
+- 同步后分支比较为 ahead 77 / behind 0，merge base 为 `80068157f01147b8ff1fd5cce9afb64076c23d1f`。PR #34 仍为 Open、未合并。
 
 ### 当前验证边界
 
@@ -171,3 +171,11 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - 改为维护活动目录集合：激活时将目录置于活动序列末端；销毁时移除自身，并恢复仍存活的最近活动目录；全部退出后才恢复最初的外部提供器。
 - 扩展 `testProviderScoping`，覆盖 A→B 激活、A 先销毁、B 后销毁的顺序，并分别检查遗物与特殊敌人提供器上下文。
 - 提交：`c0670c5d32e245bdd00384057a2f3523392de311`。**尚未执行 Windows/MSVC 编译或测试**；该回归用例与当前 head 的完整 B/A/B/C/D 测试均待目标环境复测。
+
+
+## 2026-12-25：B 模块独立 Windows 测试入口与当前提交
+
+- 新增仓库根目录脚本 `run_b_tests.cmd`，在 VS x86 Native Tools 命令行中自动定位 Cocos2d-x 3.17.2 的 RapidJSON 头文件，编译并运行 `PartBContentTest.cpp`，将构建与运行日志保存在独立 TEMP 目录。
+- 脚本设置 `PROJECTSTS_CONTENT_DIR` 指向仓库正式 `Resources`，并从仓库根目录执行，保证测试 fixture 与正式内容目录解析一致。
+- 当前分支 head：`d64b3544bb6f8ecb5512b006d4696def5ec6d1df`；相对 `main@80068157f01147b8ff1fd5cce9afb64076c23d1f` 为 ahead 77 / behind 0。
+- **验证状态：**仅新增测试入口脚本，尚未在 Windows/MSVC 实际执行。不得把脚本存在或源码审查视为 B 测试通过。

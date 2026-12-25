@@ -86,3 +86,10 @@
 - 修复多个 `CardLibrary` 实例交错销毁时可能恢复已销毁目录上下文的问题。
 - 全局提供器现在按仍存活的活动目录集合恢复；新增非栈顶目录先销毁的 `testProviderScoping` 回归检查。
 - 代码已提交，未在本轮 Windows/MSVC 环境执行；不得标记 PASS。
+
+
+## 2026-12-25：B 模块独立 Windows 测试入口
+
+- 新增 `run_b_tests.cmd`，统一处理 MSVC 编译器检测、Cocos2d-x 3.17.2 RapidJSON 头文件定位、正式内容目录环境变量、独立临时日志和测试退出码。
+- 入口覆盖 `PartBContentTest.cpp`、`DefaultContentSource.cpp` 与 `CardLibrary.cpp` 的独立编译运行。
+- 当前尚未在 Windows/MSVC 环境实际执行；需项目负责人运行脚本并回传构建/运行日志。
