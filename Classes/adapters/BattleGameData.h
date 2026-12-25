@@ -132,6 +132,8 @@ public:
             return {};
         } catch (const std::exception&) {
             return {Error::BadResult, "初始化异常，未启动新战斗"};
+        } catch (...) {
+            return {Error::BadResult, "初始化发生未知异常，未启动新战斗"};
         }
     }
 

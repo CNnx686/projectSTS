@@ -15,11 +15,13 @@ public:
 class TestContent final : public sts::BattleContentSource {
 public:
     bool validEncounter = true;
+    bool throwUnknown = false;
     bool gambler = false;
     bool passive = false;
     int chainConfig = 0;
     CoreEnemyKind enemyKind = CoreEnemyKind::Generic;
     std::vector<sts::Character> characters() const override {
+        if (throwUnknown) throw 7;
         sts::Character c;
         c.id = gambler ? "lyanli" : "demo"; c.name = "Demo"; c.maxHp = 80; c.energy = 3;
         c.chainChance = gambler ? 0.6 : 0.0; c.maxChain = gambler ? 3 : 0;
@@ -372,6 +374,18 @@ void testChainConfigurationValidation() {
     assert(game.battleView().revision == 1);
     std::cout << "Invalid chain configuration rejected; retry PASS\\n";
 }
+void testUnknownInitializationException() {
+    auto source = std::make_shared<TestContent>();
+    sts::BattleGameData game(source);
+    auto in = input(*source, 502);
+    source->throwUnknown = true;
+    assert(game.beginBattle(in).code == Error::BadResult);
+    assert(game.battleView().revision == 0 && !game.outcome());
+    source->throwUnknown = false;
+    assert(game.beginBattle(in).code == Error::Ok);
+    assert(game.battleView().battleId == 502 && game.battleView().revision == 1);
+    std::cout << "Unknown content-source exception is contained; same-ID retry PASS\\n";
+}
 void testEventCursor() {
     auto s=std::make_shared<TestContent>(); s->passive=true; sts::BattleGameData g(s);
     auto in=input(*s); in.deck={"guard"}; assert(g.beginBattle(in).code==Error::Ok);
@@ -398,5 +412,5 @@ void testEventCursor() {
     assert(g.eventsAfter(102,0).firstAvailable==1);
     std::cout<<"Event cursor, revisions, gap and reset PASS\n";
 }
-int main(){testSelfTarget();testChainConfigurationValidation();testEventCursor();testRuleEnemyAdapter();testSpecialAdapter();testChainAdapter();testRelicAdapter();
+int main(){testSelfTarget();testChainConfigurationValidation();testUnknownInitializationException();testEventCursor();testRuleEnemyAdapter();testSpecialAdapter();testChainAdapter();testRelicAdapter();
     testPowerAdapter();testView();testRevision();testTurn();testBadInput();testOutcome();testAbandon();testLowEnergy();std::cout<<"\nAll adapter tests passed!\n";}

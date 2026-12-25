@@ -7,12 +7,14 @@ using sts::Error;
 class CoopContent final : public sts::BattleContentSource {
 public:
     bool valid=true;
+    bool throwUnknown=false;
     int enemyCount=1;
     std::string guestName = "Guest";
     std::string lastEnemyName = "enemy";
     CoreEnemyKind enemyKind=CoreEnemyKind::Generic;
     int chainConfig=0;
     std::vector<sts::Character> characters() const override {
+        if(throwUnknown) throw 7;
         sts::Character a; a.id="hayek"; a.name="Warrior"; a.maxHp=80; a.energy=3;
         a.deck={"strike","strike","guard","finish"}; a.relics={"veteran_gloves"};
         auto b=a; b.id="small"; b.name=guestName; b.maxHp=5; b.relics.clear();
@@ -68,6 +70,18 @@ static void testChainConfigurationValidation() {
     assert(bridge.start(in).code==Error::Ok);
     assert(bridge.snapshot() && bridge.snapshot()->battleId==77);
     std::cout<<"Co-op invalid chain configuration rejected; same-ID retry PASS\\n";
+}
+static void testUnknownInitializationException() {
+    auto source=std::make_shared<CoopContent>();
+    sts::CoopNetworkBridge bridge(source);
+    const auto in=input(78);
+    source->throwUnknown=true;
+    assert(bridge.start(in).code==Error::BadResult);
+    assert(!bridge.snapshot() && !bridge.outcome());
+    source->throwUnknown=false;
+    assert(bridge.start(in).code==Error::Ok);
+    assert(bridge.snapshot() && bridge.snapshot()->battleId==78);
+    std::cout<<"Co-op unknown content-source exception contained; same-ID retry PASS\\n";
 }
 static void testStartNames(bool explicitEncounter) {
     auto source = std::make_shared<CoopContent>();
@@ -130,6 +144,7 @@ static void testStartNames(bool explicitEncounter) {
 }
 int main() {
     testChainConfigurationValidation();
+    testUnknownInitializationException();
     testStartNames(false);
     testStartNames(true);
     auto source=std::make_shared<CoopContent>();

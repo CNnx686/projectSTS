@@ -139,7 +139,11 @@ private:
             usedIds_.insert(in.battleId);
             input_=std::move(saved); selected_=std::move(selected); enemyNames_=std::move(names); battle_=std::move(candidate); revision_=1;
             return {};
-        } catch (const std::exception&) { return {Error::BadResult,"初始化失败"}; }
+        } catch (const std::exception&) {
+            return {Error::BadResult,"初始化失败"};
+        } catch (...) {
+            return {Error::BadResult,"初始化发生未知异常"};
+        }
     }
 public:
     CoopBattleSnapshot snapshot() const {
