@@ -1,4 +1,5 @@
 #include "Battle.h"
+#include <algorithm>
 #include <cassert>
 #include <iostream>
 
