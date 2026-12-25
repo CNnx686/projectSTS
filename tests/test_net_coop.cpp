@@ -1297,6 +1297,54 @@ void testN7_NetProtocolFramingBoundaries() {
     }
 }
 
+// ===========================================================================
+// N9 (A CoopSession can be reused after leave without stale battle/lobby state)
+// ===========================================================================
+void testN9_RehostAndRejoinAfterLeave() {
+    CoopPair pair;
+    CHECK_TRUE(pair.connectAndReady("hayek", "lainly"));
+    CHECK_EQ(pair.host.startBattle(909u).code, sts::Error::Ok);
+    CHECK_TRUE(pair.syncSnapshots());
+    CHECK_TRUE(pair.host.snapshot().has_value());
+    CHECK_TRUE(pair.guest.snapshot().has_value());
+
+    // Explicit leave must discard the previous battle publication and room state.
+    pair.guest.leave();
+    pair.host.leave();
+    CHECK_EQ(pair.host.room().phase, net::RoomPhase::Offline);
+    CHECK_EQ(pair.guest.room().phase, net::RoomPhase::Offline);
+    CHECK_FALSE(pair.host.snapshot().has_value());
+    CHECK_FALSE(pair.guest.snapshot().has_value());
+
+    // Reuse the same session objects and transport wrappers for another room.
+    CHECK_EQ(pair.host.host(0).code, sts::Error::Ok);
+    const auto newPort = pair.host.room().port;
+    CHECK_NE(newPort, 0u);
+    CHECK_EQ(pair.guest.join("127.0.0.1", newPort).code, sts::Error::Ok);
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        return pair.host.room().peerConnected && pair.guest.room().peerConnected &&
+            pair.host.room().phase == net::RoomPhase::Lobby &&
+            pair.guest.room().phase == net::RoomPhase::Lobby;
+    }));
+
+    CHECK_FALSE(pair.host.snapshot().has_value());
+    CHECK_FALSE(pair.guest.snapshot().has_value());
+    CHECK_TRUE(pair.host.room().characters[0].empty());
+    CHECK_TRUE(pair.host.room().characters[1].empty());
+    CHECK_FALSE(pair.host.room().ready[0]);
+    CHECK_FALSE(pair.host.room().ready[1]);
+
+    CHECK_EQ(pair.host.selectCharacter("hayek").code, sts::Error::Ok);
+    CHECK_EQ(pair.guest.selectCharacter("lainly").code, sts::Error::Ok);
+    CHECK_EQ(pair.host.ready(true).code, sts::Error::Ok);
+    CHECK_EQ(pair.guest.ready(true).code, sts::Error::Ok);
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        return pair.host.room().ready[0] && pair.host.room().ready[1] &&
+            pair.guest.room().ready[0] && pair.guest.room().ready[1];
+    }));
+    std::cout << "Co-op session rehost/rejoin after leave without stale state PASS\\n";
+}
+
 }  // namespace
 
 void registerNetCoopTests() {
@@ -1308,4 +1356,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N6", "active disconnect, leave() idempotency & single-player save slot isolation", &testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation, "N");
     sts_test::registerTest("N7", "NetProtocol framing: normal, 1-byte fragmented, sticky & invalid/truncated frames", &testN7_NetProtocolFramingBoundaries, "N");
     sts_test::registerTest("N8", "guest rejects non-empty EventList payloads marked as a gap", &testN8_GuestGapPayloadMustBeEmpty, "N");
+    sts_test::registerTest("N9", "session rehost/rejoin after leave without stale battle/lobby state", &testN9_RehostAndRejoinAfterLeave, "N");
 }
