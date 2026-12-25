@@ -98,7 +98,7 @@ int main() {
         assert(b.getPlayer(0).unit.getBlock()==6);
         next(b);
         assert(b.getPlayer(0).unit.getBlock()==0);
-        assert(!b.addRelic(0,"star_poker")); std::cout<<"Iron wall literal start order PASS\n";
+        assert(!b.addRelic(0,"star_poker")); std::cout<<"Iron wall first-owner-turn lifecycle PASS\n";
     }
     {
         // Exercise the production JSON-backed DataRelic path, not only the
