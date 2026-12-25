@@ -794,6 +794,18 @@ bool containsRequired(const std::vector<std::string>& actual, const std::vector<
     });
 }
 
+struct ActiveCatalogRegistry {
+    std::vector<const CardLibrary*> active;
+    RelicDefinitionProvider baselineRelic;
+    RuleEnemyProvider baselineEnemy;
+    bool baselineCaptured = false;
+};
+
+ActiveCatalogRegistry& activeCatalogRegistry() {
+    static ActiveCatalogRegistry registry;
+    return registry;
+}
+
 } // namespace
 
 CardLibrary::~CardLibrary() { deactivate(); }
@@ -861,11 +873,18 @@ bool CardLibrary::enemyForProvider(const void* context, CoreEnemyKind kind,
 
 void CardLibrary::activate() {
     if (!loaded_) return;
-    if (!active_ || relicDefinitionProvider().context != this || ruleEnemyProvider().context != this) {
-        previousRelicProvider_ = relicDefinitionProvider();
-        previousEnemyProvider_ = ruleEnemyProvider();
-        active_ = true;
+    auto& registry = activeCatalogRegistry();
+    if (!registry.baselineCaptured) {
+        registry.baselineRelic = relicDefinitionProvider();
+        registry.baselineEnemy = ruleEnemyProvider();
+        registry.baselineCaptured = true;
     }
+    registry.active.erase(
+        std::remove(registry.active.begin(), registry.active.end(), this),
+        registry.active.end());
+    registry.active.push_back(this);
+    active_ = true;
+
     relicDefinitionProvider().context = this;
     relicDefinitionProvider().find = &CardLibrary::relicForProvider;
     ruleEnemyProvider().context = this;
@@ -873,9 +892,33 @@ void CardLibrary::activate() {
 }
 void CardLibrary::deactivate() {
     if (!active_) return;
-    if (relicDefinitionProvider().context == this) relicDefinitionProvider() = previousRelicProvider_;
-    if (ruleEnemyProvider().context == this) ruleEnemyProvider() = previousEnemyProvider_;
+    auto& registry = activeCatalogRegistry();
+    registry.active.erase(
+        std::remove(registry.active.begin(), registry.active.end(), this),
+        registry.active.end());
     active_ = false;
+
+    // Restore the most recently activated catalog that is still alive. This
+    // also handles out-of-order destruction: an older catalog may disappear
+    // while a newer catalog is still active.
+    const CardLibrary* next = registry.active.empty() ? nullptr : registry.active.back();
+    if (relicDefinitionProvider().context == this) {
+        if (next) {
+            relicDefinitionProvider().context = next;
+            relicDefinitionProvider().find = &CardLibrary::relicForProvider;
+        } else {
+            relicDefinitionProvider() = registry.baselineRelic;
+        }
+    }
+    if (ruleEnemyProvider().context == this) {
+        if (next) {
+            ruleEnemyProvider().context = next;
+            ruleEnemyProvider().load = &CardLibrary::enemyForProvider;
+        } else {
+            ruleEnemyProvider() = registry.baselineEnemy;
+        }
+    }
+    if (registry.active.empty()) registry.baselineCaptured = false;
 }
 
 bool CardLibrary::loadDirectory(const std::string& directory, std::string& error) {

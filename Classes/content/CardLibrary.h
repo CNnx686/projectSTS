@@ -91,8 +91,6 @@ private:
     std::vector<CharacterDefinition> characters_;
     std::vector<EnemyDefinition> enemies_;
     std::vector<RelicDefinition> relics_;
-    RelicDefinitionProvider previousRelicProvider_;
-    RuleEnemyProvider previousEnemyProvider_;
     bool active_ = false;
 };
 

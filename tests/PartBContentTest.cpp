@@ -840,7 +840,29 @@ static void testProviderScoping() {
         CHECK_TRUE(dynamic_cast<DataRelic*>(restored.get()) != nullptr);
     else
         CHECK_TRUE(dynamic_cast<EmberRelic*>(restored.get()) != nullptr);
-    std::cout << "Scoped providers restore the previous catalog or legacy factory PASS\n";
+
+    // Older catalogs may be destroyed while a newer catalog remains active.
+    // The newer catalog must stay installed, and its destruction must restore
+    // the original provider rather than the already-destroyed older catalog.
+    {
+        auto older = std::unique_ptr<CardLibrary>(new CardLibrary());
+        auto newer = std::unique_ptr<CardLibrary>(new CardLibrary());
+        load(*older, "Resources");
+        load(*newer, "Resources");
+        older->activate();
+        newer->activate();
+        CHECK_TRUE(relicDefinitionProvider().context == newer.get());
+        CHECK_TRUE(ruleEnemyProvider().context == newer.get());
+        older.reset();
+        CHECK_TRUE(relicDefinitionProvider().context == newer.get());
+        CHECK_TRUE(ruleEnemyProvider().context == newer.get());
+        newer.reset();
+        CHECK_TRUE(relicDefinitionProvider().context == previousRelic.context);
+        CHECK_TRUE(relicDefinitionProvider().find == previousRelic.find);
+        CHECK_TRUE(ruleEnemyProvider().context == previousEnemy.context);
+        CHECK_TRUE(ruleEnemyProvider().load == previousEnemy.load);
+    }
+    std::cout << "Scoped providers restore prior live catalogs after out-of-order destruction PASS\\n";
 }
 
 static void testCoopHostUsesCharacterChainData() {
