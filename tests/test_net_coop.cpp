@@ -1824,6 +1824,81 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
 }
 
 // ===========================================================================
+// N21 (Guest rejects unknown hand cards, duplicate instances, and foreign relics)
+// ===========================================================================
+void testN21_GuestRejectsInvalidSnapshotContent() {
+    const std::vector<std::string> validSnapshot{
+        "77", "1", "123", "1", "0", "-1",
+        "hayek", "0", "Player1", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "hayek", "1", "Player2", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "2", "Enemy", "31", "31", "0", "0", "0",
+        "0", "3", "1", "0", "0", ""
+    };
+    const net::Message events{net::Msg::EventList, {"77", "1", "0"}};
+
+    // Unknown card, duplicate hand instance, and a relic not equipped by this
+    // character must all be rejected before a snapshot becomes observable.
+    for (int scenario = 0; scenario != 3; ++scenario) {
+        auto catalog = sts::makeMock();
+        net::TcpServer fakeHost;
+        CHECK_TRUE(fakeHost.listen(0));
+        if (fakeHost.port() == 0) continue;
+
+        net::CoopSession guest(*catalog);
+        CHECK_EQ(guest.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+        std::vector<net::Message> hostIncoming;
+        auto pump = [&]() {
+            fakeHost.poll(hostIncoming);
+            return guest.poll();
+        };
+        auto waitFor = [&](const std::function<bool()>& condition) {
+            for (int i = 0; i < 500 && !condition(); ++i) {
+                pump();
+                if (!condition()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return condition();
+        };
+
+        CHECK_TRUE(waitFor([&]() {
+            return std::any_of(hostIncoming.begin(), hostIncoming.end(),
+                [](const net::Message& m) { return m.type == net::Msg::Hello; });
+        }));
+        CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+        CHECK_TRUE(waitFor([&]() {
+            return guest.room().phase == net::RoomPhase::Lobby &&
+                   guest.room().peerConnected;
+        }));
+
+        auto forged = validSnapshot;
+        if (scenario == 0) {
+            forged[18] = "1"; // one hand card
+            forged.insert(forged.begin() + 19, {"1", "not_a_real_card"});
+        } else if (scenario == 1) {
+            forged[18] = "2";
+            forged.insert(forged.begin() + 19,
+                          {"1", "strike", "1", "defend"});
+        } else {
+            forged[19] = "1"; // one relic, but not part of Hayek's loadout
+            forged.insert(forged.begin() + 20, "star_poker");
+        }
+        CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forged}));
+        bool disconnected = false;
+        for (int i = 0; i < 500 && !disconnected; ++i) {
+            for (const auto& notice : pump())
+                disconnected = disconnected || notice.kind == net::Notice::Disconnected;
+            if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(disconnected);
+        CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+        CHECK_FALSE(guest.snapshot().has_value());
+        guest.leave();
+        fakeHost.close();
+    }
+}
+
+// ===========================================================================
 // N20 (Guest rejects snapshots that change player identity outside the room roster)
 // ===========================================================================
 void testN20_GuestRejectsSnapshotRosterMutation() {
@@ -2082,5 +2157,6 @@ void registerNetCoopTests() {
     sts_test::registerTest("N17", "guest rejects unknown room characters and ready empty slots", &testN17_GuestRejectsInvalidRoomRoster, "N");
     sts_test::registerTest("N18", "guest rejects lobby/battle commands in the wrong phase and stale revisions", &testN18_GuestCommandsRespectRoomPhaseAndRevision, "N");
     sts_test::registerTest("N19", "sequential duplicate guest actions commit once and reject the reused revision", &testN19_SequentialGuestActionsRejectDuplicateRevision, "N");
+    sts_test::registerTest("N21", "guest rejects unknown cards, duplicate hand instances, and foreign relics", &testN21_GuestRejectsInvalidSnapshotContent, "N");
     sts_test::registerTest("N20", "guest rejects start and update snapshots that mutate the lobby player roster", &testN20_GuestRejectsSnapshotRosterMutation, "N");
 }
