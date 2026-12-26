@@ -2167,7 +2167,7 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
     };
     // Unknown cards, duplicate hand instances, missing/duplicate/foreign relics,
     // and another character's exclusive cards must not enter a published snapshot.
-    for (int scenario = 0; scenario != 6; ++scenario) {
+    for (int scenario = 0; scenario != 9; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2214,9 +2214,15 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
         } else if (scenario == 4) {
             forged[19] = "0";
             forged.erase(forged.begin() + 20); // Omit the required equipped relic.
-        } else {
+        } else if (scenario == 5) {
             forged[19] = "2";
             forged.insert(forged.begin() + 21, "veteran_gloves"); // Duplicate the relic.
+        } else if (scenario == 6) {
+            forged[9] = "81"; // Character max HP is fixed by the catalog.
+        } else if (scenario == 7) {
+            forged[8] = "Forged Player"; // Display identity is catalog-owned too.
+        } else {
+            forged[15] = "9"; // One card has vanished from all four piles.
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forged}));
         bool disconnected = false;
