@@ -132,7 +132,7 @@ void restoredCursorGap() {
     assert(!rolled.hasGapSince(5));
     assert(!rolled.hasGapSince(205));
     assert(rolled.hasGapSince(206));
-    std::cout << "Restored empty cursor and retained suffix gap detection PASS\\n";
+    std::cout << "Restored empty cursor and retained suffix gap detection PASS\n";
 }
 void sequenceExhaustion() {
     const auto max = (std::numeric_limits<std::uint64_t>::max)();
