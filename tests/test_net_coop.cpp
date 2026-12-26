@@ -2183,7 +2183,8 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             snapshot[4] = "-1";
             snapshot[5] = "1";
             snapshot[39] = "0";
-            if (scenario == 10) snapshot[10] = "0"; // Player 0 died; player 1 survived.
+            if (scenario == 10 || scenario == 11)
+                snapshot[10] = "0"; // Player 0 died; player 1 survived.
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
         if (scenario == 7) {
