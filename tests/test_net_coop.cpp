@@ -1718,6 +1718,7 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
     secondSnapshot[0] = "78";
     secondSnapshot[4] = "0";
     secondSnapshot[5] = "-1";
+    secondSnapshot[37] = "31";
     const net::Message firstEvents{net::Msg::EventList, {"77", "1", "0"}};
     const net::Message secondEvents{net::Msg::EventList, {"78", "1", "0"}};
 
@@ -2019,7 +2020,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
         }));
 
         auto terminal = baseSnapshot;
-        if (scenario == 2) { terminal[4] = "0"; terminal[5] = "-1"; }
+        if (scenario == 2) { terminal[4] = "0"; terminal[5] = "-1"; terminal[37] = "31"; }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, terminal}));
         if (scenario == 2) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList,
@@ -2043,6 +2044,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
                 next[0] = "78";
                 next[4] = "0";
                 next[5] = "-1";
+                next[37] = "31";
                 CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, next}));
             } else {
                 CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
@@ -2054,6 +2056,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
                 next[0] = "78";
                 next[4] = "0";
                 next[5] = "-1";
+                next[37] = "31";
                 CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, next}));
                 CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"78", "1", "0"}}));
                 CHECK_TRUE(waitFor([&]() {
