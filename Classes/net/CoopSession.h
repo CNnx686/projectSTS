@@ -33,6 +33,9 @@ struct CoopSnapshot {
     Unit enemy; // first enemy, kept for existing callers
     std::optional<bool> won;
     std::vector<Unit> enemies{}; // encounter order, includes defeated enemies
+    std::string enemyContentId(std::uint64_t id, int unitId) const {
+        return sts::detail::lookupEnemy(battleId, enemies, id, unitId);
+    }
 };
 struct CoopEvent {
     std::string kind;
@@ -82,6 +85,7 @@ public:
     Result endTurn(std::uint64_t battleId, std::uint64_t revision);
     const RoomView& room() const;
     const std::optional<CoopSnapshot>& snapshot() const;
+    std::string enemyContentId(std::uint64_t battleId, int unitId) const;
     std::vector<CoopNotice> poll();
     void leave();
 private:

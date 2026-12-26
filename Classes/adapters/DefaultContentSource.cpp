@@ -180,7 +180,7 @@ private:
         if (!definition) throw std::invalid_argument("Missing enemy in content catalog");
         // A ranged HP value must be resolved by Battle's seeded RNG, not here.
         const int hp = definition->maxHpMax > definition->maxHp ? 0 : definition->maxHp;
-        return CoreEncounterEnemy{definition->name, hp, {}, definition->kind};
+        return CoreEncounterEnemy{definition->name, hp, {}, definition->kind, definition->id};
     }
 
     content::CardLibrary library_;

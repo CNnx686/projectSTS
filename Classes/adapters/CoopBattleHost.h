@@ -30,6 +30,9 @@ struct CoopBattleSnapshot {
     std::vector<Unit> enemies;
     std::uint32_t seed = 0;
     std::optional<bool> won; // 仅结算时有值
+    std::string enemyContentId(std::uint64_t id, int unitId) const {
+        return detail::lookupEnemy(battleId, enemies, id, unitId);
+    }
 };
 struct CoopBattleOutcome {
     std::uint64_t battleId = 0;
@@ -120,7 +123,7 @@ private:
             }
             if (!enemies || enemies->empty() || enemies->size() > 4)
                 return {Error::BadResult,"敌人遭遇无效"};
-            std::vector<std::string> names;
+            std::vector<EnemyIdentity> identities;
             for (const auto& e : *enemies) {
                 if (!requiredText(e.name) || e.maxHp > wireCap / 2 || e.pattern.size() > 64 ||
                     !std::all_of(e.pattern.begin(), e.pattern.end(), validWireIntent))
@@ -133,17 +136,21 @@ private:
                     added=e.pattern.empty() && candidate->addRuleEnemy(e.kind, e.maxHp, true, source_->battleCatalog());
                 }
                 if (!added) return {Error::BadResult,"敌人配置错误"};
-                names.push_back(e.name);
+                identities.push_back({candidate->getEnemyCount() + 1, e.name, e.enemyContentId});
             }
             if (!candidate->startBattle()) return {Error::BadResult,"开战失败"};
             CoopBattleInput saved=in;
             // 开战成功后才替换旧战斗；已使用 ID 保留，禁止重用。
             usedIds_.insert(in.battleId);
-            input_=std::move(saved); selected_=std::move(selected); enemyNames_=std::move(names); battle_=std::move(candidate); revision_=1;
+            input_=std::move(saved); selected_=std::move(selected); identities_=std::move(identities);
+            battle_=std::move(candidate); revision_=1;
             return {};
         } catch (const std::exception&) { return {Error::BadResult,"初始化失败"}; }
     }
 public:
+    std::string enemyContentId(std::uint64_t id, int unitId) const {
+        return detail::lookupEnemy(input_.battleId, identities_, id, unitId);
+    }
     CoopBattleSnapshot snapshot() const {
         CoopBattleSnapshot out;
         if (!battle_) return out;
@@ -164,7 +171,9 @@ public:
             view.exhaustCount=p.deck.getExhaustPileCount();
         }
         for (int i=0;i<battle_->getEnemyCount();++i) {
-            auto u=BattleGameData::toUnit(battle_->getEnemy(i),i+2,enemyNames_.at(i));
+            const auto& enemy=identities_.at(i);
+            auto u=BattleGameData::toUnit(battle_->getEnemy(i),enemy.id,enemy.name);
+            u.enemyContentId=enemy.enemyContentId;
             auto intent=battle_->getEnemyIntent(i); if(intent) u.intent=BattleGameData::toIntent(*intent);
             out.enemies.push_back(std::move(u));
         }
@@ -218,7 +227,7 @@ public:
     // 断线/退出：销毁本场战斗，不产生胜负奖励或存档。
     Result abandonBattle(std::uint64_t id) {
         if(!battle_ || input_.battleId!=id || battle_->isFinished()) return {Error::Stale,"无可放弃的战斗"};
-        battle_.reset(); input_={}; selected_={}; revision_=0; enemyNames_.clear(); return {};
+        battle_.reset(); input_={}; selected_={}; revision_=0; identities_.clear(); return {};
     }
 private:
     // 内核：P1=0，敌人=1..N，P2=N+1。D 协议：P1=0，P2=1，敌人=2..N+1。
@@ -243,7 +252,7 @@ private:
     std::unique_ptr<::Battle> battle_;
     CoopBattleInput input_;
     std::array<Character, 2> selected_;
-    std::vector<std::string> enemyNames_;
+    std::vector<EnemyIdentity> identities_;
     std::uint64_t revision_=0;
     std::set<std::uint64_t> usedIds_; // 保存所有成功开战过的 ID
 };
