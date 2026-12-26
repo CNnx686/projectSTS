@@ -1363,6 +1363,43 @@ void testN27_SendQueueBoundedAndRecoversAfterDrain() {
 }
 
 // ===========================================================================
+// N28 (Send queue enforces the byte ceiling independently of frame count)
+// ===========================================================================
+void testN28_SendQueueByteLimit() {
+    net::TcpServer server;
+    net::TcpClient client;
+    CHECK_TRUE(server.listen(0));
+    CHECK_TRUE(client.connect("127.0.0.1", server.port()));
+
+    std::vector<net::Message> serverIncoming, clientIncoming;
+    bool connected = false;
+    for (int i = 0; i < 500; ++i) {
+        const auto serverLink = server.poll(serverIncoming);
+        const auto clientLink = client.poll(clientIncoming);
+        if (serverLink == net::Link::Connected &&
+            clientLink == net::Link::Connected) {
+            connected = true;
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_TRUE(connected);
+    if (!connected) return;
+
+    // A full-size legal payload occupies maxPayload + the 4-byte prefix.
+    // Three such frames fit in the 4 MiB queue; the fourth exceeds it by 16.
+    const std::string payload(1024u * 1024u - 7u, 'b');
+    const net::Message large{net::Msg::Snapshot, {payload}};
+    CHECK_TRUE(client.send(large));
+    CHECK_TRUE(client.send(large));
+    CHECK_TRUE(client.send(large));
+    CHECK_FALSE(client.send(large));
+
+    client.close();
+    server.close();
+}
+
+// ===========================================================================
 // N9 (A CoopSession can be reused after leave without stale battle/lobby state)
 // ===========================================================================
 void testN9_RehostAndRejoinAfterLeave() {
@@ -2677,6 +2714,7 @@ void registerNetCoopTests() {
     sts_test::registerTest("N6", "active disconnect, leave() idempotency & single-player save slot isolation", &testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation, "N");
     sts_test::registerTest("N7", "NetProtocol framing: normal, 1-byte fragmented, sticky & invalid/truncated frames", &testN7_NetProtocolFramingBoundaries, "N");
     sts_test::registerTest("N27", "send queue rejects overflow and recovers after draining", &testN27_SendQueueBoundedAndRecoversAfterDrain, "N");
+    sts_test::registerTest("N28", "send queue enforces byte limit independently of frame count", &testN28_SendQueueByteLimit, "N");
     sts_test::registerTest("N8", "guest rejects non-empty EventList payloads marked as a gap", &testN8_GuestGapPayloadMustBeEmpty, "N");
     sts_test::registerTest("N9", "session rehost/rejoin after leave without stale battle/lobby state", &testN9_RehostAndRejoinAfterLeave, "N");
     sts_test::registerTest("N10", "session rehost/rejoin after unexpected peer disconnect without stale state", &testN10_RehostAfterUnexpectedDisconnect, "N");
