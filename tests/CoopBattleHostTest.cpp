@@ -153,6 +153,9 @@ int main() {
         CoopBattleHost host(source);assert(host.beginBattle(input()).code==Error::Ok);
         auto s=host.snapshot();assert(s.revision==1 && s.activeSlot==0 && s.players[0].energy==3 && s.players[1].hand.empty());
         assert(s.enemies[0].hp==44 && s.enemies[0].intent->damage==8);
+        const auto openingEvents=host.eventsAfter(1,0);
+        assert(openingEvents.code==Error::Ok && !openingEvents.gap && !openingEvents.events.empty());
+        for (const auto& event : openingEvents.events) assert(event.revision==1);
         assert(s.seed==42 && !s.won && s.players[0].unit.id==0 && s.players[1].unit.id==1 && s.enemies[0].id==2);
         assert(s.players[0].characterId=="hayek" && s.players[0].relics==std::vector<std::string>{"veteran_gloves"});
         assert(host.playCard(0,1,1,find(s.players[0],"strike"),1).code==Error::BadTarget);
