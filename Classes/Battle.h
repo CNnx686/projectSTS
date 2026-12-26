@@ -83,6 +83,10 @@ struct EnemySlot
     CoreEnemyIntent currentIntent;
     bool hasBurrowed = false;
     bool hasStunned = false;
+    // Threshold mechanics may cross on the same damage instance. Keep both
+    // pending and execute stun first, then the queued burrow on a later turn.
+    bool burrowPending = false;
+    bool stunPending = false;
     int roarCount = 0;
     int maxHpMax = 0;
     int maxRoars = 0;
@@ -786,12 +790,24 @@ public:
             executeEnemyIntent(enemy);
             emit(CoreEventKind::TurnEnd, unitId(*enemy.unit), -1, 0, -1, -1, "敌人行动结束");
             // 数据配置的眩晕结束才切换下半场；遁地插入不消耗循环位置。
-            if (executed == CoreIntentKind::Stunned && !enemy.phaseTwoPattern.empty())
+            if (executed == CoreIntentKind::Stunned)
             {
-                enemy.pattern = enemy.phaseTwoPattern;
-                enemy.intentIndex = 0;
+                enemy.stunPending = false;
+                if (!enemy.phaseTwoPattern.empty())
+                {
+                    enemy.pattern = enemy.phaseTwoPattern;
+                    enemy.intentIndex = 0;
+                }
+                else
+                    enemy.intentIndex = (enemy.intentIndex + 1) % enemy.pattern.size();
             }
-            else if (!(enemy.kind == CoreEnemyKind::RockBeast && executed == CoreIntentKind::Burrow))
+            else if (executed == CoreIntentKind::Burrow)
+            {
+                // A special burrow is an inserted action and does not consume
+                // the ordinary pattern position, regardless of enemy kind.
+                enemy.burrowPending = false;
+            }
+            else
                 enemy.intentIndex = (enemy.intentIndex + 1) % enemy.pattern.size();
             refreshEnemyIntent(enemy);
             checkBattleOutcome();
@@ -842,7 +858,7 @@ private:
                 static_cast<long long>(enemy.burrowAtPercent) * enemy.unit->getMaxHp())
         {
             enemy.hasBurrowed = true;
-            enemy.currentIntent = enemy.burrowIntent;
+            enemy.burrowPending = true;
             emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, enemy.burrowText);
         }
         if (enemy.stunAtPercent > 0 && !enemy.hasStunned &&
@@ -850,9 +866,14 @@ private:
                 static_cast<long long>(enemy.stunAtPercent) * enemy.unit->getMaxHp())
         {
             enemy.hasStunned = true;
-            enemy.currentIntent = enemy.stunIntent;
+            enemy.stunPending = true;
             emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, enemy.stunText);
         }
+
+        // Stun has priority because it changes the enemy's phase. A burrow
+        // crossed by the same hit remains queued and is selected after stun.
+        if (enemy.stunPending) enemy.currentIntent = enemy.stunIntent;
+        else if (enemy.burrowPending) enemy.currentIntent = enemy.burrowIntent;
     }
     void refreshEnemyIntent(EnemySlot& enemy)
     {
