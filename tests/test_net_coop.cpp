@@ -1978,7 +1978,7 @@ void testN24_GuestAcceptsSupportedIntentVariants() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    for (int scenario = 0; scenario != 9; ++scenario) {
+    for (int scenario = 0; scenario != 10; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2192,6 +2192,13 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"77", "1", "0", "1"}}));
             CHECK_TRUE(fakeHost.send({net::Msg::BattleEnd, {"77", "1", "1"}}));
             CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+        } else if (scenario == 9) {
+            // The outcome is the core's final event; no ordinary event may follow it.
+            CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
+                "77", "1", "2",
+                "victory", "-1", "-1", "0", "0", "战斗胜利",
+                "system", "0", "-1", "1", "0", "unexpected-after-outcome"
+            }}));
         } else if (scenario == 5) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
                 "77", "1", "1",
