@@ -1141,6 +1141,43 @@ static void testStrictSemanticContracts() {
         CardLibrary library;
         expectFailure(library, temp.root.string());
     }
+    // All enemy intent values, including boss phase-two data, share the bounded wire domain.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"id\": \"rock_beast\"", "\"damageMax\": 13", "\"damageMax\": 1000001");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // The roar fallback is a separate intent and must obey the same numeric cap.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"roarFallback\"", "\"damage\": 9", "\"damage\": 1000001");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
+    // Special mechanic text is copied into network events, so cap its UTF-8 byte length.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"burrow\"", "\"text\": \"岩甲兽准备遁地\"",
+                     "\"text\": \"" + std::string(257, 'X') + "\"");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "burrow trigger");
+    }
+    // Enemy HP ranges must also stay inside the bounded content domain.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "\"maxHpMax\": 18", "\"maxHpMax\": 1000001");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailure(library, temp.root.string());
+    }
     std::cout << "BOM, effect/relic parameter contracts, enemy identity, random bounds and reward exclusions PASS\n";
 }
 
