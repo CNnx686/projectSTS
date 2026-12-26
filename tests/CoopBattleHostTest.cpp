@@ -130,6 +130,14 @@ int main() {
         ranged.stacksMin=-2; ranged.stacksMax=-1; ranged.stacks=-1;
         content->customPattern={ranged};
         assert(host.beginBattle(input(20)).code==Error::BadResult);
+        ranged=CoreEnemyIntent{}; ranged.kind=CoreIntentKind::Debuff;
+        ranged.status=StatusType::Strength; ranged.stacks=-4;
+        ranged.stacksMin=-3; ranged.stacksMax=-1;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(21)).code==Error::BadResult);
+        ranged.strengthCap=-1;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(22)).code==Error::BadResult);
         content->customPattern.clear();
         assert(host.snapshot().battleId == 0);
         content->hits = 16;
