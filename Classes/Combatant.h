@@ -130,7 +130,9 @@ public:
     // 添加状态
     void addStatus(StatusType type, int amount)
     {
-        if (amount == 0)
+        // Reject forged enum values before they can enter the status map.
+        // Unknown keys cannot be represented by the network snapshot contract.
+        if (!isSupportedStatus(type) || amount == 0)
         {
             return;
         }
@@ -162,6 +164,8 @@ public:
     // 获取指定状态的层数
     int getStatus(StatusType type) const
     {
+        if (!isSupportedStatus(type)) return 0;
+
         // 在状态表中查找指定状态
         auto it = statuses_.find(type);
 
@@ -260,6 +264,21 @@ public:
     {
         return hp_ > 0;
     }
+private:
+    static bool isSupportedStatus(StatusType type)
+    {
+        switch (type)
+        {
+        case StatusType::Strength:
+        case StatusType::Weak:
+        case StatusType::Vulnerable:
+        case StatusType::Poison:
+            return true;
+        default:
+            return false;
+        }
+    }
+
 protected:
 
     int maxHp_;
