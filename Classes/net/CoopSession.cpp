@@ -594,11 +594,15 @@ struct CoopSession::Impl {
             const int maxId = pending->enemies.back().id;
             int outcomeEvents = 0;
             bool sawVictory = false;
+            bool sawOutcome = false;
             bool sawRevive = false;
             std::array<bool, 2> revivedPlayers{};
             for (int n=r.integer(0,256); n>0; --n) {
                 CoopEvent e{r.str(),r.integer(-1,maxId),r.integer(-1,maxId),
                             r.integer(-cap,cap),r.integer(0,2*cap),r.str(true)};
+                // The core emits victory/defeat as its final event. The bridge
+                // may append only the post-victory revive presentation events.
+                require(!sawOutcome || (sawVictory && e.kind == "revive"));
                 require(!sawRevive || e.kind == "revive");
                 const bool knownKind =
                     e.kind == "card" || e.kind == "damage" || e.kind == "poison" ||
@@ -629,7 +633,7 @@ struct CoopSession::Impl {
                 // with this batch; otherwise a stale log could contradict combat state.
                 if (e.kind == "victory" || e.kind == "defeat") {
                     ++outcomeEvents;
-                    require(outcomeEvents == 1 && e.source == -1 && e.target == -1 &&
+                    require(!sawOutcome && outcomeEvents == 1 && e.source == -1 && e.target == -1 &&
                             e.amount == 0 && e.absorbed == 0);
                     if (e.kind == "victory") {
                         require(pending->won == std::optional<bool>(true));
@@ -637,6 +641,7 @@ struct CoopSession::Impl {
                     } else {
                         require(pending->won == std::optional<bool>(false));
                     }
+                    sawOutcome = true;
                 }
                 if (e.kind == "revive") {
                     require(pending->won == std::optional<bool>(true) && sawVictory &&
