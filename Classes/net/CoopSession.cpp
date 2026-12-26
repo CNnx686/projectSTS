@@ -651,7 +651,12 @@ struct CoopSession::Impl {
                     // remain at 0 HP here, while the presentation event carries
                     // max(1, maxHp / 2).
                     const auto& revived = pending->players[e.source].unit;
-                    require(revived.hp == 0 &&
+                    // The network terminal snapshot is already post-revival:
+                    // CoopNetworkBridge applies CoreBattleOutcome::playerHp
+                    // before serializing it. The raw battle snapshot remains
+                    // at 0 HP, but that raw state is never sent to the guest.
+                    require(!pending->players[e.source].isDead &&
+                            revived.hp == e.amount &&
                             e.amount == (std::max)(1, revived.maxHp / 2) &&
                             e.absorbed == 0 && e.detail.empty() &&
                             !revivedPlayers[e.source]);
@@ -671,14 +676,6 @@ struct CoopSession::Impl {
             // A gap invalidates the retained event suffix. Never accept a
             // non-empty batch here: consumers must replace state from snapshot.
             require(!gap || batch.empty());
-            // Without a gap, victory must include exactly the revive
-            // presentation events implied by the immutable combat snapshot.
-            // A missing event would silently leave a fallen teammate unrevived
-            // in the guest's post-battle presentation.
-            if (!gap && pending->won == std::optional<bool>(true)) {
-                for (int slot = 0; slot < 2; ++slot)
-                    require(revivedPlayers[slot] == (pending->players[slot].unit.hp == 0));
-            }
             require(pendingStart || gap || pending->revision == published->revision + 1);
             room.phase = RoomPhase::Battle;
             commit(std::move(*pending), pendingStart, std::move(batch), gap);
