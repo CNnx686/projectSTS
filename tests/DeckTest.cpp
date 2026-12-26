@@ -62,6 +62,36 @@ void testT13()
     assert(deck.getDrawPileCount() == 2);
 }
 
+// T14：重新初始化必须完整重置所有牌堆和结算状态
+void testT14()
+{
+    Deck deck;
+    Card attack; attack.id = "attack"; attack.type = CardType::Attack;
+    Card power; power.id = "power"; power.type = CardType::Power;
+    deck.initialize({attack, power}, 7, 100);
+    assert(deck.draw());
+    assert(deck.beginPlay(0));
+    assert(deck.isResolving());
+
+    Card replacement; replacement.id = "replacement";
+    deck.initialize({replacement}, 99, 500);
+    assert(!deck.isResolving());
+    assert(deck.getHandCount() == 0);
+    assert(deck.getDiscardPileCount() == 0);
+    assert(deck.getExhaustPileCount() == 0);
+    assert(deck.getDrawPileCount() == 1);
+    assert(deck.getDrawPile().front().instance == 500);
+    assert(deck.getDrawPile().front().card.id == "replacement");
+
+    bool threw = false;
+    try { deck.initialize({}, 1, 0); }
+    catch (const std::invalid_argument&) { threw = true; }
+    assert(threw);
+    assert(deck.getDrawPileCount() == 1);
+    assert(deck.getDrawPile().front().instance == 500);
+    std::cout << "Deck reinitialization and invalid-input preservation PASS\n";
+}
+
 // T15：能力牌进入消耗堆
 void testT15()
 {
@@ -99,6 +129,8 @@ int main()
     std::cout << "T12 PASS\n";
 
     testT13();
+
+    testT14();
     std::cout << "T13 PASS\n";
 
     testT15();
