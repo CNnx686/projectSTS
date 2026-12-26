@@ -10,6 +10,7 @@
 #include <exception>
 #include <limits>
 #include <random>
+#include <stdexcept>
 #include <utility>
 #include <unordered_set>
 
@@ -475,6 +476,10 @@ struct CoopSession::Impl {
             for (const auto& handCard : player.hand) {
                 const auto definition = data.card(handCard.card);
                 require(definition.has_value() && definition->id == handCard.card);
+                // Common cards and cards owned by this character are legal in
+                // the shared deck; another character's exclusive cards are not.
+                require(definition->pool == "common" ||
+                        definition->pool == player.characterId);
                 require(instances.insert(handCard.instance).second);
             }
         }
