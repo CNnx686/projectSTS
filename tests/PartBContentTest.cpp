@@ -1512,6 +1512,16 @@ static void testValidationFailures() {
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "enemies.json");
     }
+    // Empty special objects must not silently become ignored no-op metadata.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "\"id\": \"skeleton_mage\",",
+                     "\"id\": \"skeleton_mage\", \"special\": {},");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "enemies.json");
+    }
     // Duplicate relic ID (also collides with alias table).
     temp.reset();
     {
