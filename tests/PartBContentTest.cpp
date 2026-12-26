@@ -240,6 +240,18 @@ static void testBattleNumericSaturation() {
     CHECK_TRUE(Battle::canResolveCard(repeated));
     repeated.cost = 1000001;
     CHECK_TRUE(!Battle::canResolveCard(repeated));
+    Card ignoredDamageStatus = damageCard(5);
+    ignoredDamageStatus.effects[0].status = StatusType::Weak;
+    CHECK_TRUE(!Battle::canResolveCard(ignoredDamageStatus));
+    Card ignoredBlockTimes = makeCard(TargetType::Self,
+        {makeEffect(EffectKind::Block, 5)});
+    ignoredBlockTimes.effects[0].times = 2;
+    CHECK_TRUE(!Battle::canResolveCard(ignoredBlockTimes));
+    Card ignoredDrawPower = makeCard(TargetType::None,
+        {makeEffect(EffectKind::Draw, 1)});
+    ignoredDrawPower.effects[0].powerId = "metallicize";
+    CHECK_TRUE(!Battle::canResolveCard(ignoredDrawPower));
+
     Card tooManyEffects = damageCard(0);
     tooManyEffects.effects.resize(33);
     CHECK_TRUE(!Battle::canResolveCard(tooManyEffects));
@@ -1516,6 +1528,25 @@ static void testValidationFailures() {
         writeText(temp.file("relics.json"), json);
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "relics.json");
+    }
+    // A syntactically known but irrelevant card-effect field must not be ignored.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"kind\": \"damage\", \"value\": 6",
+                     "\"kind\": \"damage\", \"value\": 6, \"status\": \"weak\"");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "cards.json");
+    }
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"kind\": \"block\", \"value\": 5",
+                     "\"kind\": \"block\", \"value\": 5, \"times\": 2");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "cards.json");
     }
     // Damage repetition count is bounded in the card content contract.
     temp.reset();
