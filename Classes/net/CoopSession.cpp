@@ -645,9 +645,14 @@ struct CoopSession::Impl {
                 }
                 if (e.kind == "revive") {
                     require(pending->won == std::optional<bool>(true) && sawVictory &&
-                            e.source >= 0 && e.source <= 1 && e.target == e.source &&
-                            e.amount > 0 &&
-                            e.amount == pending->players[e.source].unit.hp &&
+                            e.source >= 0 && e.source <= 1 && e.target == e.source);
+                    // Battle::getOutcome() computes a post-battle revival value
+                    // without mutating the combat snapshot: the fallen unit must
+                    // remain at 0 HP here, while the presentation event carries
+                    // max(1, maxHp / 2).
+                    const auto& revived = pending->players[e.source].unit;
+                    require(revived.hp == 0 &&
+                            e.amount == (std::max)(1, revived.maxHp / 2) &&
                             e.absorbed == 0 && e.detail.empty() &&
                             !revivedPlayers[e.source]);
                     revivedPlayers[e.source] = true;
