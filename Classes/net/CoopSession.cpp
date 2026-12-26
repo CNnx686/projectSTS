@@ -155,7 +155,7 @@ Unit readEnemy(Reader& r, int id) {
     i.kind = static_cast<IntentKind>(r.integer(0, static_cast<int>(IntentKind::Unknown)));
     i.damage = r.integer(); i.hits = r.integer(0,100);
     i.block = r.integer(); i.stacks = r.integer(-cap,cap); i.status = r.str(true);
-    require(i.stacks >= 0 || signedStrength(i));
+    require(validWireIntent(i));
     enemy.intent = std::move(i);
     return enemy;
 }
