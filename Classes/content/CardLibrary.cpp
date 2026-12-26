@@ -613,6 +613,10 @@ std::vector<CoreEnemyIntent> parsePattern(const Json& array) {
 bool validIntent(const CoreEnemyIntent& intent) {
     // Keep every data-driven enemy value inside the same bounded domain used
     // by the cooperative wire protocol, including special/fallback intents.
+    const bool validStatus = intent.status == StatusType::Strength ||
+        intent.status == StatusType::Weak || intent.status == StatusType::Vulnerable ||
+        intent.status == StatusType::Poison;
+    if (!validStatus) return false;
     const int cap = 1000000;
     const auto bounded = [cap](int value) { return value >= -cap && value <= cap; };
     if (!bounded(intent.damage) || !bounded(intent.hits) ||
