@@ -1435,6 +1435,16 @@ static void testValidationFailures() {
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "enemies.json");
     }
+    // Unsigned JSON integers above INT_MAX must not pass an int-backed field
+    // and then silently become the parser's fallback value.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"cost\": 1,", "\"cost\": 4294967295,");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "cost");
+    }
     // Damage repetition count is bounded in the card content contract.
     temp.reset();
     {
