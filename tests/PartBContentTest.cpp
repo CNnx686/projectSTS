@@ -1150,6 +1150,25 @@ static void testStrictSemanticContracts() {
         CardLibrary library;
         expectFailure(library, temp.root.string());
     }
+    // Boss phase-two intents are independently parsed and must not bypass the cap.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"phaseTwoPattern\"", "\"damage\": 18", "\"damage\": 1000001");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "phaseTwoPattern");
+    }
+    // The boss stun announcement is also serialized as a network event.
+    {
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"stun\"", "\"text\": \"首领进入眩晕\"",
+                     "\"text\": \"" + std::string(257, 'S') + "\"");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "stun trigger");
+    }
     // The roar fallback is a separate intent and must obey the same numeric cap.
     {
         TempContent temp;
