@@ -230,6 +230,7 @@ public:
     // 适配器为同一个成功请求设置统一版本；非法请求不产生日志。
     void setEventRevision(std::uint64_t revision) { eventRevision_ = revision; }
     const BattleEventLog& getEventLog() const { return eventLog_; }
+    bool eventLogExhausted() const { return eventLog_.exhausted(); }
 
     // 获取当前战斗阶段
     BattlePhase getPhase() const
@@ -914,7 +915,7 @@ private:
         e.kind = kind; e.turn = turn_; e.actor = actor; e.target = target;
         e.value = value; e.before = before; e.after = after;
         e.text = std::move(text); e.detail = std::move(detail); e.revision = eventRevision_;
-        eventLog_.push(std::move(e));
+        if (!eventLog_.push(std::move(e))) eventLogOverflowed_ = true;
     }
     static std::string statusKey(StatusType type) {
         switch (type) {
@@ -1479,6 +1480,7 @@ private:
     }
 
     BattleEventLog eventLog_;
+    bool eventLogOverflowed_ = false;
     std::uint64_t eventRevision_ = 1;
 
     // 当前战斗阶段
