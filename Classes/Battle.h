@@ -341,7 +341,7 @@ public:
             return false;
         }
 
-        if (players_.size() >= 2 || maxHp <= 0 ||
+        if (players_.size() >= 2 || maxHp <= 0 || maxHp > 1000000 ||
             currentHp <= 0 || currentHp > maxHp)
         {
             return false;
@@ -396,7 +396,8 @@ public:
                   std::vector<CoreEnemyIntent> pattern)
     {
         if (phase_ != BattlePhase::NotStarted ||
-            !enemy || !enemy->isAlive() || pattern.empty() || pattern.size() > 64)
+            !enemy || !enemy->isAlive() || enemy->getMaxHp() > 1000000 ||
+            pattern.empty() || pattern.size() > 64)
         {
             return false;
         }
