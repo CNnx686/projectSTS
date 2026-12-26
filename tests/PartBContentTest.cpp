@@ -234,6 +234,15 @@ static void testBattleNumericSaturation() {
     CHECK_TRUE(!Battle::canResolveCard(repeated));
     repeated.effects[0].times = 100;
     CHECK_TRUE(Battle::canResolveCard(repeated));
+    repeated.effects[0].value = 1000001;
+    CHECK_TRUE(!Battle::canResolveCard(repeated));
+    repeated.effects[0].value = 1000000;
+    CHECK_TRUE(Battle::canResolveCard(repeated));
+    repeated.cost = 1000001;
+    CHECK_TRUE(!Battle::canResolveCard(repeated));
+    Card tooManyEffects = damageCard(0);
+    tooManyEffects.effects.resize(33);
+    CHECK_TRUE(!Battle::canResolveCard(tooManyEffects));
 
     // Enemy multi-hit intents are capped to prevent unbounded per-turn work.
     Battle intentBattle(1);
