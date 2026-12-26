@@ -39,6 +39,11 @@ public:
     const std::deque<CoreBattleEvent>& entries() const { return events_; }
     std::uint64_t lastSequence() const { return lastSequence_; }
     bool exhausted() const { return exhausted_; }
+    bool hasGapSince(std::uint64_t cursor) const {
+        if (cursor > lastSequence_) return true;
+        if (events_.empty()) return cursor < lastSequence_;
+        return cursor < events_.front().sequence - 1;
+    }
 private:
     std::deque<CoreBattleEvent> events_;
     std::uint64_t lastSequence_ = 0;
