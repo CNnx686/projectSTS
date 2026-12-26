@@ -1037,7 +1037,9 @@ private:
             if (!noDamage || !noBlock || !defaultStrengthCap) return false;
             if (intent.shieldLoss != 0)
                 return intent.shieldLoss > 0 && noStacks && noStatus;
-            if (intent.status == StatusType::Strength) return intent.stacks <= 0;
+            if (intent.status == StatusType::Strength)
+                return intent.stacks <= 0 &&
+                    (intent.stacksMin == -1 || intent.stacksMax <= 0);
             return (intent.status == StatusType::Weak ||
                     intent.status == StatusType::Vulnerable ||
                     intent.status == StatusType::Poison) && intent.stacks >= 0;
