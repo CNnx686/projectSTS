@@ -1044,9 +1044,9 @@ void testN8_GuestGapPayloadMustBeEmpty() {
         std::vector<std::string> snapshot{
             "77", "1", "123", "1", "0", "-1",
             "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-            "3", "0", "0", "0", "0", "0",
+            "3", "0", "0", "0", "0", "1", "veteran_gloves",
             "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-            "3", "0", "0", "0", "0", "0",
+            "3", "0", "0", "0", "0", "1", "veteran_gloves",
             "2", "Enemy", "31", "31", "0", "0", "0",
             "0", "3", "1", "0", "0", ""
         };
@@ -1509,9 +1509,9 @@ void testN14_GuestRejectsInvalidSnapshotEventPairing() {
     const std::vector<std::string> snapshot{
         "77", "1", "123", "1", "0", "-1",
         "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
@@ -1708,9 +1708,9 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
     const std::vector<std::string> firstTerminalSnapshot{
         "77", "1", "123", "1", "-1", "1",
         "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "0", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
@@ -1718,7 +1718,7 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
     secondSnapshot[0] = "78";
     secondSnapshot[4] = "0";
     secondSnapshot[5] = "-1";
-    secondSnapshot[37] = "31";
+    secondSnapshot[41] = "31";
     const net::Message firstEvents{net::Msg::EventList, {"77", "1", "0"}};
     const net::Message secondEvents{net::Msg::EventList, {"78", "1", "0"}};
 
@@ -1831,9 +1831,9 @@ void testN24_GuestAcceptsSupportedIntentVariants() {
     const std::vector<std::string> baseSnapshot{
         "77", "1", "123", "1", "0", "-1",
         "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
@@ -1933,9 +1933,9 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
     const std::vector<std::string> liveSnapshot{
         "77", "1", "123", "1", "0", "-1",
         "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
@@ -1974,7 +1974,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         if (scenario == 1) {
             snapshot[4] = "-1";
             snapshot[5] = "1";
-            snapshot[37] = "0";
+            snapshot[41] = "0";
             kind = "defeat";
         } else if (scenario == 2) {
             kind = "revive";
@@ -2004,9 +2004,9 @@ void testN25_GuestRejectsInvalidUnitStatuses() {
     const std::vector<std::string> baseSnapshot{
         "77", "1", "123", "1", "0", "-1",
         "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
@@ -2085,9 +2085,9 @@ void testN23_GuestRejectsMalformedIntentAndBattleState() {
     const std::vector<std::string> validSnapshot{
         "77", "1", "123", "1", "0", "-1",
         "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
@@ -2134,8 +2134,8 @@ void testN23_GuestRejectsMalformedIntentAndBattleState() {
         case 5: forged[intent] = "5"; forged[intent + 3] = "1"; break; // Stunned has no payload.
         case 6: forged[4] = "-1"; forged[5] = "1"; break; // Victory while an enemy remains alive.
         case 7: forged[4] = "-1"; forged[5] = "0"; break; // Defeat while both players remain alive.
-        case 8: forged[37] = "0"; break; // Nonterminal battle with no living enemy.
-        case 9: forged[4] = "1"; forged[24] = "0"; break; // Active player is dead.
+        case 8: forged[41] = "0"; break; // Nonterminal battle with no living enemy.
+        case 9: forged[4] = "1"; forged[26] = "0"; break; // Active player is dead.
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forged}));
         bool disconnected = false;
@@ -2159,9 +2159,9 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
     const std::vector<std::string> validSnapshot{
         "77", "1", "123", "1", "0", "-1",
         "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
@@ -2207,8 +2207,7 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
             forged.insert(forged.begin() + 19,
                           {"1", "strike", "1", "defend"});
         } else if (scenario == 2) {
-            forged[19] = "1"; // one relic, but not part of Hayek's loadout
-            forged.insert(forged.begin() + 20, "star_poker");
+            forged[20] = "star_poker"; // replace the expected relic with a foreign one
         } else {
             forged[18] = "1";
             forged.insert(forged.begin() + 19, {"1", "light_strike"});
@@ -2235,9 +2234,9 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
     const std::vector<std::string> baseSnapshot{
         "77", "1", "123", "1", "-1", "1",
         "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "0", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
@@ -2274,7 +2273,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
         }));
 
         auto terminal = baseSnapshot;
-        if (scenario == 2) { terminal[4] = "0"; terminal[5] = "-1"; terminal[37] = "31"; }
+        if (scenario == 2) { terminal[4] = "0"; terminal[5] = "-1"; terminal[41] = "31"; }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, terminal}));
         if (scenario == 2) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList,
@@ -2298,7 +2297,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
                 next[0] = "78";
                 next[4] = "0";
                 next[5] = "-1";
-                next[37] = "31";
+                next[41] = "31";
                 CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, next}));
             } else {
                 CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
@@ -2310,7 +2309,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
                 next[0] = "78";
                 next[4] = "0";
                 next[5] = "-1";
-                next[37] = "31";
+                next[41] = "31";
                 CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, next}));
                 CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"78", "1", "0"}}));
                 CHECK_TRUE(waitFor([&]() {
@@ -2355,9 +2354,9 @@ void testN20_GuestRejectsSnapshotRosterMutation() {
     const std::vector<std::string> validSnapshot{
         "77", "1", "123", "1", "0", "-1",
         "hayek", "0", "Player1", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
-        "3", "0", "0", "0", "0", "0",
+        "3", "0", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
@@ -2400,6 +2399,7 @@ void testN20_GuestRejectsSnapshotRosterMutation() {
         if (scenario == 0) {
             auto forgedStart = validSnapshot;
             forgedStart[6] = "lainly"; // Valid catalog ID, but not the lobby selection.
+            forgedStart[20] = "star_poker"; // Keep the forged roster internally consistent.
             CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forgedStart}));
         } else {
             CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, validSnapshot}));
@@ -2411,6 +2411,7 @@ void testN20_GuestRejectsSnapshotRosterMutation() {
             auto forgedUpdate = validSnapshot;
             forgedUpdate[1] = "2";
             forgedUpdate[6] = "lainly"; // A battle snapshot cannot rewrite the roster.
+            forgedUpdate[20] = "star_poker"; // Pass content validation before roster validation.
             CHECK_TRUE(fakeHost.send({net::Msg::Snapshot, forgedUpdate}));
         }
 
