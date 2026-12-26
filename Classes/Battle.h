@@ -396,7 +396,7 @@ public:
                   std::vector<CoreEnemyIntent> pattern)
     {
         if (phase_ != BattlePhase::NotStarted ||
-            !enemy || !enemy->isAlive() || pattern.empty())
+            !enemy || !enemy->isAlive() || pattern.empty() || pattern.size() > 64)
         {
             return false;
         }
@@ -422,7 +422,8 @@ public:
     // 规则基准敌人；maxHp=0 采用默认生命，正数允许内容模块指定生命。
     bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false)
     {
-        if (phase_ != BattlePhase::NotStarted || maxHp < 0 ||
+        if (phase_ != BattlePhase::NotStarted || kind == CoreEnemyKind::Generic ||
+            maxHp < 0 || maxHp > 1000000 ||
             (coopScale && getPlayerCount() != 2)) return false;
 
         EnemySlot slot;
@@ -492,7 +493,23 @@ public:
         }
 
         const int wireCap = 1000000;
-        if (slot.kind != kind || !slot.unit || !slot.unit->isAlive() || slot.pattern.empty() ||
+        const bool hasRockMechanic = slot.maxRoars > 0 ||
+            slot.roarFallback.kind != CoreIntentKind::Unknown ||
+            slot.burrowAtPercent > 0 || slot.burrowIntent.kind != CoreIntentKind::Unknown ||
+            !slot.burrowText.empty();
+        const bool hasBossMechanic = slot.stunAtPercent > 0 ||
+            slot.stunIntent.kind != CoreIntentKind::Unknown ||
+            !slot.stunText.empty() || !slot.phaseTwoPattern.empty();
+        if (slot.kind != kind || !slot.unit || !slot.unit->isAlive() ||
+            slot.pattern.empty() || slot.pattern.size() > 64 ||
+            slot.phaseTwoPattern.size() > 64 ||
+            (hasRockMechanic && kind != CoreEnemyKind::RockBeast) ||
+            (hasBossMechanic && kind != CoreEnemyKind::Gatekeeper) ||
+            (kind == CoreEnemyKind::RockBeast &&
+                (slot.maxRoars <= 0 || slot.roarFallback.kind != CoreIntentKind::Attack ||
+                 slot.burrowAtPercent <= 0)) ||
+            (kind == CoreEnemyKind::Gatekeeper &&
+                (slot.stunAtPercent <= 0 || slot.phaseTwoPattern.empty())) ||
             slot.unit->getMaxHp() > wireCap || maxHp > wireCap ||
             slot.maxHpMax < 0 || slot.maxHpMax > wireCap ||
             (slot.maxHpMax > 0 && slot.maxHpMax < slot.unit->getMaxHp()) ||
