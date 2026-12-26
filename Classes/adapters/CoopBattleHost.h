@@ -89,8 +89,10 @@ private:
                     if (!requiredText(id)) return {Error::BadCard, "初始牌组卡牌编号无效"};
                     auto c = source_->coreCard(id);
                     auto display = source_->card(id);
-                    if (!c || !display || c->id != id || display->id != id || c->cost != display->cost ||
-                        !BattleGameData::supported(*c) || !BattleGameData::sameTypeAndTarget(*c,*display))
+                    if (!c || !display || c->id != id || display->id != id ||
+                        !requiredText(c->name) || !requiredText(display->name) ||
+                        c->cost != display->cost || !BattleGameData::supported(*c) ||
+                        !BattleGameData::sameTypeAndTarget(*c,*display))
                         return {Error::BadCard, "初始牌组存在无效卡牌：" + id};
                     deck.push_back(*c);
                 }
