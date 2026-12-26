@@ -52,12 +52,13 @@ private:
     // 与 CoopSession::start、Reader::str 和 unpack 的字段限制一致，长度按字节计。
     static constexpr std::size_t maxWireBytes = 256;
     static constexpr int wireCap = 1'000'000;
+    static_assert(maxBaseDamage == wireCap);
     static bool requiredText(const std::string& value) {
         return !value.empty() && value.size() <= maxWireBytes;
     }
     static bool validWireIntent(const ::CoreEnemyIntent& i) {
         const bool signedStrength = i.kind == ::CoreIntentKind::Debuff && i.status == ::StatusType::Strength;
-        return i.damage >= 0 && i.damage <= wireCap && i.hits >= 0 && i.hits <= 16 &&
+        return i.damage >= 0 && i.damage <= wireCap && i.hits >= 0 && i.hits <= maxAttackHits &&
                i.block >= 0 && i.block <= wireCap && i.shieldLoss >= 0 && i.shieldLoss <= wireCap &&
                i.stacks >= (signedStrength ? -wireCap : 0) && i.stacks <= wireCap;
     }
@@ -98,10 +99,15 @@ private:
                     deck.push_back(*c);
                 }
                 if (!candidate->addPlayer(it->maxHp, deck)) return {Error::BadCharacter,"创建玩家失败"};
-                if ((it->id == "lyanli" || it->id == "lainly") && !candidate->configureChainCast(slot,0.6,3))
+                const double chainChance = it->chainConfigured ? it->chainChance :
+                    (it->id == "lainly" ? 0.6 : it->chainChance);
+                const int maxChain = it->chainConfigured ? it->maxChain :
+                    (it->id == "lainly" ? 3 : it->maxChain);
+                if (chainChance > 0.0 &&
+                    !candidate->configureChainCast(slot, chainChance, maxChain))
                     return {Error::BadCharacter,"配置连锁失败"};
                 for (const auto& id : it->relics)
-                    if (!candidate->addRelic(slot,id)) return {Error::BadResult,"无效或重复遗物："+id};
+                    if (!candidate->addRelic(slot, id, source_->battleCatalog())) return {Error::BadResult,"无效或重复遗物："+id};
             }
             if (!enemies) {
                 // 现有内容源是单机输入契约，临时以房主角色查询遭遇。
@@ -124,7 +130,7 @@ private:
                     const auto hp=::Battle::coopEnemyHp(e.maxHp);
                     added=hp && !e.pattern.empty() && candidate->addEnemy(std::make_unique<::Combatant>(*hp),e.pattern);
                 } else {
-                    added=e.pattern.empty() && candidate->addRuleEnemy(e.kind,e.maxHp,true);
+                    added=e.pattern.empty() && candidate->addRuleEnemy(e.kind, e.maxHp, true, source_->battleCatalog());
                 }
                 if (!added) return {Error::BadResult,"敌人配置错误"};
                 names.push_back(e.name);

@@ -1,12 +1,14 @@
-// Unit tests S1-S7 for SaveManager, RunState Rest/Chest/checkpoint/restore,
+// Unit tests S1-S10 for SaveManager, RunState Rest/Chest/checkpoint/restore,
 // Issue #13 cross-run abandonBattle regression, and BattleEvent ordered stream
 // (Issues #15, #13, #21). Pure C++17; zero Cocos2d-x dependencies.
 
 #include "test_runner.h"
 
 #include "adapters/MockGameData.h"
+#include "adapters/DefaultContentSource.h"
 #include "adventure/MapGenerator.h"
 #include "adventure/RunState.h"
+#include "adventure/Reward.h"
 #include "adventure/SaveManager.h"
 
 #include <algorithm>
@@ -310,7 +312,7 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
 }
 
 // ===========================================================================
-// S2 (T29-T30 / Boundary 20 / Corrupt, out-of-bounds fallback & clearSlot)
+// S2 (T29-T30 / Boundary 20 / Corrupt, incompatible catalog refs & clearSlot)
 // ===========================================================================
 void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
     TempDirGuard temp("s2");
@@ -340,6 +342,17 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         CHECK_FALSE(res.snapshot.has_value());
     }
 
+    // The format discriminator is mandatory; do not silently default a missing
+    // version to the current in-memory version.
+    {
+        writeRawFile(slotPath,
+                     "{\"character\":\"hayek\",\"mapSeed\":7,"
+                     "\"currentNode\":1,\"visitedNodes\":[0,1]}");
+        const auto res = slot.load();
+        CHECK_EQ(res.status, sts::SaveStatus::Corrupt);
+        CHECK_FALSE(res.snapshot.has_value());
+    }
+
     auto mock = sts::makeMock();
     const auto defaultChar = mock->characters().front();
 
@@ -364,14 +377,106 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         }
     }
 
-    // 5. Invalid card IDs skipped when >=5 valid cards remain; invalid character ID
-    //    falls back to default; hp=81 with maxHp=80 clamped to 80
+    // 5. Old saves may need fallback defaults, deck filtering and alias resolution.
     {
-        writeRawFile(slotPath,
-                     "{\"version\":1,\"character\":\"invalid_hero_id\","
-                     "\"hp\":81,\"maxHp\":80,"
-                     "\"deck\":[\"strike\",\"strike\",\"defend\",\"defend\",\"heavy_slash\",\"ghost_card_999\"],"
-                     "\"mapSeed\":7,\"currentNode\":1,\"visitedNodes\":[0,1]}");
+        sts::RunSnapshot baseline;
+        baseline.version = 1;
+        baseline.character = defaultChar.id;
+        baseline.hp = 60;
+        baseline.maxHp = defaultChar.maxHp;
+        baseline.deck = defaultChar.deck;
+        baseline.relics = defaultChar.relics;
+        baseline.mapSeed = 7;
+        baseline.currentNode = 1;
+        baseline.visitedNodes = {0, 1};
+
+        const auto expectIncompatibleWithoutMutation = [&](const sts::RunSnapshot& bad) {
+            sts::RunState run(*mock);
+            CHECK_EQ(run.restore(baseline), sts::SaveStatus::Ok);
+            CHECK_EQ(run.hp(), 60);
+            const auto oldCharacter = run.character();
+            const auto oldDeck = run.deck();
+            const auto oldRelics = run.relics();
+            const auto oldNode = run.currentNode();
+            CHECK_EQ(run.restore(bad), sts::SaveStatus::Incompatible);
+            CHECK_EQ(run.phase(), sts::Phase::MapSelect);
+            CHECK_EQ(run.hp(), 60);
+            CHECK_TRUE(run.character().has_value());
+            if (oldCharacter && run.character()) CHECK_EQ(run.character()->id, oldCharacter->id);
+            CHECK_TRUE(run.deck() == oldDeck);
+            CHECK_TRUE(run.relics() == oldRelics);
+            CHECK_EQ(run.currentNode(), oldNode);
+        };
+
+        {
+            auto old = baseline;
+            old.deck.reset();
+            old.relics.reset();
+            old.hp.reset();
+            old.maxHp.reset();
+            const auto second = mock->characters().at(1);
+            old.character = second.id;
+            sts::RunState run(*mock);
+            CHECK_EQ(run.restore(old), sts::SaveStatus::Ok);
+            CHECK_TRUE(run.deck() == second.deck);
+            old.character = "invalid_hero_id";
+            CHECK_EQ(run.restore(old), sts::SaveStatus::Ok);
+            CHECK_EQ(run.character()->id, defaultChar.id);
+            CHECK_TRUE(run.deck() == defaultChar.deck);
+            CHECK_TRUE(run.relics() == defaultChar.relics);
+        }
+        {
+            auto old = baseline;
+            old.deck = {"strike", "ghost_card_999", "defend", "strike", "defend", "strike"};
+            old.relics = {"iron_wall", "poison_coating", "embers"};
+            sts::RunState run(*mock);
+            CHECK_EQ(run.restore(old), sts::SaveStatus::Ok);
+            CHECK_TRUE(run.deck() == std::vector<sts::CardId>({"strike", "defend", "strike", "defend", "strike"}));
+            CHECK_TRUE(run.relics() == std::vector<std::string>({"relic_iron_wall", "relic_poison", "relic_ember"}));
+            old.relics->push_back("relic_iron_wall");
+            expectIncompatibleWithoutMutation(old);
+        }
+        // A card exclusive to another character is not a valid deck entry.
+        // The same ownership rule applies to reward appearance history.
+        {
+            std::string foreignExclusive;
+            for (const auto& other : mock->characters()) {
+                if (other.id == defaultChar.id) continue;
+                const auto pools = mock->rewardPools(other.id);
+                if (!pools.exclusive.empty()) {
+                    foreignExclusive = pools.exclusive.front();
+                    break;
+                }
+            }
+            CHECK_TRUE(!foreignExclusive.empty());
+            if (!foreignExclusive.empty()) {
+                auto badDeck = baseline;
+                badDeck.deck = defaultChar.deck;
+                badDeck.deck->push_back(foreignExclusive);
+                expectIncompatibleWithoutMutation(badDeck);
+
+                auto badHistory = baseline;
+                badHistory.rewardAppearCount[foreignExclusive] = 1;
+                expectIncompatibleWithoutMutation(badHistory);
+            }
+        }
+        // Unknown relic: do not restore a partially truncated relic inventory.
+        {
+            auto bad = baseline;
+            bad.relics = defaultChar.relics;
+            bad.relics->push_back("ghost_relic_999");
+            expectIncompatibleWithoutMutation(bad);
+        }
+        // Unknown reward-history card: do not silently lose the appearance cap.
+        {
+            auto bad = baseline;
+            bad.rewardAppearCount["ghost_card_999"] = 1;
+            expectIncompatibleWithoutMutation(bad);
+        }
+
+        auto overMaxHp = baseline;
+        overMaxHp.hp = defaultChar.maxHp + 1;
+        CHECK_EQ(slot.save(overMaxHp), sts::SaveStatus::Ok);
         const auto loaded = slot.load();
         CHECK_EQ(loaded.status, sts::SaveStatus::Ok);
         CHECK_TRUE(loaded.snapshot.has_value());
@@ -379,16 +484,13 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
             sts::RunState run(*mock);
             CHECK_EQ(run.restore(*loaded.snapshot), sts::SaveStatus::Ok);
             CHECK_EQ(run.character()->id, defaultChar.id);
-            CHECK_EQ(run.character()->maxHp, 80);
-            CHECK_EQ(run.hp(), 80);
-            CHECK_TRUE(run.deck() == std::vector<sts::CardId>(
-                {"strike", "strike", "defend", "defend", "heavy_slash"}));
+            CHECK_EQ(run.hp(), defaultChar.maxHp);
         }
     }
 
     // 6. Establish an active valid RunState + valid slot file on disk, then test
     //    rejection of hp=0, hp=-1, currentNode=27, non-edge visitedNodes, and
-    //    explicit deck with <5 valid cards after unknown-card filtering; also verify
+    //    explicit deck containing an unknown card ID; also verify
     //    SaveManager::save() rejects invalid checkpoints with Corrupt while keeping
     //    the previous valid slot file byte-for-byte identical (PR #22 e67e179).
     sts::RunState liveRun(*mock);
@@ -475,14 +577,67 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         assertLivePreserved();
     }
 
-    // Explicit deck with 5 IDs including 1 unknown ID (filtered to 4 < 5):
-    // must return Corrupt and preserve existing RunState & disk slot without auto-filling.
+    // A checkpoint cannot represent the initial start node, omit its character,
+    // carry a too-short explicit deck, or store meaningless zero reward counters.
+    {
+        auto bad = validSnap;
+        bad.currentNode = 0;
+        bad.visitedNodes = {0};
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+    {
+        auto bad = validSnap;
+        bad.character.clear();
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+    {
+        auto bad = validSnap;
+        bad.deck = std::vector<sts::CardId>{"strike", "defend", "defend", "strike"};
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+    {
+        auto bad = validSnap;
+        bad.rewardAppearCount["strike"] = 0;
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+
+    // Explicit deck with 5 IDs including 1 unknown ID:
+    // filtering leaves only four cards. Return Corrupt and preserve existing RunState & disk slot without auto-filling.
     {
         auto bad = validSnap;
         bad.deck = std::vector<sts::CardId>{
             "strike", "strike", "defend", "defend", "unknown_card_id"
         };
         CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+
+    // Oversized in-memory path vectors are rejected before traversing map edges.
+    {
+        auto bad = validSnap;
+        bad.visitedNodes.assign(1000, 1);
+        bad.visitedNodes.front() = 0;
+        bad.visitedNodes.back() = bad.currentNode;
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
+        assertLivePreserved();
+    }
+
+    // Invalid intermediate node IDs are range-checked before any map indexing.
+    for (int invalidNode : {-1, 1000000}) {
+        auto bad = validSnap;
+        bad.visitedNodes = {0, 1, invalidNode, 1};
+        bad.currentNode = 1;
+        CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
+        CHECK_EQ(slot.save(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
 
@@ -892,7 +1047,7 @@ void testS5_ChestRelicOfferSkipAndAllOwnedFallback() {
     }
     CHECK_FALSE(mock->relicName("nonexistent_relic_id").has_value());
 
-    const std::set<std::string> chestPool = {"iron_wall", "poison_coating", "embers"};
+    const std::set<std::string> chestPool = {"relic_iron_wall", "relic_poison", "relic_ember"};
 
     // 2. Enter Row 1 Chest, verify offer is unowned from chestPool, takeRelic, and Stale guards
     {
@@ -991,7 +1146,7 @@ void testS5_ChestRelicOfferSkipAndAllOwnedFallback() {
         const auto offer = run.chestOffer();
         CHECK_TRUE(offer.has_value() && offer->relic.has_value());
         if (offer && offer->relic) {
-            CHECK_EQ(*offer->relic, "embers");
+            CHECK_EQ(*offer->relic, "relic_ember");
         }
     }
     {
@@ -1451,6 +1606,242 @@ void testS7_BattleEventStreamCapAndCursorGap() {
     }
 }
 
+
+// ===========================================================================
+// S8: RunState save restore against the production JSON-backed GameData catalog
+// ===========================================================================
+void testS8_ProductionJsonCatalogRestore() {
+    auto data = sts::makeBattleGameData();
+    CHECK_TRUE(data != nullptr);
+    if (!data) return;
+
+    const auto characters = data->characters();
+    CHECK_TRUE(!characters.empty());
+    const auto heroIt = std::find_if(characters.begin(), characters.end(),
+        [](const sts::Character& c) { return c.id == "hayek"; });
+    CHECK_TRUE(heroIt != characters.end());
+    if (heroIt == characters.end()) return;
+
+    // Build a structurally valid checkpoint that references real production IDs.
+    sts::RunSnapshot saved;
+    saved.version = 1;
+    saved.character = heroIt->id;
+    saved.hp = 57;
+    saved.maxHp = heroIt->maxHp;
+    saved.deck = heroIt->deck;
+    saved.deck->push_back("strike"); // Simulate a card acquired during the run.
+    saved.relics = heroIt->relics;
+    saved.relics->push_back("iron_wall"); // Simulate a relic acquired during the run.
+    saved.mapSeed = 7;
+    saved.currentNode = 1;
+    saved.visitedNodes = {0, 1};
+    saved.rewardAppearCount["strike"] = 1;
+
+    CHECK_TRUE(sts::validCheckpoint(saved));
+    CHECK_TRUE(data->card("strike").has_value());
+    CHECK_TRUE(data->relicName("iron_wall").has_value());
+
+    // Restore using a second production GameData instance, not MockGameData.
+    auto restoredData = sts::makeBattleGameData();
+    sts::RunState restored(*restoredData);
+    CHECK_EQ(restored.restore(saved), sts::SaveStatus::Ok);
+    CHECK_TRUE(restored.character().has_value());
+    if (restored.character()) CHECK_EQ(restored.character()->id, "hayek");
+    CHECK_EQ(restored.hp(), 57);
+    if (restored.character()) CHECK_EQ(restored.character()->maxHp, heroIt->maxHp);
+    CHECK_TRUE(restored.deck() == *saved.deck);
+    auto canonical = heroIt->relics;
+    canonical.push_back("relic_iron_wall");
+    CHECK_TRUE(restored.relics() == canonical);
+    CHECK_TRUE(restored.checkpoint()->relics == canonical);
+    CHECK_EQ(restored.currentNode(), 1);
+    CHECK_TRUE(restored.visitedNodes() == saved.visitedNodes);
+    CHECK_EQ(restored.appearances().at("strike"), 1u);
+
+    const auto expectRejectedWithoutMutation = [&](const sts::RunSnapshot& invalid,
+                                                   sts::SaveStatus expected = sts::SaveStatus::Incompatible) {
+        sts::RunState live(*restoredData);
+        CHECK_EQ(live.restore(saved), sts::SaveStatus::Ok);
+        const auto oldCharacter = live.character();
+        const auto oldDeck = live.deck();
+        const auto oldRelics = live.relics();
+        const auto oldHp = live.hp();
+        const auto oldNode = live.currentNode();
+        const auto oldVisited = live.visitedNodes();
+        const auto oldAppearances = live.appearances();
+
+        CHECK_EQ(live.restore(invalid), expected);
+        CHECK_EQ(live.hp(), oldHp);
+        CHECK_EQ(live.currentNode(), oldNode);
+        CHECK_TRUE(live.visitedNodes() == oldVisited);
+        CHECK_TRUE(live.deck() == oldDeck);
+        CHECK_TRUE(live.relics() == oldRelics);
+        CHECK_TRUE(live.appearances() == oldAppearances);
+        CHECK_TRUE(live.character().has_value() == oldCharacter.has_value());
+        if (oldCharacter && live.character()) {
+            CHECK_EQ(live.character()->id, oldCharacter->id);
+        }
+    };
+
+    {
+        auto old = saved;
+        old.character = "missing_production_character";
+        old.rewardAppearCount["execute"] = 1; // belongs to the fallback hero
+        old.deck.reset();
+        CHECK_EQ(restored.restore(old), sts::SaveStatus::Ok);
+        CHECK_EQ(restored.character()->id, characters.front().id);
+        CHECK_TRUE(restored.deck() == characters.front().deck);
+        CHECK_EQ(restored.appearances().at("execute"), 1u);
+        old.deck = {"strike", "defend", "missing_production_card", "strike", "defend", "strike"};
+        CHECK_EQ(restored.restore(old), sts::SaveStatus::Ok);
+        CHECK_TRUE(restored.deck() == std::vector<sts::CardId>({"strike", "defend", "strike", "defend", "strike"}));
+        old.deck->pop_back();
+        expectRejectedWithoutMutation(old, sts::SaveStatus::Corrupt);
+    }
+    {
+        auto foreign = saved;
+        foreign.deck->push_back("spark");
+        expectRejectedWithoutMutation(foreign);
+    }
+    {
+        auto duplicate = saved;
+        duplicate.relics->push_back("relic_iron_wall");
+        expectRejectedWithoutMutation(duplicate);
+    }
+    {
+        auto invalid = saved;
+        invalid.relics->push_back("missing_production_relic");
+        expectRejectedWithoutMutation(invalid);
+    }
+    {
+        auto invalid = saved;
+        invalid.rewardAppearCount["missing_production_card"] = 1;
+        expectRejectedWithoutMutation(invalid);
+    }
+}
+
+
+// ===========================================================================
+// S9: Production catalog ID consistency across decks, relics and reward pools
+// ===========================================================================
+void testS9_ProductionCatalogRewardIdConsistency() {
+    auto data = sts::makeBattleGameData();
+    CHECK_TRUE(data != nullptr);
+    if (!data) return;
+
+    const auto characters = data->characters();
+    CHECK_EQ(characters.size(), 2);
+    if (characters.empty()) return;
+
+    for (const auto& character : characters) {
+        CHECK_TRUE(!character.id.empty());
+        CHECK_TRUE(character.maxHp > 0);
+        CHECK_TRUE(!character.deck.empty());
+
+        // Every initial-deck ID and starting relic must resolve in the same catalog.
+        for (const auto& cardId : character.deck) {
+            const auto card = data->card(cardId);
+            CHECK_TRUE(card.has_value());
+            if (card && card->pool != "common") CHECK_EQ(card->pool, character.id);
+        }
+        for (const auto& relicId : character.relics) {
+            const auto name = data->relicName(relicId);
+            CHECK_TRUE(name.has_value() && !name->empty());
+        }
+
+        const auto pools = data->rewardPools(character.id);
+        CHECK_TRUE(!pools.common.empty());
+        CHECK_TRUE(!pools.exclusive.empty());
+
+        std::set<std::string> commonIds;
+        std::set<std::string> exclusiveIds;
+        for (const auto& cardId : pools.common) {
+            CHECK_TRUE(commonIds.insert(cardId).second);
+            const auto card = data->card(cardId);
+            CHECK_TRUE(card.has_value());
+            if (card) CHECK_EQ(card->pool, "common");
+        }
+        for (const auto& cardId : pools.exclusive) {
+            CHECK_TRUE(exclusiveIds.insert(cardId).second);
+            CHECK_TRUE(commonIds.count(cardId) == 0u);
+            const auto card = data->card(cardId);
+            CHECK_TRUE(card.has_value());
+            if (card) CHECK_EQ(card->pool, character.id);
+        }
+
+        // Exercise the actual reward sampler over multiple deterministic seeds.
+        for (std::uint32_t seed = 0; seed < 64; ++seed) {
+            std::mt19937 rng(seed);
+            const auto offer = sts::drawReward(pools, {}, rng);
+            CHECK_EQ(offer.size(), 3u);
+            std::set<std::string> offered;
+            for (const auto& cardId : offer) {
+                CHECK_TRUE(offered.insert(cardId).second);
+                CHECK_TRUE(data->card(cardId).has_value());
+                CHECK_TRUE(commonIds.count(cardId) == 1u ||
+                           exclusiveIds.count(cardId) == 1u);
+            }
+        }
+
+        // Cards reaching the two-copy cap must not be offered again.
+        sts::Counts capped;
+        for (const auto& cardId : pools.common) capped[cardId] = 2;
+        for (const auto& cardId : pools.exclusive) capped[cardId] = 2;
+        std::mt19937 cappedRng(9001u);
+        CHECK_TRUE(sts::drawReward(pools, capped, cappedRng).empty());
+    }
+
+    // Unknown character IDs must not silently receive another character's pool.
+    const auto unknown = data->rewardPools("missing_character");
+    CHECK_TRUE(unknown.common.empty());
+    CHECK_TRUE(unknown.exclusive.empty());
+}
+
+// ===========================================================================
+// S10: Save slots must be regular files; never follow filesystem symlinks
+// ===========================================================================
+void testS10_RejectNonRegularSaveSlotTargets() {
+    TempDirGuard temp("s10");
+    sts::RunSnapshot snapshot;
+    snapshot.version = 1;
+    snapshot.character = "hayek";
+    snapshot.hp = 60;
+    snapshot.maxHp = 80;
+    snapshot.mapSeed = 7;
+    snapshot.currentNode = 1;
+    snapshot.visitedNodes = {0, 1};
+
+    const fs::path directoryPath = temp.path() / "directory-slot";
+    std::error_code ec;
+    fs::create_directory(directoryPath, ec);
+    CHECK_FALSE(static_cast<bool>(ec));
+    if (!ec) {
+        const sts::SaveManager directorySlot(directoryPath);
+        CHECK_EQ(directorySlot.load().status, sts::SaveStatus::IoError);
+        CHECK_EQ(directorySlot.save(snapshot), sts::SaveStatus::IoError);
+        CHECK_EQ(directorySlot.clearSlot(), sts::SaveStatus::IoError);
+    }
+
+#ifndef _WIN32
+    // Symlink creation is permission-gated on Windows; exercise it on POSIX,
+    // while the directory-target checks above remain cross-platform.
+    const fs::path targetPath = temp.path() / "real-save.json";
+    const fs::path linkPath = temp.path() / "linked-save.json";
+    const sts::SaveManager targetSlot(targetPath);
+    CHECK_EQ(targetSlot.save(snapshot), sts::SaveStatus::Ok);
+    fs::create_symlink(targetPath, linkPath, ec);
+    CHECK_FALSE(static_cast<bool>(ec));
+    if (!ec) {
+        const sts::SaveManager linkedSlot(linkPath);
+        CHECK_EQ(linkedSlot.load().status, sts::SaveStatus::IoError);
+        CHECK_EQ(linkedSlot.save(snapshot), sts::SaveStatus::IoError);
+        CHECK_EQ(linkedSlot.clearSlot(), sts::SaveStatus::IoError);
+        CHECK_EQ(targetSlot.load().status, sts::SaveStatus::Ok);
+        fs::remove(linkPath, ec);
+    }
+#endif
+}
+
 }  // namespace
 
 void registerSaveRestTests() {
@@ -1461,4 +1852,7 @@ void registerSaveRestTests() {
     sts_test::registerTest("S5", "Chest unowned relic offer, relicName, take/skip, Stale guard & all-owned fallback", &testS5_ChestRelicOfferSkipAndAllOwnedFallback, "S");
     sts_test::registerTest("S6", "Issue #13 regression: abandonBattle & shared MockGameData cross-run isolation", &testS6_Issue13AbandonBattleAndCrossRunIsolation, "S");
     sts_test::registerTest("S7", "BattleEvent ordered stream, shield vs damage detail, 200-cap & cursor gap", &testS7_BattleEventStreamCapAndCursorGap, "S");
+    sts_test::registerTest("S8", "production JSON restore: fallback, filtered deck, canonical relics and atomic rejection", &testS8_ProductionJsonCatalogRestore, "S");
+    sts_test::registerTest("S9", "production catalog deck/relic/reward ID consistency and reward sampling", &testS9_ProductionCatalogRewardIdConsistency, "S");
+    sts_test::registerTest("S10", "save slot regular-file policy and symlink rejection", &testS10_RejectNonRegularSaveSlotTargets, "S");
 }

@@ -1,6 +1,7 @@
 ﻿#include "RunState.h"
 #include <algorithm>
 #include <atomic>
+#include <set>
 #include <utility>
 
 namespace sts {
@@ -60,8 +61,9 @@ Result RunState::enterNode(int id) {
         if (kind == NodeKind::Chest) {
             std::vector<std::string> pool;
             for (const char* relic : {"iron_wall", "poison_coating", "embers"}) {
-                if (std::find(relics_.begin(), relics_.end(), relic) == relics_.end())
-                    pool.emplace_back(relic);
+                const auto canonical = data_.canonicalRelicId(relic);
+                if (canonical && std::find(relics_.begin(), relics_.end(), *canonical) == relics_.end())
+                    pool.push_back(*canonical);
             }
             chest_ = ChestOffer{nodeAction_, std::nullopt};
             if (!pool.empty()) {
@@ -153,8 +155,14 @@ Result RunState::removeCardAt(std::uint64_t id, std::size_t position) {
 
 Result RunState::takeRelic(std::uint64_t id, const std::string& relic) {
     if (!chest_ || id != chest_->id) return {Error::Stale, u8"宝箱操作已过期"};
-    if (chest_->relic != relic) return {Error::NotOffered, u8"请选择当前宝箱中的遗物"};
-    relics_.push_back(relic);
+    const auto canonical = data_.canonicalRelicId(relic);
+    std::optional<std::string> offered;
+    if (chest_->relic) offered = data_.canonicalRelicId(*chest_->relic);
+    if (!canonical || !offered || *canonical != *offered)
+        return {Error::NotOffered, u8"请选择当前宝箱中的遗物"};
+    if (std::find(relics_.begin(), relics_.end(), *canonical) != relics_.end())
+        return {Error::BadResult, u8"不能重复获得同一遗物"};
+    relics_.push_back(*canonical);
     finishNode();
     return {};
 }
@@ -185,21 +193,43 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     if (!validCheckpoint(saved)) return SaveStatus::Corrupt;
     const auto characters = data_.characters();
     if (characters.empty()) return SaveStatus::Corrupt;
-    auto chosen = std::find_if(characters.begin(), characters.end(),
+    const auto chosen = std::find_if(characters.begin(), characters.end(),
         [&](const Character& c) { return c.id == saved.character; });
+    // §9.2: old saves may reference a retired hero or cards.
     Character character = chosen == characters.end() ? characters.front() : *chosen;
     character.maxHp = saved.maxHp.value_or(character.maxHp);
     const int hp = saved.hp.value_or(character.maxHp);
     if (character.maxHp <= 0 || hp <= 0) return SaveStatus::Corrupt;
 
-    auto deck = saved.deck.value_or(character.deck);
-    deck.erase(std::remove_if(deck.begin(), deck.end(),
-        [&](const CardId& id) { return !data_.card(id); }), deck.end());
+    std::vector<CardId> deck;
+    for (const auto& id : saved.deck ? *saved.deck : character.deck) {
+        const auto card = data_.card(id);
+        if (!card && saved.deck) continue;
+        if (!card || (card->pool != "common" && card->pool != character.id))
+            return SaveStatus::Incompatible;
+        deck.push_back(id);
+    }
     if (saved.deck && deck.size() < 5) return SaveStatus::Corrupt;
+
+    auto relics = saved.relics.value_or(character.relics);
+    std::set<std::string> canonicalRelics;
+    for (auto& id : relics) {
+        const auto canonical = data_.canonicalRelicId(id);
+        if (!canonical || !canonicalRelics.insert(*canonical).second)
+            return SaveStatus::Incompatible;
+        id = *canonical;
+    }
+
     Counts counts;
     for (const auto& entry : saved.rewardAppearCount) {
-        if (data_.card(entry.first)) counts.insert(entry);
+        const auto card = data_.card(entry.first);
+        if (!card || (card->pool != "common" && card->pool != character.id))
+            return SaveStatus::Incompatible;
+        counts.insert(entry);
     }
+
+    // Apply only after the entire snapshot has passed catalog validation.
+    // This keeps the current live run untouched when a save is incompatible.
     if (battle_) data_.abandonBattle(battle_->battleId);
     battle_.reset();
     offer_.reset();
@@ -207,7 +237,7 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
     current_ = saved.currentNode;
     map_ = MapGenerator::generate(seed_);
     visited_ = saved.visitedNodes;
-    relics_ = saved.relics.value_or(character.relics);
+    relics_ = std::move(relics);
     character_ = std::move(character);
     hp_ = std::min(character_->maxHp, hp);
     deck_ = std::move(deck);

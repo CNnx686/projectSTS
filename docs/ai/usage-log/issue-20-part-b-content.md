@@ -1,0 +1,94 @@
+# AI 使用台账 · Issue #20 模块 B 正式内容系统
+
+| 日期 | 关联任务 | 工具与用途 | 验证及人工复核 |
+| --- | --- | --- | --- |
+| 2026-12-20 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB` | ChatGPT 辅助审阅 B JSON/Schema/加载器与《数据格式.md》的一致性，提出并协助实现严格语义校验及负向测试，整理 AI 使用报告。 | 本轮新增代码尚待 Windows/MSVC 原始 SDK 环境重新编译运行；此前 10 组 PASS 对应修改前版本，不作为本轮验收结论。需人工审阅代码差异并附最新 SHA 的测试日志。详见 [AI 使用报告](../issue-20-part-b-content.md)。 |
+| 2026-12-21 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB` | ChatGPT 辅助补充 `PartBContentTest` 的合作战斗集成回归，验证 `CoopBattleHost` 读取 `characters.json` 中的 `chainChance/maxChain`，并同步更新测试报告。 | 新增测试尚未编译运行，状态为待复测；不得把预期 12 组通过写成实际结果。 |
+| 2026-12-21 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@91f393be` | 项目负责人确认最新提交上的 B 复测通过，覆盖当前 12 组 `PartBContentTest`（含合作战斗 JSON 连锁配置回归）。 | 记录为负责人确认 PASS；本对话未收到原始构建日志/测试输出，需补充日志附件以形成完整可审计证据。 |
+| 2026-12-23 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@e6dca8c9` | ChatGPT 辅助分析独立审查反馈并修改敌人意图索引、旧版莱恩利连锁兼容、资源目录定位、卡牌目录扩展、Schema/语义校验、遗物规范 ID 归一化和内容提供器生命周期。 | 源码已提交；当前 head 无 Actions 运行记录，未完成 Windows/MSVC 原样 SDK 复测。所有新增修复待完整 A/B/C/D 回归，不能标记 PASS。 |
+| 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@8cce788a` | ChatGPT 辅助补充缺失敌人意图字段、Schema 形状、卡牌追加、角色协议字段边界、奖励排除和遗物别名的回归测试；调整内容提供器作用域测试以验证恢复此前 provider。 | 测试代码已提交，未在 Windows/MSVC 环境执行；所有新增用例待复测。 |
+| 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@3afdbb13` | 更新审查修复后的最终 head 记录，补充缺失敌人意图字段校验和扩展回归用例说明。 | 当前 head 无 GitHub Actions 运行记录；Windows/MSVC 原样 SDK 复测待执行。 |
+| 2026-12-23 | [PR #34](https://github.com/CNnx686/projectSTS/pull/34) · `dev-partB@af582fa8` | 强化轻量 Schema 子集的结构和约束合法性预检查，修复 RapidJSON `GetInt()` 对超范围无符号整数的潜在断言，并补充非法 Schema 约束与整数溢出回归测试。 | 已提交，尚未在 Windows/MSVC 执行。 |
+| 2026-12-25 | [#20](https://github.com/CNnx686/projectSTS/issues/20) · [#21](https://github.com/CNnx686/projectSTS/issues/21) · [集成 PR](https://github.com/CNnx686/projectSTS/pulls?q=is%3Apr+head%3Afeat%2F20-final-integration) · [后端接续修复](https://github.com/CNnx686/projectSTS/commit/7e5ea67334660905b7bd40be5d78d98c5881f331) | Codex 协助恢复旧档容错、隔离内容目录、修正铁壁与数值边界、补测试及执行双工具链验证。 | MSVC x86 和 GCC 16.2 均通过 A 19/19、B 16/16、C/D 48/48、独立桥接 7/7。见[验收记录](../issue-20-final-integration.md)。非作者复核和 Win32 客户端验收待完成。 |
+
+## B 组原提交补充记录
+
+以下保留各次提交当时的检查状态。
+
+
+## 2026-12-23：战斗数值边界保护
+
+- `Battle::calculateDamage` 在浮点结果转换为 `int` 前先检查非有限值和上界，避免极端自定义倍率触发越界浮点转整数的未定义行为；普通数值仍按原有向下取整规则处理。
+- `BattlePlayer::gainEnergy` 对额外能量采用 `int` 上界饱和，避免叠加时发生有符号整数溢出。
+- `PartBContentTest` 增加极端伤害倍率、负伤害和能量上界回归测试。此提交尚未执行 Windows/MSVC 构建，需在目标环境复测。
+
+
+## 2026-12-23：Combatant 数值叠加边界保护
+
+- `Combatant::addBlock` 与 `addPersistentBlock` 使用宽整数中间值并饱和至 `int` 上限，避免极端护盾叠加发生有符号溢出。
+- `Combatant::addStatus` 对状态层数使用宽整数中间值并限制在 `int` 可表示范围，保留力量最低 -3 的既有规则。
+- 新增底层回归用例，覆盖临时/持久护盾、Poison/Strength 状态达到整数上限后的继续叠加，以及力量极端负向叠加。
+- 本轮改动尚未在 Windows/MSVC 执行，需在目标环境编译并运行完整测试。
+
+
+## 2026-12-23：敌人多段攻击上界
+
+- 战斗内核与 CardLibrary 统一限制单个敌人攻击意图最多 100 段，避免异常/恶意内容将一次敌方行动扩展为无界循环及大量事件。
+- `enemies.schema.json` 对普通、阶段二及特殊意图的 `hits` 字段同步设置 `maximum: 100`；运行时仍保留内核和加载器双重校验，防止绕过 Schema 的直接调用。
+- `PartBContentTest` 增加直接内核注入 101 段意图及 JSON 配置 101 段意图的拒绝测试。
+- 本轮改动尚未执行 Windows/MSVC 构建，需在目标环境运行完整测试。
+
+
+## 2026-12-23：卡牌重复伤害次数上界
+
+- 对 `Damage` 效果的 `times` 在 CardLibrary 和 Battle::canResolveCard 两层限制为 1–100，防止自定义卡牌通过超大重复次数造成单次出牌长循环和事件膨胀。
+- 卡牌主定义与变体共用的 `cards.schema.json` 同步设置 `maximum: 100`。
+- 回归测试覆盖内核直接构造 101 次伤害被拒绝、100 次仍可通过，以及 JSON 中 101 次伤害被内容加载器拒绝。
+- 抽牌效果无需同样限制循环次数：Deck 手牌上限为 10，drawCards 在抽牌失败时立即停止；其执行成本已受手牌容量约束。
+- 本轮代码尚未在 Windows/MSVC 环境编译运行，需执行完整 B 测试及 A/B/C/D 回归。
+
+
+## 2026-12-25：存档检查点结构边界
+
+- `validCheckpoint` 现在拒绝初始节点（节点 0）作为可恢复存档，要求检查点至少包含起点和一个已访问节点；这与 `RunState::checkpoint()` 的实际保存条件保持一致。
+- 增加角色 ID、显式牌组/遗物 ID 和奖励出现记录键的非空及长度检查；显式牌组仍要求至少 5 张，奖励出现次数必须为 1–2，拒绝无意义的 0 计数。
+- `test_save_rest` 新增恢复和写盘双路径负向用例，并检查拒绝无效快照不会污染当前运行状态或覆盖已有存档。
+- 本轮尚未执行 Windows/MSVC 构建和测试，需在目标环境运行 `S1–S9`、`PartBContentTest` 及 A/B/C/D 回归。
+
+
+## 2026-12-25：存档格式版本与路径规模边界
+
+- JSON 解码现在要求显式提供 `version` 字段；缺失或类型错误返回 `Corrupt`，未知版本仍返回 `Incompatible`，避免把无版本文档静默解释为当前格式。
+- 检查点路径长度不得超过生成地图的节点总数，避免对不可能成立的超长路径进行无效遍历。
+- 新增缺失版本字段和超长内存路径的回归测试，覆盖 `load`、`restore` 与 `save` 的拒绝行为，并检查活动状态及原存档保持不变。
+- 尚未执行 Windows/MSVC 构建或测试。
+
+
+## 2026-12-25：后续代码审查、UI/存档修复与基线同步
+
+- 在 `CharacterSelectScene` 中将角色预览、起始牌组示例卡改为读取正式内容目录；在 `RewardScene` 中补充地图切换失败后的重试路径，避免重复结算奖励。
+- 修复新局启动前未清理旧存档槽的边界：清理失败时不进入新局，并允许用户重试。
+- 补充存档结构边界与联机多段攻击上限测试；这些新增测试尚未在本轮 Windows/MSVC 环境执行。
+- 将 `main` 合并进 `dev-partB`，同步 PR #33、#35 的已合入变更；双父提交为 `36fcd222e0109f597233373e26de83d41072e677`。合并过程中保留 `CardLibrary.cpp/.h` 工程登记，并纳入 PR #35 的输出目录工作目录设置。
+- 当前分支随后继续更新文档；本轮没有最新 head 的 Actions 运行记录，也没有 Windows/MSVC、完整 Cocos Win32 或前台视觉测试证据。以上改动均为“已提交、待当前 head 复测”，不得标记 PASS。
+
+
+## 2026-12-25：存档卡牌所属卡池校验
+
+- ChatGPT 辅助审查存档恢复与战斗初始化边界，发现存档只验证卡牌 ID 存在，未验证专属卡是否属于当前角色。
+- 在 `RunState::restore` 与 `BattleGameData::beginBattle` 增加通用/当前角色卡池归属检查，并补充跨角色专属卡存档和直接战斗初始化负向测试。
+- 仅完成源码和测试提交；本轮未执行 Windows/MSVC 或完整 A/B/C/D 测试，结果待复测。
+
+
+## 2026-12-25：内容目录提供器生命周期修复
+
+- 修复多个 `CardLibrary` 实例交错销毁时可能恢复已销毁目录上下文的问题。
+- 全局提供器现在按仍存活的活动目录集合恢复；新增非栈顶目录先销毁的 `testProviderScoping` 回归检查。
+- 代码已提交，未在本轮 Windows/MSVC 环境执行；不得标记 PASS。
+
+
+## 2026-12-25：B 模块独立 Windows 测试入口
+
+- 新增 `run_b_tests.cmd`，统一处理 MSVC 编译器检测、Cocos2d-x 3.17.2 RapidJSON 头文件定位、正式内容目录环境变量、独立临时日志和测试退出码。
+- 入口覆盖 `PartBContentTest.cpp`、`DefaultContentSource.cpp` 与 `CardLibrary.cpp` 的独立编译运行。
+- 当前尚未在 Windows/MSVC 环境实际执行；需项目负责人运行脚本并回传构建/运行日志。

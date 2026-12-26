@@ -1,4 +1,5 @@
 #include "Battle.h"
+#include <algorithm>
 #include <cassert>
 #include <iostream>
 
@@ -20,6 +21,18 @@ void next(Battle& b, int p = 0) {
     assert(b.endTurn(p) == PlayCardResult::Success);
     assert(b.resolveEnemyTurn());
 }
+
+struct RelicFixture final : BattleCatalog {
+    RelicDefinition iron, ordinary;
+    const RelicDefinition* findRelic(const std::string& id) const override {
+        if (id == ordinary.id) return &ordinary;
+        if (id == iron.id || std::find(iron.aliases.begin(), iron.aliases.end(), id) != iron.aliases.end())
+            return &iron;
+        return nullptr;
+    }
+    bool loadEnemy(CoreEnemyKind, EnemySlot&) const override { return false; }
+};
+
 int main() {
     const auto strike = makeCard("strike", CardType::Attack, TargetType::Enemy, EffectKind::Damage, 6);
     const auto multi = makeCard("multi", CardType::Attack, TargetType::Enemy, EffectKind::Damage, 4, 2);
@@ -82,9 +95,51 @@ int main() {
         iron.onBattleStart(b,p); assert(p.unit.getBlock()==6);
         assert(b.addPlayer(80,{})); assert(b.addRelic(0,"relic_iron_wall"));
         assert(b.addEnemy(std::make_unique<Combatant>(40))); assert(b.startBattle());
-        // v1.28 literal order: first player turn clears starting temporary shield.
+        // R-1: keep the six opening block through the first personal turn;
+        // it is cleared at the start of the owner's second personal turn.
+        assert(b.getPlayer(0).unit.getBlock()==6);
+        next(b);
         assert(b.getPlayer(0).unit.getBlock()==0);
-        assert(!b.addRelic(0,"star_poker")); std::cout<<"Iron wall literal start order PASS\n";
+        assert(!b.addRelic(0,"star_poker")); std::cout<<"Iron wall first-owner-turn lifecycle PASS\n";
+    }
+    {
+        // Exercise the production JSON-backed DataRelic path, not only the
+        // legacy fallback factory used by isolated A tests.
+        RelicFixture catalog;
+        auto& definition = catalog.iron;
+        definition.id = "relic_iron_wall";
+        definition.name = "Iron Wall";
+        definition.trigger = RelicTrigger::BattleStart;
+        definition.effect = RelicEffectKind::Block;
+        definition.value = 6;
+        definition.aliases = {"iron_wall"};
+        catalog.ordinary.id = "opening_block";
+        catalog.ordinary.value = 3;
+        Battle b;
+        assert(b.addPlayer(80,{}));
+        assert(b.addPlayer(65,{}));
+        assert(b.addRelic(0,"opening_block",&catalog));
+        assert(b.addRelic(0,"iron_wall",&catalog));
+        assert(b.addRelic(1,"iron_wall",&catalog));
+        assert(b.addRelic(1,"opening_block",&catalog));
+        assert(b.addEnemy(std::make_unique<Combatant>(40)));
+        assert(b.startBattle());
+        assert(b.getPlayer(0).unit.getBlock()==6);
+        assert(b.getPlayer(1).unit.getBlock()==9); // Both grants until this owner's turn.
+        // Player 1's first personal turn must not clear player 0's opening shield.
+        assert(b.endTurn(0)==PlayCardResult::Success);
+        assert(b.getPlayer(0).unit.getBlock()==6);
+        assert(b.getPlayer(1).unit.getBlock()==6);
+        // The enemy phase begins after player 1 ends; only player 0's second
+        // personal turn clears player 0's remaining opening shield.
+        assert(b.endTurn(1)==PlayCardResult::Success);
+        assert(b.resolveEnemyTurn());
+        assert(b.getPlayer(0).unit.getBlock()==0);
+        assert(b.getPlayer(1).unit.getBlock()==6);
+        // Player 1's own second personal turn clears its shield independently.
+        assert(b.endTurn(0)==PlayCardResult::Success);
+        assert(b.getPlayer(1).unit.getBlock()==0);
+        std::cout<<"Iron wall data-backed per-player first-turn lifecycle PASS\n";
     }
     {
         Battle b; assert(b.addPlayer(80,{strike})); assert(b.addPlayer(65,{strike}));

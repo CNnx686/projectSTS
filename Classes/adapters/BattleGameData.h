@@ -21,6 +21,7 @@ struct CoreEncounterEnemy {
 class BattleContentSource {
 public:
     virtual ~BattleContentSource() = default;
+    virtual const ::BattleCatalog* battleCatalog() const { return nullptr; }
     virtual std::vector<Character> characters() const = 0;
     virtual std::optional<Card> card(const CardId&) const = 0;
     virtual Pools rewardPools(const std::string&) const = 0;
@@ -29,6 +30,10 @@ public:
         const BattleInput&) const = 0;
     virtual std::optional<std::string> relicName(const std::string&) const {
         return std::nullopt;
+    }
+    virtual std::optional<std::string> canonicalRelicId(const std::string& id) const {
+        if (id.empty()) return std::nullopt;
+        return id;
     }
 };
 
@@ -40,11 +45,15 @@ public:
         if (!source_) throw std::invalid_argument("Missing content source");
     }
 
+    std::shared_ptr<const BattleContentSource> battleContent() const override { return source_; }
     std::vector<Character> characters() const override { return source_->characters(); }
     std::optional<Card> card(const CardId& id) const override { return source_->card(id); }
     Pools rewardPools(const std::string& id) const override { return source_->rewardPools(id); }
     std::optional<std::string> relicName(const std::string& id) const override {
         return source_->relicName(id);
+    }
+    std::optional<std::string> canonicalRelicId(const std::string& id) const override {
+        return source_->canonicalRelicId(id);
     }
 
     Result beginBattle(const BattleInput& in) override {
@@ -75,6 +84,7 @@ public:
                 const auto c = source_->coreCard(id);
                 const auto display = source_->card(id);
                 if (!c || !display || c->id != id || display->id != id ||
+                    (display->pool != "common" && display->pool != it->id) ||
                     c->cost != display->cost || !supported(*c) ||
                     !sameTypeAndTarget(*c, *display))
                     return {Error::BadCard, "卡牌不存在、显示与结算不一致或效果暂不支持：" + id};
@@ -88,19 +98,24 @@ public:
             auto candidate = std::make_unique<::Battle>(in.seed);
             if (!candidate->addPlayer(it->maxHp, in.hp, cards))
                 return {Error::BadCharacter, "无法创建玩家"};
-            // GameData::Character 尚无概率字段；暂按交接文档的角色 ID 配置。
-            if ((it->id == "lyanli" || it->id == "lainly") && !candidate->configureChainCast(0, 0.6, 3))
+            // Chain behavior comes from characters.json instead of a character-ID branch.
+            const double chainChance = it->chainConfigured ? it->chainChance :
+                (it->id == "lainly" ? 0.6 : it->chainChance);
+            const int maxChain = it->chainConfigured ? it->maxChain :
+                (it->id == "lainly" ? 3 : it->maxChain);
+            if (chainChance > 0.0 &&
+                !candidate->configureChainCast(0, chainChance, maxChain))
                 return {Error::BadCharacter, "无法配置连锁施法"};
             // 以冒险传入的当前遗物列表为准，不重复添加角色初始遗物。
             for (const auto& id : in.relics)
-                if (!candidate->addRelic(0, id))
+                if (!candidate->addRelic(0, id, source_->battleCatalog()))
                     return {Error::BadResult, "未知或重复遗物：" + id};
             std::vector<std::string> names;
             for (const auto& e : *enemies) {
                 const bool added = e.kind == ::CoreEnemyKind::Generic
                     ? (e.maxHp > 0 && !e.pattern.empty() &&
                        candidate->addEnemy(std::make_unique<::Combatant>(e.maxHp), e.pattern))
-                    : (e.pattern.empty() && candidate->addRuleEnemy(e.kind, e.maxHp));
+                    : (e.pattern.empty() && candidate->addRuleEnemy(e.kind, e.maxHp, false, source_->battleCatalog()));
                 if (!added)
                     return {Error::BadResult, "敌人配置非法"};
                 names.push_back(e.name);
@@ -279,7 +294,8 @@ private:
         return a.battleId == b.battleId && a.nodeId == b.nodeId && a.kind == b.kind &&
             a.hp == b.hp && a.deck == b.deck && a.relics == b.relics && a.seed == b.seed &&
             x.id == y.id && x.name == y.name && x.text == y.text &&
-            x.maxHp == y.maxHp && x.energy == y.energy && x.deck == y.deck && x.relics == y.relics;
+            x.maxHp == y.maxHp && x.energy == y.energy && x.deck == y.deck && x.relics == y.relics &&
+            x.chainChance == y.chainChance && x.maxChain == y.maxChain && x.chainConfigured == y.chainConfigured;
     }
     static bool sameTypeAndTarget(const ::Card& a, const Card& b) {
         const bool type = (a.type == ::CardType::Attack && b.type == Type::Attack) ||

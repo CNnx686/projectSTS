@@ -1,159 +1,199 @@
-﻿#include "DefaultContentSource.h"
+#include "DefaultContentSource.h"
 #include "BattleGameData.h"
+#include "content/CardLibrary.h"
 
-#include <array>
-#include <random>
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <stdexcept>
+#include <system_error>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#endif
 
 namespace sts {
 namespace {
-using Effect = ::EffectKind;
+namespace fs = std::filesystem;
+std::string utf8Path(const fs::path& path) { return path.u8string(); }
+bool hasCatalogFiles(const fs::path& directory) {
+    static const char* names[] = {"cards.json","cards.schema.json","characters.json","characters.schema.json",
+        "enemies.json","enemies.schema.json","relics.json","relics.schema.json"};
+    std::error_code ec;
+    for (const char* name : names) {
+        ec.clear();
+        if (!fs::is_regular_file(directory / name, ec) || ec) return false;
+    }
+    return true;
+}
+} // namespace
+
+std::string defaultContentDirectory() {
+    std::vector<fs::path> candidates;
+#ifdef _MSC_VER
+    char* value = nullptr;
+    if (_dupenv_s(&value, nullptr, "PROJECTSTS_CONTENT_DIR") != 0)
+        throw std::runtime_error("Cannot read PROJECTSTS_CONTENT_DIR");
+    std::unique_ptr<char, decltype(&std::free)> configured(value, &std::free);
+    if (value && *value) return value;
+#else
+    if (const char* configured = std::getenv("PROJECTSTS_CONTENT_DIR"))
+        if (*configured) return configured;
+#endif
+#ifdef _WIN32
+    std::vector<wchar_t> executable(32768, wchar_t());
+    const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
+    if (length > 0 && length < executable.size()) {
+        fs::path cursor = fs::path(std::wstring(executable.data(), length)).parent_path();
+        for (int depth = 0; depth < 5 && !cursor.empty(); ++depth) {
+            candidates.push_back(cursor / L"Resources");
+            const fs::path parent = cursor.parent_path();
+            if (parent == cursor) break;
+            cursor = parent;
+        }
+    }
+#endif
+    std::error_code ec;
+    fs::path cursor = fs::current_path(ec);
+    if (!ec) for (int depth = 0; depth < 5 && !cursor.empty(); ++depth) {
+        candidates.push_back(cursor / "Resources");
+        const fs::path parent = cursor.parent_path();
+        if (parent == cursor) break;
+        cursor = parent;
+    }
+    for (const auto& candidate : candidates)
+        if (hasCatalogFiles(candidate)) return utf8Path(candidate);
+    return candidates.empty() ? std::string("Resources") : utf8Path(candidates.front());
+}
+
+namespace {
 using Enemy = ::CoreEnemyKind;
 using Encounter = std::vector<CoreEncounterEnemy>;
 
-struct Definition {
-    Card display;
-    std::vector<::CardEffect> effects;
-};
-
-::CardEffect effect(Effect kind, int value, int times = 1) {
-    return {kind, value, times, StatusType::Strength, {}, 0};
+Type displayType(CardType type) {
+    switch (type) {
+    case CardType::Attack: return Type::Attack;
+    case CardType::Skill: return Type::Skill;
+    case CardType::Power: return Type::Power;
+    }
+    return Type::Skill;
 }
-::CardEffect status(StatusType type, int amount) {
-    return {Effect::ApplyStatus, amount, 1, type, {}, 0};
+Target displayTarget(TargetType target) {
+    switch (target) {
+    case TargetType::Enemy: return Target::Enemy;
+    case TargetType::Self: return Target::Self;
+    case TargetType::AllEnemies: return Target::AllEnemies;
+    case TargetType::None: return Target::None;
+    }
+    return Target::None;
 }
-::CardEffect power(const char* id, int value) {
-    return {Effect::AddPower, value, 1, StatusType::Strength, id, 0};
-}
-
-// v1.28 section 17: 13 common + 3 warrior + 4 gambler designs.
-// The 4-block starting/reward variant replaces defend for Lainly only.
-const std::array<Definition, 21> cards{{
-    {{"strike", u8"打击", u8"造成 6 点伤害", 1, Type::Attack, Target::Enemy},
-        {effect(Effect::Damage, 6)}},
-    {{"heavy_slash", u8"重斩", u8"造成 12 点伤害", 2, Type::Attack, Target::Enemy},
-        {effect(Effect::Damage, 12)}},
-    {{"double_hit", u8"连击", u8"造成 4 点伤害，共 2 段", 1, Type::Attack, Target::Enemy},
-        {effect(Effect::Damage, 4, 2)}},
-    {{"armor_break", u8"破甲击", u8"造成 5 点伤害并施加 2 层脆弱", 1, Type::Attack, Target::Enemy},
-        {effect(Effect::Damage, 5), status(StatusType::Vulnerable, 2)}},
-    {{"poison_blade", u8"毒刃", u8"造成 4 点伤害并施加 3 层中毒", 1, Type::Attack, Target::Enemy},
-        {effect(Effect::Damage, 4), effect(Effect::Poison, 3)}},
-    {{"defend", u8"防御", u8"获得 5 点临时护盾", 1, Type::Skill, Target::Self},
-        {effect(Effect::Block, 5)}},
-    {{"lainly_defend", u8"防御", u8"获得 4 点临时护盾，可连锁", 1, Type::Skill, Target::Self},
-        {effect(Effect::Block, 4)}},
-    {{"iron_wall", u8"铁壁", u8"获得 12 点临时护盾", 2, Type::Skill, Target::Self},
-        {effect(Effect::Block, 12)}},
-    {{"insight", u8"洞察", u8"抽 2 张牌", 1, Type::Skill, Target::Self},
-        {effect(Effect::Draw, 2)}},
-    {{"weaken", u8"削弱", u8"施加 2 层虚弱", 1, Type::Skill, Target::Enemy},
-        {status(StatusType::Weak, 2)}},
-    {{"corrode", u8"腐蚀", u8"施加 4 层中毒", 1, Type::Skill, Target::Enemy},
-        {effect(Effect::Poison, 4)}},
-    {{"metallicize", u8"金属化", u8"回合结束获得 3 点护盾", 1, Type::Power, Target::Self},
-        {power("metallicize", 3)}},
-    {{"blood_rage", u8"血怒", u8"回合开始获得 2 点力量", 1, Type::Power, Target::Self},
-        {power("blood_rage", 2)}},
-    {{"thousand_blades", u8"千刃", u8"每次出牌对随机敌人造成 1 点伤害", 2, Type::Power, Target::Self},
-        {power("thousand_blades", 1)}},
-    {{"battle_spirit", u8"战意", u8"获得 1 点力量", 0, Type::Skill, Target::Self, "hayek"},
-        {status(StatusType::Strength, 1)}},
-    {{"break_guard", u8"破防", u8"施加 1 层脆弱", 0, Type::Skill, Target::Enemy, "hayek"},
-        {status(StatusType::Vulnerable, 1)}},
-    {{"execute", u8"处决", u8"造成 24 点伤害，目标生命低于 30% 时改为 36 点", 3, Type::Attack, Target::Enemy, "hayek"},
-        {{Effect::ExecuteDamage, 24, 1, StatusType::Strength, {}, 36}}},
-    {{"light_strike", u8"轻击", u8"造成 2 点伤害，随机追加 0–2 点", 0, Type::Attack, Target::Enemy, "lainly"},
-        {effect(Effect::Damage, 2), effect(Effect::DamageRandom, 2)}},
-    {{"spark", u8"星火", u8"造成 2 点伤害，随机追加 0–3 点，可连锁", 1, Type::Skill, Target::Enemy, "lainly"},
-        {effect(Effect::Damage, 2), effect(Effect::DamageRandom, 3)}},
-    {{"chain_boost", u8"连锁强化", u8"本场连锁概率从 60% 提升至 80%", 1, Type::Power, Target::Self, "lainly"},
-        {power("chain_boost", 80)}},
-    {{"all_in", u8"赌命", u8"造成 3 点伤害，随机追加 0–15 点", 2, Type::Attack, Target::Enemy, "lainly"},
-        {effect(Effect::Damage, 3), effect(Effect::DamageRandom, 15)}}
-}};
-
-const Definition* findCard(const CardId& id) {
-    for (const auto& entry : cards)
-        if (entry.display.id == id) return &entry;
-    return nullptr;
+Card displayCard(const content::CardDefinition& definition) {
+    const ::Card& card = definition.card;
+    return Card{card.id, card.name, definition.description, card.cost,
+                displayType(card.type), displayTarget(card.target), definition.pool};
 }
 
 class DefaultContentSource final : public BattleContentSource {
 public:
+    explicit DefaultContentSource(const std::string& directory) {
+        std::string error;
+        if (!library_.loadDirectory(directory, error))
+            throw std::invalid_argument("Content loading failed: " + error);
+    }
+    const ::BattleCatalog* battleCatalog() const override { return &library_; }
+
     std::vector<Character> characters() const override {
-        return {
-            {"hayek", u8"战士·哈耶克", u8"用战意与破防强化首次攻击", 80, 3,
-             {"strike", "strike", "strike", "strike", "defend", "defend", "defend",
-              "battle_spirit", "break_guard", "heavy_slash"}, {"veteran_gloves"}},
-            {"lainly", u8"赌徒·莱恩利", u8"技能有 60% 概率连锁，最多追加 3 次", 65, 3,
-             {"light_strike", "light_strike", "light_strike", "lainly_defend", "lainly_defend",
-              "lainly_defend", "spark", "spark", "spark"}, {"star_poker"}}
-        };
-    }
-    std::optional<Card> card(const CardId& id) const override {
-        if (const auto* def = findCard(id)) return def->display;
-        return std::nullopt;
-    }
-    std::optional<::Card> coreCard(const CardId& id) const override {
-        const auto* def = findCard(id);
-        if (!def) return std::nullopt;
-        const auto& c = def->display;
-        ::Card result{c.id, c.name, c.cost, CardType::Skill, TargetType::None, def->effects};
-        switch (c.type) {
-        case Type::Attack: result.type = CardType::Attack; break;
-        case Type::Skill: result.type = CardType::Skill; break;
-        case Type::Power: result.type = CardType::Power; break;
-        }
-        switch (c.target) {
-        case Target::Enemy: result.target = TargetType::Enemy; break;
-        case Target::Self: result.target = TargetType::Self; break;
-        case Target::AllEnemies: result.target = TargetType::AllEnemies; break;
-        case Target::None: result.target = TargetType::None; break;
+        std::vector<Character> result;
+        for (const auto& source : library_.characters()) {
+            Character character;
+            character.id = source.id;
+            character.name = source.name;
+            character.text = source.description;
+            character.maxHp = source.maxHp;
+            character.energy = source.energy;
+            character.deck = source.initialDeck;
+            character.relics = source.relics;
+            character.chainChance = source.chainChance;
+            character.maxChain = source.maxChain;
+            character.chainConfigured = true;
+            result.push_back(std::move(character));
         }
         return result;
     }
+
+    std::optional<Card> card(const CardId& id) const override {
+        const auto* definition = library_.findCard(id);
+        return definition ? std::optional<Card>(displayCard(*definition)) : std::nullopt;
+    }
+
+    std::optional<::Card> coreCard(const CardId& id) const override {
+        const auto* definition = library_.findCard(id);
+        return definition ? std::optional<::Card>(definition->card) : std::nullopt;
+    }
+
     Pools rewardPools(const std::string& character) const override {
         Pools pools;
-        if (character != "hayek" && character != "lainly") return pools;
-        for (const auto& entry : cards) {
-            const auto& c = entry.display;
-            if (c.pool == character) pools.exclusive.push_back(c.id);
-            if (c.pool != "common") continue;
-            if (character == "lainly" ? c.id == "strike" || c.id == "defend" : c.id == "lainly_defend")
-                continue;
-            pools.common.push_back(c.id);
-        }
+        const auto* definition = library_.findCharacter(character);
+        if (!definition) return pools;
+        const auto excluded = [&](const std::string& id) {
+            const auto& exclusions = definition->rewardExclusions;
+            return std::find(exclusions.begin(), exclusions.end(), id) != exclusions.end();
+        };
+        const auto append = [&](const content::CardDefinition& card) {
+            if (card.pool == character) {
+                pools.exclusive.push_back(card.card.id);
+                return;
+            }
+            if (card.pool != "common" || excluded(card.card.id)) return;
+            pools.common.push_back(card.card.id);
+        };
+        for (const auto& entry : library_.cards()) append(entry);
+        for (const auto& entry : library_.variants()) append(entry);
         return pools;
     }
+
     std::optional<Encounter> encounter(const BattleInput& in) const override {
-        // Empty patterns delegate intent cycles, HP rolls and co-op scaling to A.
-        const CoreEncounterEnemy slime{u8"史莱姆", 0, {}, Enemy::Slime};
-        const CoreEncounterEnemy mage{u8"骷髅法师", 24, {}, Enemy::SkeletonMage};
-        const CoreEncounterEnemy beast{u8"岩甲兽", 40, {}, Enemy::RockBeast};
-        if (in.kind == NodeKind::Boss) return Encounter{{u8"守门者", 120, {}, Enemy::Gatekeeper}};
+        const auto slime = configuredEnemy(Enemy::Slime);
+        const auto mage = configuredEnemy(Enemy::SkeletonMage);
+        const auto beast = configuredEnemy(Enemy::RockBeast);
+        if (in.kind == NodeKind::Boss) return Encounter{{configuredEnemy(Enemy::Gatekeeper)}};
         if (in.kind == NodeKind::Elite) return Encounter{beast, slime};
         if (in.kind != NodeKind::Fight) return std::nullopt;
-        // MapGenerator assigns five nodes per row. A standalone room uses node 0.
         const bool first = (std::mt19937(in.seed)() & 1u) == 0;
         if (in.nodeId <= 10) return first ? Encounter{slime, slime} : Encounter{mage};
         return first ? Encounter{mage, slime} : Encounter{beast};
     }
+
     std::optional<std::string> relicName(const std::string& id) const override {
-        if (id == "veteran_gloves") return u8"老练手套";
-        if (id == "star_poker") return u8"星空扑克牌";
-        if (id == "iron_wall" || id == "relic_iron_wall") return u8"铁壁";
-        if (id == "poison_coating" || id == "relic_poison") return u8"淬毒";
-        if (id == "embers" || id == "relic_ember") return u8"余烬";
-        return std::nullopt;
+        const auto* definition = library_.findRelic(id);
+        return definition ? std::optional<std::string>(definition->name) : std::nullopt;
     }
+    std::optional<std::string> canonicalRelicId(const std::string& id) const override {
+        return library_.canonicalRelicId(id);
+    }
+
+private:
+    CoreEncounterEnemy configuredEnemy(Enemy kind) const {
+        const auto* definition = library_.findEnemy(kind);
+        if (!definition) throw std::invalid_argument("Missing enemy in content catalog");
+        // A ranged HP value must be resolved by Battle's seeded RNG, not here.
+        const int hp = definition->maxHpMax > definition->maxHp ? 0 : definition->maxHp;
+        return CoreEncounterEnemy{definition->name, hp, {}, definition->kind};
+    }
+
+    content::CardLibrary library_;
 };
 } // namespace
 
 std::shared_ptr<const BattleContentSource> makeDefaultContentSource() {
-    static const auto source = std::make_shared<const DefaultContentSource>();
-    return source;
+    // Resolve on each request so a changed or incomplete override cannot reuse a stale catalog.
+    return makeContentSource(defaultContentDirectory());
 }
-
+std::shared_ptr<const BattleContentSource> makeContentSource(const std::string& directory) {
+    return std::make_shared<const DefaultContentSource>(directory);
+}
 std::shared_ptr<GameData> makeBattleGameData() {
     return std::make_shared<BattleGameData>(makeDefaultContentSource());
 }

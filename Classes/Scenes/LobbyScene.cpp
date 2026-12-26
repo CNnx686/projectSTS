@@ -42,7 +42,16 @@ bool LobbyScene::init(std::shared_ptr<Room> room)
     {
         return false;
     }
-    room_ = room ? std::move(room) : std::make_shared<Room>(sts::makeBattleGameData());
+    try
+    {
+        room_ = room ? std::move(room) : std::make_shared<Room>(sts::makeBattleGameData());
+        if (!room_->catalog) throw std::invalid_argument("Missing lobby catalog");
+    }
+    catch (const std::exception& error)
+    {
+        MenuUI::showContentError(*this, u8"无法加载联机内容", error.what());
+        return true;
+    }
 
     MenuUI::addBackground(*this);
     const auto center = MenuUI::center();
@@ -210,6 +219,7 @@ void LobbyScene::update(float)
 
 void LobbyScene::showResult(bool won)
 {
+    if (!feedback_) return; // A load error already has its own return control.
     feedback_->setString(won ? u8"合作战斗胜利，可以重新准备。" : u8"合作战斗失败，可以重新准备。");
 }
 
@@ -241,7 +251,7 @@ void LobbyScene::leaveWithMessage(Scene& scene, std::shared_ptr<Room> room, cons
 
 void LobbyScene::openBattle(const std::vector<sts::net::CoopNotice>& notices)
 {
-    if (auto scene = BattleScene::createCoopScene(room_, notices))
+    if (auto scene = MenuUI::prepareScene([&] { return BattleScene::createCoopScene(room_, notices); }))
     {
         transitioning_ = true;
         Director::getInstance()->replaceScene(scene);

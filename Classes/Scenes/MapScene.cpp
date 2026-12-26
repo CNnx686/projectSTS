@@ -47,14 +47,13 @@ const char* nodeName(sts::NodeKind type)
 
 MapScene* MapScene::createScene(std::shared_ptr<AdventureSession> session, std::string message)
 {
-    auto scene = new MapScene();
+    auto scene = std::make_unique<MapScene>();
     if (!scene->init(std::move(session), std::move(message)))
     {
-        delete scene;
         return nullptr;
     }
     scene->autorelease();
-    return scene;
+    return scene.release();
 }
 
 bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string message)
@@ -145,10 +144,19 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string messa
         message = u8"冒险结束。";
     }
     feedback_ = MenuUI::addLabel(*this, message, 17.f, center + Vec2(0.f, -256.f));
+    feedback_->setDimensions(1040.f, 34.f);
+    feedback_->setOverflow(Label::Overflow::SHRINK);
+    feedback_->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
     auto back = MenuUI::addButton(*this, u8"返回主菜单", center + Vec2(-412.f, -304.f));
     back->setContentSize({180.f, 44.f});
     back->setTitleFontSize(18);
-    back->addClickEventListener([](Ref*) { Director::getInstance()->popScene(); });
+    back->addClickEventListener([this](Ref*) {
+        if (!opening_ && !overlay_ && Director::getInstance()->getRunningScene() == this)
+        {
+            opening_ = true;
+            Director::getInstance()->popScene();
+        }
+    });
 
     retry_ = MenuUI::addButton(*this, u8"重试进入节点", center + Vec2(0.f, -304.f));
     retry_->setVisible(run.phase() == sts::Phase::Battle || run.phase() == sts::Phase::Rest
@@ -216,28 +224,44 @@ void MapScene::openNode()
     {
         return;
     }
-    switch (session_->run.phase())
+    try
     {
-    case sts::Phase::Battle:
-        openBattle();
-        break;
-    case sts::Phase::Rest:
-        if (auto rest = RestScene::createScene(session_))
+        switch (session_->run.phase())
         {
-            opening_ = true;
-            Director::getInstance()->replaceScene(rest);
+        case sts::Phase::Battle:
+            openBattle();
+            break;
+        case sts::Phase::Rest:
+            if (auto rest = RestScene::createScene(session_))
+            {
+                opening_ = true;
+                Director::getInstance()->replaceScene(rest);
+            }
+            else
+            {
+                feedback_->setString(u8"无法打开篝火。");
+                retry_->setVisible(true);
+            }
+            break;
+        case sts::Phase::Chest:
+            showChest();
+            break;
+        default:
+            break;
         }
-        else
+    }
+    catch (...)
+    {
+        // enterNode already succeeded. Retry that phase without advancing again.
+        if (overlay_)
         {
-            feedback_->setString(u8"无法打开篝火。");
-            retry_->setVisible(true);
+            overlay_->removeFromParent();
+            overlay_ = nullptr;
         }
-        break;
-    case sts::Phase::Chest:
-        showChest();
-        break;
-    default:
-        break;
+        chestFeedback_ = nullptr;
+        opening_ = false;
+        retry_->setVisible(true);
+        feedback_->setString(u8"无法打开当前节点，请重试或返回主菜单。");
     }
 }
 
@@ -253,7 +277,8 @@ void MapScene::openBattle()
     const auto input = session_->run.battleInput();
     if (!input)
     {
-        feedback_->setString(u8"暂无可进入的战斗。");
+        feedback_->setString(u8"暂无可进入的战斗，请重试或返回主菜单。");
+        retry_->setVisible(true);
         opening_ = false;
         return;
     }
@@ -280,7 +305,9 @@ void MapScene::openBattle()
         Scene* next = nullptr;
         switch (session->run.phase())
         {
-        case sts::Phase::Reward: next = RewardScene::createScene(session); break;
+        case sts::Phase::Reward:
+            next = MenuUI::prepareScene([session] { return RewardScene::createScene(session); });
+            break;
         case sts::Phase::Won:
         case sts::Phase::Lost:
         {
@@ -302,9 +329,11 @@ void MapScene::openBattle()
             {
                 summary.relics.push_back(session->data->relicName(relic).value_or(relic));
             }
-            next = ResultScene::createScene(summary, [session] {
-                return session->clearOwnedSave() ?
-                    std::string{} : std::string(u8"无法清除已结束对局的存档，请重试。");
+            next = MenuUI::prepareScene([&summary, session] {
+                return ResultScene::createScene(summary, [session] {
+                    return session->clearOwnedSave() ?
+                        std::string{} : std::string(u8"无法清除已结束对局的存档，请重试。");
+                });
             });
             break;
         }
@@ -387,7 +416,7 @@ void MapScene::resolveChest(const sts::ChestOffer& offer, bool claim)
             std::string(u8"已离开宝箱。");
         session_->saveCheckpoint();
     }
-    if (auto map = MapScene::createScene(session_, chestResult_))
+    if (auto map = MenuUI::prepareScene([this] { return MapScene::createScene(session_, chestResult_); }))
     {
         opening_ = true;
         Director::getInstance()->replaceScene(map);

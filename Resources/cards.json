@@ -1,0 +1,261 @@
+{
+  "cards": [
+    {
+      "id": "strike",
+      "name": "打击",
+      "description": "造成 6 点伤害",
+      "cost": 1,
+      "type": "attack",
+      "target": "enemy",
+      "pool": "common",
+      "effects": [
+        { "kind": "damage", "value": 6 }
+      ]
+    },
+    {
+      "id": "heavy_slash",
+      "name": "重斩",
+      "description": "造成 12 点伤害",
+      "cost": 2,
+      "type": "attack",
+      "target": "enemy",
+      "pool": "common",
+      "effects": [
+        { "kind": "damage", "value": 12 }
+      ]
+    },
+    {
+      "id": "double_hit",
+      "name": "连击",
+      "description": "造成 4 点伤害，共 2 段",
+      "cost": 1,
+      "type": "attack",
+      "target": "enemy",
+      "pool": "common",
+      "effects": [
+        { "kind": "damage", "value": 4, "times": 2 }
+      ]
+    },
+    {
+      "id": "armor_break",
+      "name": "破甲击",
+      "description": "造成 5 点伤害并施加 2 层脆弱",
+      "cost": 1,
+      "type": "attack",
+      "target": "enemy",
+      "pool": "common",
+      "effects": [
+        { "kind": "damage", "value": 5 },
+        { "kind": "apply_status", "value": 2, "status": "vulnerable" }
+      ]
+    },
+    {
+      "id": "poison_blade",
+      "name": "毒刃",
+      "description": "造成 4 点伤害并施加 3 层中毒",
+      "cost": 1,
+      "type": "attack",
+      "target": "enemy",
+      "pool": "common",
+      "effects": [
+        { "kind": "damage", "value": 4 },
+        { "kind": "poison", "value": 3 }
+      ]
+    },
+    {
+      "id": "defend",
+      "name": "防御",
+      "description": "获得 5 点临时护盾",
+      "cost": 1,
+      "type": "skill",
+      "target": "self",
+      "pool": "common",
+      "effects": [
+        { "kind": "block", "value": 5 }
+      ]
+    },
+    {
+      "id": "iron_wall",
+      "name": "铁壁",
+      "description": "获得 12 点临时护盾",
+      "cost": 2,
+      "type": "skill",
+      "target": "self",
+      "pool": "common",
+      "effects": [
+        { "kind": "block", "value": 12 }
+      ]
+    },
+    {
+      "id": "insight",
+      "name": "洞察",
+      "description": "抽 2 张牌",
+      "cost": 1,
+      "type": "skill",
+      "target": "self",
+      "pool": "common",
+      "effects": [
+        { "kind": "draw", "value": 2 }
+      ]
+    },
+    {
+      "id": "weaken",
+      "name": "削弱",
+      "description": "施加 2 层虚弱",
+      "cost": 1,
+      "type": "skill",
+      "target": "enemy",
+      "pool": "common",
+      "effects": [
+        { "kind": "apply_status", "value": 2, "status": "weak" }
+      ]
+    },
+    {
+      "id": "corrode",
+      "name": "腐蚀",
+      "description": "施加 4 层中毒",
+      "cost": 1,
+      "type": "skill",
+      "target": "enemy",
+      "pool": "common",
+      "effects": [
+        { "kind": "poison", "value": 4 }
+      ]
+    },
+    {
+      "id": "metallicize",
+      "name": "金属化",
+      "description": "回合结束获得 3 点护盾",
+      "cost": 1,
+      "type": "power",
+      "target": "self",
+      "pool": "common",
+      "effects": [
+        { "kind": "add_power", "value": 3, "powerId": "metallicize" }
+      ]
+    },
+    {
+      "id": "blood_rage",
+      "name": "血怒",
+      "description": "回合开始获得 2 点力量",
+      "cost": 1,
+      "type": "power",
+      "target": "self",
+      "pool": "common",
+      "effects": [
+        { "kind": "add_power", "value": 2, "powerId": "blood_rage" }
+      ]
+    },
+    {
+      "id": "thousand_blades",
+      "name": "千刃",
+      "description": "每次出牌对随机敌人造成 1 点伤害",
+      "cost": 2,
+      "type": "power",
+      "target": "self",
+      "pool": "common",
+      "effects": [
+        { "kind": "add_power", "value": 1, "powerId": "thousand_blades" }
+      ]
+    },
+    {
+      "id": "battle_spirit",
+      "name": "战意",
+      "description": "获得 1 点力量",
+      "cost": 0,
+      "type": "skill",
+      "target": "self",
+      "pool": "hayek",
+      "effects": [
+        { "kind": "apply_status", "value": 1, "status": "strength" }
+      ]
+    },
+    {
+      "id": "break_guard",
+      "name": "破防",
+      "description": "施加 1 层脆弱",
+      "cost": 0,
+      "type": "skill",
+      "target": "enemy",
+      "pool": "hayek",
+      "effects": [
+        { "kind": "apply_status", "value": 1, "status": "vulnerable" }
+      ]
+    },
+    {
+      "id": "execute",
+      "name": "处决",
+      "description": "造成 24 点伤害，目标生命低于 30% 时改为 36 点",
+      "cost": 3,
+      "type": "attack",
+      "target": "enemy",
+      "pool": "hayek",
+      "effects": [
+        { "kind": "execute_damage", "value": 24, "lowHpDamage": 36 }
+      ]
+    },
+    {
+      "id": "light_strike",
+      "name": "轻击",
+      "description": "造成 2 点伤害，随机追加 0–2 点",
+      "cost": 0,
+      "type": "attack",
+      "target": "enemy",
+      "pool": "lainly",
+      "effects": [
+        { "kind": "damage", "value": 2 },
+        { "kind": "damage_random", "value": 2 }
+      ]
+    },
+    {
+      "id": "spark",
+      "name": "星火",
+      "description": "造成 2 点伤害，随机追加 0–3 点，可连锁",
+      "cost": 1,
+      "type": "skill",
+      "target": "enemy",
+      "pool": "lainly",
+      "effects": [
+        { "kind": "damage", "value": 2 },
+        { "kind": "damage_random", "value": 3 }
+      ]
+    },
+    {
+      "id": "chain_boost",
+      "name": "连锁强化",
+      "description": "本场连锁概率从 60% 提升至 80%",
+      "cost": 1,
+      "type": "power",
+      "target": "self",
+      "pool": "lainly",
+      "effects": [
+        { "kind": "add_power", "value": 80, "powerId": "chain_boost" }
+      ]
+    },
+    {
+      "id": "all_in",
+      "name": "赌命",
+      "description": "造成 3 点伤害，随机追加 0–15 点",
+      "cost": 2,
+      "type": "attack",
+      "target": "enemy",
+      "pool": "lainly",
+      "effects": [
+        { "kind": "damage", "value": 3 },
+        { "kind": "damage_random", "value": 15 }
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "lainly_defend",
+      "base": "defend",
+      "name": "防御",
+      "description": "获得 4 点临时护盾，可连锁",
+      "pool": "common",
+      "effects": [
+        { "kind": "block", "value": 4 }
+      ]
+    }
+  ]
+}

@@ -50,7 +50,14 @@ void powerAndRelic() {
     assert(b.addEnemy(std::make_unique<Combatant>(100))); assert(b.startBattle());
     assert(count(b,K::RelicTriggered)==1); int index=0; for(auto& c:b.getPlayer(0).deck.getHand()){if(c.card.type==CardType::Power)break;++index;}
     assert(b.playCard(0,index)==PlayCardResult::Success); assert(b.playCard(0,0,0)==PlayCardResult::Success);
-    assert(b.endTurn(0)==PlayCardResult::Success); assert(b.getPlayer(0).unit.getBlock()==3);
+    assert(b.getPlayer(0).unit.getBlock()==6);
+    assert(b.endTurn(0)==PlayCardResult::Success);
+    assert(b.getPlayer(0).unit.getBlock()==9);
+    bool metallicize = false;
+    for (const auto& e : b.getEventLog().entries())
+        if (e.kind == K::Block && e.before == 6 && e.value == 3 && e.after == 9)
+            metallicize = true;
+    assert(metallicize);
     assert(count(b,K::PowerTriggered)==2&&count(b,K::RelicTriggered)==2);
     bool doubled=false;for(auto& e:b.getEventLog().entries())if(e.kind==K::Damage&&e.value==12)doubled=true;assert(doubled);
     std::cout<<"Power and relic trigger events PASS\n";

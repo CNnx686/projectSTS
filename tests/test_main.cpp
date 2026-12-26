@@ -19,9 +19,9 @@
 // - tests/test_runstate_reward.cpp: R1-R8 + R6b + R8b + R8c (characters,
 //   reward composition/cap/backfill/exhaustion, offer guards, MockGameData
 //   contract, cross-battle Stale guard, beginBattle failure retry/idempotency).
-// - tests/test_save_rest.cpp: S1-S7 (SaveManager persistence & corruption
-//   guards, atomic save & retry, Rest heal/remove, Chest relics, Issue #13
-//   cross-run abandonBattle regression, BattleEvent ordered stream & cap).
+// - tests/test_save_rest.cpp: S1-S10 (SaveManager persistence, corruption and
+//   regular-file/symlink guards, atomic save & retry, Rest heal/remove, Chest
+//   relics, Issue #13 cross-run abandonBattle regression, BattleEvent stream).
 // - tests/test_net_coop.cpp: N1-N7 (LAN co-op loopback host/join/ready/start,
 //   ceil(HP*1.8), turn authority & multi-enemy 2+i IDs, independent shields,
 //   death/revive/wipe, injected clock 4999/5000ms timeout, save isolation,

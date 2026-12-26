@@ -20,6 +20,7 @@ public:
     std::vector<sts::Character> characters() const override {
         sts::Character c;
         c.id = gambler ? "lyanli" : "demo"; c.name = "Demo"; c.maxHp = 80; c.energy = 3;
+        c.chainChance = gambler ? 0.6 : 0.0; c.maxChain = gambler ? 3 : 0;
         c.deck = {"strike", "guard"};
         return {c};
     }
@@ -27,7 +28,7 @@ public:
         ::Card c;
         c.id = id; c.name = id; c.cost = 1;
         CardEffect e;
-        if (id == "strike" || id == "heavy" || id == "poison") {
+        if (id == "strike" || id == "heavy" || id == "poison" || id == "foreign") {
             c.type = CardType::Attack; c.target = TargetType::Enemy;
             e.kind = id == "poison" ? EffectKind::Poison : EffectKind::Damage;
             e.value = id == "heavy" ? 30 : id == "poison" ? 3 : 6;
@@ -64,6 +65,7 @@ public:
         view.type = c->type == CardType::Attack ? sts::Type::Attack :
             c->type == CardType::Power ? sts::Type::Power : sts::Type::Skill;
         view.target = c->target == TargetType::Enemy ? sts::Target::Enemy : sts::Target::Self;
+        view.pool = id == "foreign" ? "other_character" : "common";
         return view;
     }
     sts::Pools rewardPools(const std::string&) const override { return {{"strike"}, {"guard"}}; }
@@ -191,6 +193,7 @@ void testBadInput() {
     in.hp=81; assert(g.beginBattle(in).code==Error::BadCharacter);
     in.hp=37; in.deck.push_back("missing"); assert(g.beginBattle(in).code==Error::BadCard);
     in.deck.back()="power"; assert(g.beginBattle(in).code==Error::BadCard);
+    in.deck.back()="foreign"; assert(g.beginBattle(in).code==Error::BadCard);
     in.deck.pop_back(); in.relics={"test_relic"}; assert(g.beginBattle(in).code==Error::BadResult);
     in.relics.clear(); s->validEncounter=false; assert(g.beginBattle(in).code==Error::BadResult);
     assert(g.battleView().revision==0 && !g.outcome());

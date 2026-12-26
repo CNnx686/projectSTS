@@ -15,6 +15,7 @@ public:
         a.deck={"strike","strike","guard","finish"}; a.relics={"veteran_gloves"};
         auto b=a; b.id="small"; b.name=guestName; b.maxHp=5; b.relics.clear();
         auto c=a; c.id="lyanli"; c.maxHp=65; c.relics={"star_poker"};
+        c.chainChance=0.6; c.maxChain=3;
         auto d=c; d.id="lainly"; return {a,b,c,d};
     }
     std::optional<::Card> coreCard(const sts::CardId& id) const override {

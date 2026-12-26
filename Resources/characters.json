@@ -1,0 +1,49 @@
+{
+  "characters": [
+    {
+      "id": "hayek",
+      "name": "战士·哈耶克",
+      "description": "用战意与破防强化首次攻击",
+      "maxHp": 80,
+      "energy": 3,
+      "chainChance": 0.0,
+      "maxChain": 0,
+      "initialDeck": [
+        "strike",
+        "strike",
+        "strike",
+        "strike",
+        "defend",
+        "defend",
+        "defend",
+        "battle_spirit",
+        "break_guard",
+        "heavy_slash"
+      ],
+      "relics": ["veteran_gloves"],
+      "rewardExclusions": ["lainly_defend"]
+    },
+    {
+      "id": "lainly",
+      "name": "赌徒·莱恩利",
+      "description": "技能有 60% 概率连锁，最多追加 3 次",
+      "maxHp": 65,
+      "energy": 3,
+      "chainChance": 0.6,
+      "maxChain": 3,
+      "initialDeck": [
+        "light_strike",
+        "light_strike",
+        "light_strike",
+        "lainly_defend",
+        "lainly_defend",
+        "lainly_defend",
+        "spark",
+        "spark",
+        "spark"
+      ],
+      "relics": ["star_poker"],
+      "rewardExclusions": ["strike", "defend"]
+    }
+  ]
+}

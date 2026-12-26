@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -31,6 +32,11 @@ struct Character {
     int maxHp = 0, energy = 0;
     std::vector<CardId> deck;
     std::vector<std::string> relics;
+    // JSON-configured skill-chain behavior; zero disables chaining.
+    double chainChance = 0.0;
+    int maxChain = 0;
+    // False only for legacy callers that construct Character without chain fields.
+    bool chainConfigured = false;
 };
 
 enum class IntentKind { Attack, Defend, Buff, Debuff, Burrow, Stunned, Unknown };
@@ -89,9 +95,12 @@ struct BattleInput {
 };
 struct BattleResult { std::uint64_t battleId; bool won; int hp; };
 
+class BattleContentSource;
 class GameData {
 public:
     virtual ~GameData() = default;
+    // A room using this adapter must resolve rules from the same directory.
+    virtual std::shared_ptr<const BattleContentSource> battleContent() const { return {}; }
     virtual std::vector<Character> characters() const = 0;
     virtual std::optional<Card> card(const CardId&) const = 0;
     virtual Pools rewardPools(const std::string& characterId) const = 0;
@@ -122,6 +131,11 @@ public:
     }
     // Display name for a catalog ID, or nullopt if the catalog has no entry.
     virtual std::optional<std::string> relicName(const std::string&) const { return std::nullopt; }
+    // Resolve legacy aliases to the stable ID used by saves and run state.
+    virtual std::optional<std::string> canonicalRelicId(const std::string& id) const {
+        if (id.empty()) return std::nullopt;
+        return id;
+    }
 private:
     friend class RunState;
     // Called when the owner allocates an ID, before publishing BattleInput.

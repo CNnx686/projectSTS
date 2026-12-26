@@ -9,7 +9,7 @@ public:
     bool valid=true;
     int enemyCount=1;
     std::string playerId="hayek", strikeId="strike", relicId="veteran_gloves";
-    int enemyHp=24, hits=1;
+    int enemyHp=24, hits=1, damage=8, cardDamage=6;
     CoreEnemyKind enemyKind=CoreEnemyKind::Generic;
     std::vector<sts::Character> characters() const override {
         sts::Character a; a.id=playerId; a.name="Warrior"; a.maxHp=80; a.energy=3;
@@ -22,7 +22,7 @@ public:
         ::Card c; c.id=id; c.name=id; c.cost=1;
         CardEffect e;
         if(id==strikeId || id=="finish") { c.type=CardType::Attack; c.target=TargetType::Enemy;
-            e.kind=EffectKind::Damage; e.value=id==strikeId?6:100; }
+            e.kind=EffectKind::Damage; e.value=id==strikeId?cardDamage:100; }
         else if(id=="guard") { c.type=CardType::Skill; c.target=TargetType::Self; e.kind=EffectKind::Block; e.value=5; }
         else return std::nullopt;
         c.effects={e}; return c;
@@ -38,7 +38,7 @@ public:
     std::optional<std::vector<sts::CoreEncounterEnemy>> encounter(const sts::BattleInput&) const override {
         if(!valid) return std::nullopt;
         if(enemyKind!=CoreEnemyKind::Generic) return std::vector<sts::CoreEncounterEnemy>{{"rule",0,{},enemyKind}};
-        CoreEnemyIntent attack; attack.kind=CoreIntentKind::Attack;attack.damage=8;attack.hits=hits;
+        CoreEnemyIntent attack; attack.kind=CoreIntentKind::Attack;attack.damage=damage;attack.hits=hits;
         return std::vector<sts::CoreEncounterEnemy>(enemyCount, {"enemy",enemyHp,{attack}});
     }
 };
@@ -68,15 +68,26 @@ int main() {
         content->enemyHp = 500001;
         assert(host.beginBattle(input(10)).code == Error::BadResult);
         content->enemyHp = 500000;
-        content->hits = 17;
+        for (int count : {0, 101}) {
+            content->hits = count;
+            assert(host.beginBattle(input(10)).code == Error::BadResult);
+            assert(host.snapshot().battleId == 0);
+        }
+        content->hits = 100;
+        content->damage = 1000001;
         assert(host.beginBattle(input(10)).code == Error::BadResult);
         assert(host.snapshot().battleId == 0);
-        content->hits = 16;
+        content->damage = 1000000;
+        content->cardDamage = 1000001;
+        assert(host.beginBattle(input(10)).code == Error::BadCard);
+        assert(host.snapshot().battleId == 0);
+        content->cardDamage = 1000000;
         content->playerId = content->strikeId = limit;
         assert(host.beginBattle(input(10, limit, "small")).code == Error::Ok);
         const auto result = host.snapshot();
         assert(result.players[0].characterId == limit && find(result.players[0], limit));
-        assert(result.enemies[0].hp == 900000 && result.enemies[0].intent->hits == 16);
+        assert(result.enemies[0].hp == 900000 && result.enemies[0].intent->hits == 100);
+        assert(result.enemies[0].intent->damage == 1000000);
         std::cout << "Required wire IDs, HP and intent limits PASS\n";
     }
     auto source=std::make_shared<CoopContent>();

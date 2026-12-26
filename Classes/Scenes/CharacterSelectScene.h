@@ -20,7 +20,7 @@ private:
     void select(std::size_t index);
     void startRun();
 
-    std::shared_ptr<AdventureSession> session_;
+    std::shared_ptr<sts::GameData> data_;
     std::vector<Choice> choices_;
     std::string selected_;
     cocos2d::ui::Button* start_ = nullptr;

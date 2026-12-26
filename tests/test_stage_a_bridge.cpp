@@ -1954,7 +1954,12 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
         }
         {
             net::CoopEncounter e;
-            e.pattern = {{sts::IntentKind::Attack, 5, 17, 0, 0, {}}};
+            e.pattern = {{sts::IntentKind::Attack, 5, 101, 0, 0, {}}};
+            badEncounters.push_back(e);
+        }
+        {
+            net::CoopEncounter e;
+            e.pattern = {{sts::IntentKind::Attack, 1000001, 1, 0, 0, {}}};
             badEncounters.push_back(e);
         }
         {
@@ -1987,9 +1992,13 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
             CHECK_FALSE(pair.host.snapshot().has_value());
         }
 
-        // Subsequent valid startBattle succeeds cleanly
-        CHECK_EQ(pair.host.startBattle(6011u).code, sts::Error::Ok);
+        // The exact upper bounds must survive a real TCP snapshot round trip.
+        net::CoopEncounter limit;
+        limit.pattern = {{sts::IntentKind::Attack, 1000000, 100, 0, 0, {}}};
+        CHECK_EQ(pair.host.startBattle(6011u, limit).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncSnapshots());
+        CHECK_EQ(pair.guest.snapshot()->enemies.at(0).intent->damage, 1000000);
+        CHECK_EQ(pair.guest.snapshot()->enemies.at(0).intent->hits, 100);
         CHECK_EQ(pair.host.room().phase, net::RoomPhase::Battle);
     }
 }

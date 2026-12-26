@@ -57,6 +57,10 @@ enum class CoreIntentKind
 
 enum class CoreEnemyKind { Generic, RockBeast, SkeletonMage, Slime, Gatekeeper };
 
+// Per-hit base values shared by content validation, battle setup and snapshots.
+inline constexpr int maxBaseDamage = 1'000'000;
+inline constexpr int maxAttackHits = 100;
+
 struct CoreEnemyIntent
 {
     CoreIntentKind kind = CoreIntentKind::Unknown;
@@ -67,6 +71,19 @@ struct CoreEnemyIntent
     StatusType status = StatusType::Strength;
     int strengthCap = 4; // 测试增益的上限，可由内容配置指定
     int shieldLoss = 0; // Debuff: 仅削减临时护盾；Attack 的 stacks 表示附加脆弱
+    // 小于零表示不随机；JSON 可为每项独立指定闭区间。
+    int damageMin = -1, damageMax = -1;
+    int blockMin = -1, blockMax = -1;
+    int stacksMin = -1, stacksMax = -1;
+
+    bool validAttack() const {
+        const bool fixed = damageMin == -1 && damageMax == -1;
+        return damage >= 0 && damage <= maxBaseDamage &&
+            (fixed || (damageMin >= 0 && damageMin <= damage && damage <= damageMax &&
+                       damageMax <= maxBaseDamage)) &&
+            hits >= 1 && hits <= maxAttackHits && shieldLoss == 0 &&
+            (stacks == 0 || (status == StatusType::Vulnerable && stacks > 0));
+    }
 };
 
 // 将敌人及其意图循环保存在一起，避免两个数组下标不一致
@@ -80,6 +97,24 @@ struct EnemySlot
     bool hasBurrowed = false;
     bool hasStunned = false;
     int roarCount = 0;
+    int maxHpMax = 0;
+    int maxRoars = 0;
+    CoreEnemyIntent roarFallback;
+    int burrowAtPercent = 0;
+    CoreEnemyIntent burrowIntent;
+    std::string burrowText;
+    int stunAtPercent = 0;
+    CoreEnemyIntent stunIntent;
+    std::string stunText;
+    std::vector<CoreEnemyIntent> phaseTwoPattern;
+};
+
+// Lookups are scoped to setup. Battle copies definitions and never retains the catalog.
+class BattleCatalog {
+public:
+    virtual ~BattleCatalog() = default;
+    virtual const RelicDefinition* findRelic(const std::string& id) const = 0;
+    virtual bool loadEnemy(CoreEnemyKind kind, EnemySlot& slot) const = 0;
 };
 
 // 玩家在本场战斗中的数据
@@ -155,7 +190,10 @@ struct BattlePlayer
             return;
         }
 
-        energy_ += amount;
+        // Energy is represented as int throughout the battle core. Saturate
+        // instead of allowing malformed/custom content to trigger signed overflow.
+        const int room = (std::numeric_limits<int>::max)() - energy_;
+        energy_ += (std::min)(amount, room);
     }
 
     // 判断是否有足够的能量
@@ -255,7 +293,7 @@ public:
         double damageMultiplier = 1.0)
     {
         // 第一阶段：基础伤害加上力量
-        double damage = baseDamage
+        double damage = static_cast<double>(baseDamage)
             + attacker.getStatus(StatusType::Strength);
 
         // 第二阶段：攻击方虚弱修正
@@ -273,16 +311,18 @@ public:
         // 第四阶段：额外伤害倍率
         damage *= damageMultiplier;
 
-        // 第五阶段：向下取整
-        int result = static_cast<int>(std::floor(damage));
-
-        // 最终伤害最低为0
-        if (result < 0)
+        // Clamp before converting to int: floating-to-integer conversion
+        // outside the representable range is undefined behavior.
+        if (std::isnan(damage)) return 0;
+        if (!std::isfinite(damage) || damage >=
+            static_cast<double>((std::numeric_limits<int>::max)()))
         {
-            result = 0;
+            return damage < 0.0 ? 0 : (std::numeric_limits<int>::max)();
         }
+        if (damage <= 0.0) return 0;
 
-        return result;
+        // Preserve the established floor rule for ordinary damage values.
+        return static_cast<int>(std::floor(damage));
     }
 
     // 添加玩家：默认满血
@@ -331,12 +371,19 @@ public:
     }
 
     // 只能在开战前装备遗物，同一玩家不得重复持有同一遗物。
-    bool addRelic(int playerIndex, const std::string& id)
+    bool addRelic(int playerIndex, const std::string& id, const BattleCatalog* catalog = nullptr)
     {
         if (phase_ != BattlePhase::NotStarted || playerIndex < 0 ||
             playerIndex >= getPlayerCount()) return false;
         auto& relics = players_[playerIndex].relics;
-        auto candidate = makeRelic(id);
+        std::unique_ptr<Relic> candidate;
+        if (catalog) {
+            const auto* definition = catalog->findRelic(id);
+            if (!definition) return false;
+            candidate = std::make_unique<DataRelic>(*definition);
+        } else {
+            candidate = makeRelic(id);
+        }
         if (!candidate) return false;
         for (const auto& relic : relics)
             if (relic->id() == candidate->id()) return false;
@@ -379,50 +426,95 @@ public:
     }
 
     // 规则基准敌人；maxHp=0 采用默认生命，正数允许内容模块指定生命。
-    bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false)
+    bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false,
+                      const BattleCatalog* catalog = nullptr)
     {
         if (phase_ != BattlePhase::NotStarted || maxHp < 0 ||
             (coopScale && getPlayerCount() != 2)) return false;
-        std::vector<CoreEnemyIntent> pattern;
-        int hp = maxHp;
-        CoreEnemyIntent curse;
-        curse.kind = CoreIntentKind::Debuff;
-        curse.status = StatusType::Strength;
-        curse.stacks = -2;
-        CoreEnemyIntent roar;
-        roar.kind = CoreIntentKind::Buff;
-        roar.stacks = 2;
-        CoreEnemyIntent corrosion;
-        corrosion.kind = CoreIntentKind::Debuff;
-        corrosion.shieldLoss = 6;
-        switch (kind)
-        {
-        case CoreEnemyKind::RockBeast:
-            if (!hp) hp = 40;
-            pattern = {attackIntent(9), roar};
-            break;
-        case CoreEnemyKind::SkeletonMage:
-            if (!hp) hp = 24;
-            pattern = {curse, attackIntent(8), defendIntent(8), attackIntent(8)};
-            break;
-        case CoreEnemyKind::Slime:
-            if (!hp) hp = rollEnemy(17, 18);
-            pattern = {attackIntent(3, 2), attackIntent(3, 2), defendIntent(6),
-                       attackIntent(3, 2), corrosion};
-            break;
-        case CoreEnemyKind::Gatekeeper:
-            if (!hp) hp = 120;
-            pattern = {attackIntent(10), defendIntent(12), attackIntent(10), curse};
-            break;
-        default: return false;
+
+        EnemySlot slot;
+        slot.kind = kind;
+        if (catalog) {
+            if (!catalog->loadEnemy(kind, slot)) return false;
+        } else {
+            CoreEnemyIntent curse;
+            curse.kind = CoreIntentKind::Debuff;
+            curse.status = StatusType::Strength;
+            curse.stacks = -2;
+            CoreEnemyIntent roar;
+            roar.kind = CoreIntentKind::Buff;
+            roar.stacks = 2;
+            CoreEnemyIntent corrosion;
+            corrosion.kind = CoreIntentKind::Debuff;
+            corrosion.shieldLoss = 6;
+            int hp = maxHp;
+            switch (kind)
+            {
+            case CoreEnemyKind::RockBeast:
+                if (!hp) hp = 40;
+                slot.pattern = {attackIntent(9), roar};
+                for (auto& intent : slot.pattern)
+                    if (intent.kind == CoreIntentKind::Attack) {
+                        intent.damageMin = 9; intent.damageMax = 13;
+                    }
+                slot.maxRoars = 2;
+                slot.roarFallback = attackIntent(9);
+                slot.roarFallback.damageMin = 9;
+                slot.roarFallback.damageMax = 13;
+                slot.burrowAtPercent = 30;
+                slot.burrowIntent.kind = CoreIntentKind::Burrow;
+                slot.burrowIntent.block = 8;
+                slot.burrowText = "岩甲兽准备遁地";
+                break;
+            case CoreEnemyKind::SkeletonMage:
+                if (!hp) hp = 24;
+                curse.stacksMin = -2; curse.stacksMax = -1;
+                slot.pattern = {curse, attackIntent(8), defendIntent(8), attackIntent(8)};
+                slot.pattern[2].blockMin = 8; slot.pattern[2].blockMax = 11;
+                break;
+            case CoreEnemyKind::Slime:
+                if (!hp) hp = 17;
+                slot.maxHpMax = maxHp ? 0 : 18;
+                slot.pattern = {attackIntent(3, 2), attackIntent(3, 2), defendIntent(6),
+                                attackIntent(3, 2), corrosion};
+                slot.pattern[2].blockMin = 6; slot.pattern[2].blockMax = 9;
+                break;
+            case CoreEnemyKind::Gatekeeper:
+                if (!hp) hp = 120;
+                slot.pattern = {attackIntent(10), defendIntent(12), attackIntent(10), curse};
+                slot.stunAtPercent = 50;
+                slot.stunIntent.kind = CoreIntentKind::Stunned;
+                slot.stunText = "首领进入眩晕";
+                {
+                    CoreEnemyIntent heavy = attackIntent(18);
+                    heavy.status = StatusType::Vulnerable;
+                    heavy.stacks = 2;
+                    slot.phaseTwoPattern = {attackIntent(10), heavy, defendIntent(12),
+                                            attackIntent(10), heavy, curse};
+                }
+                break;
+            default: return false;
+            }
+            slot.unit = std::make_unique<Combatant>(hp);
         }
+
+        if (!slot.unit || !slot.unit->isAlive() || slot.pattern.empty()) return false;
+        for (const auto& intent : slot.pattern)
+            if (!isValidIntent(intent)) return false;
+        for (const auto& intent : slot.phaseTwoPattern)
+            if (!isValidIntent(intent)) return false;
+        if (!isValidIntent(slot.roarFallback) || !isValidIntent(slot.burrowIntent) ||
+            !isValidIntent(slot.stunIntent)) return false;
+        int hp = slot.unit->getMaxHp();
+        if (maxHp) hp = maxHp;
+        else if (slot.maxHpMax > hp) hp = rollEnemy(hp, slot.maxHpMax);
         if (coopScale) {
             const auto scaled = coopEnemyHp(hp);
             if (!scaled) return false;
             hp = *scaled;
         }
-        if (!addEnemy(std::make_unique<Combatant>(hp), std::move(pattern))) return false;
-        enemies_.back().kind = kind;
+        if (hp != slot.unit->getMaxHp()) slot.unit = std::make_unique<Combatant>(hp);
+        enemies_.push_back(std::move(slot));
         return true;
     }
 
@@ -693,20 +785,13 @@ public:
             const auto executed = enemy.currentIntent.kind;
             executeEnemyIntent(enemy);
             emit(CoreEventKind::TurnEnd, unitId(*enemy.unit), -1, 0, -1, -1, "敌人行动结束");
-            // 眩晕结束才切换下半场；遁地作为插入动作，不消耗原循环位置。
-            if (enemy.kind == CoreEnemyKind::Gatekeeper && executed == CoreIntentKind::Stunned)
+            // 数据配置的眩晕结束才切换下半场；遁地插入不消耗循环位置。
+            if (executed == CoreIntentKind::Stunned && !enemy.phaseTwoPattern.empty())
             {
-                CoreEnemyIntent heavy = attackIntent(18);
-                heavy.status = StatusType::Vulnerable;
-                heavy.stacks = 2;
-                CoreEnemyIntent curse;
-                curse.kind = CoreIntentKind::Debuff;
-                curse.status = StatusType::Strength;
-                curse.stacks = -2;
-                enemy.pattern = {attackIntent(10), heavy, defendIntent(12), attackIntent(10), heavy, curse};
+                enemy.pattern = enemy.phaseTwoPattern;
                 enemy.intentIndex = 0;
             }
-            else if (enemy.kind != CoreEnemyKind::RockBeast || executed != CoreIntentKind::Burrow)
+            else if (!(enemy.kind == CoreEnemyKind::RockBeast && executed == CoreIntentKind::Burrow))
                 enemy.intentIndex = (enemy.intentIndex + 1) % enemy.pattern.size();
             refreshEnemyIntent(enemy);
             checkBattleOutcome();
@@ -752,42 +837,35 @@ private:
     void updateSpecialIntent(EnemySlot& enemy)
     {
         if (!enemy.unit->isAlive()) return;
-        if (enemy.kind == CoreEnemyKind::RockBeast && !enemy.hasBurrowed &&
-            10LL * enemy.unit->getHp() <= 3LL * enemy.unit->getMaxHp())
+        if (enemy.burrowAtPercent > 0 && !enemy.hasBurrowed &&
+            100LL * enemy.unit->getHp() <=
+                static_cast<long long>(enemy.burrowAtPercent) * enemy.unit->getMaxHp())
         {
             enemy.hasBurrowed = true;
-            enemy.currentIntent = {};
-            enemy.currentIntent.kind = CoreIntentKind::Burrow;
-            enemy.currentIntent.block = 8;
-            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, "岩甲兽准备遁地");
+            enemy.currentIntent = enemy.burrowIntent;
+            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, enemy.burrowText);
         }
-        if (enemy.kind == CoreEnemyKind::Gatekeeper && !enemy.hasStunned &&
-            2LL * enemy.unit->getHp() <= enemy.unit->getMaxHp())
+        if (enemy.stunAtPercent > 0 && !enemy.hasStunned &&
+            100LL * enemy.unit->getHp() <=
+                static_cast<long long>(enemy.stunAtPercent) * enemy.unit->getMaxHp())
         {
             enemy.hasStunned = true;
-            enemy.currentIntent = {};
-            enemy.currentIntent.kind = CoreIntentKind::Stunned;
-            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, "首领进入眩晕");
+            enemy.currentIntent = enemy.stunIntent;
+            emit(CoreEventKind::System, unitId(*enemy.unit), -1, 0, -1, -1, enemy.stunText);
         }
     }
     void refreshEnemyIntent(EnemySlot& enemy)
     {
         if (!enemy.unit->isAlive()) return;
         auto i = enemy.pattern[enemy.intentIndex];
-        if (enemy.kind == CoreEnemyKind::RockBeast)
-        {
-            if (i.kind == CoreIntentKind::Buff && (enemy.roarCount >= 2 ||
-                enemy.unit->getStatus(StatusType::Strength) >= 4))
-                i = attackIntent(9);
-            if (i.kind == CoreIntentKind::Attack) i.damage = rollEnemy(9, 13);
-        }
-        else if (enemy.kind == CoreEnemyKind::SkeletonMage)
-        {
-            if (i.kind == CoreIntentKind::Debuff) i.stacks = rollEnemy(-2, -1);
-            if (i.kind == CoreIntentKind::Defend) i.block = rollEnemy(8, 11);
-        }
-        else if (enemy.kind == CoreEnemyKind::Slime && i.kind == CoreIntentKind::Defend)
-            i.block = rollEnemy(6, 9);
+        if (enemy.maxRoars > 0 && i.kind == CoreIntentKind::Buff &&
+            (enemy.roarCount >= enemy.maxRoars ||
+             enemy.unit->getStatus(StatusType::Strength) >= i.strengthCap))
+            i = enemy.roarFallback;
+        if (i.damageMin >= 0) i.damage = rollEnemy(i.damageMin, i.damageMax);
+        if (i.blockMin >= 0) i.block = rollEnemy(i.blockMin, i.blockMax);
+        if (i.stacksMin != i.stacksMax)
+            i.stacks = rollEnemy(i.stacksMin, i.stacksMax);
         enemy.currentIntent = i;
         updateSpecialIntent(enemy);
     }
@@ -884,8 +962,7 @@ private:
         switch (intent.kind)
         {
         case CoreIntentKind::Attack:
-            return intent.damage >= 0 && intent.hits > 0 && intent.shieldLoss == 0 &&
-                (intent.stacks == 0 || (intent.status == StatusType::Vulnerable && intent.stacks > 0));
+            return intent.validAttack();
         case CoreIntentKind::Defend:
             return intent.block >= 0;
         case CoreIntentKind::Buff:
@@ -936,7 +1013,7 @@ private:
             break;
         case CoreIntentKind::Buff:
         {
-            if (enemy.kind == CoreEnemyKind::RockBeast) ++enemy.roarCount;
+            if (enemy.maxRoars > 0) ++enemy.roarCount;
             // 力量增益有上限；不因达到上限而削减已有力量
             const int current = enemy.unit->getStatus(StatusType::Strength);
             const long long room = static_cast<long long>(intent.strengthCap) - current;
@@ -1048,17 +1125,19 @@ public:
             switch (effect.kind)
             {
             case EffectKind::Damage:
-                if (!enemyTarget || effect.value < 0 || effect.times <= 0)
+                if (!enemyTarget || effect.value < 0 || effect.value > maxBaseDamage ||
+                    effect.times <= 0 || effect.times > maxAttackHits)
                     return false;
                 break;
             case EffectKind::ExecuteDamage:
                 if (card.type != CardType::Attack || card.target != TargetType::Enemy ||
-                    effect.value <= 0 || effect.lowHpDamage < effect.value || effect.times != 1)
+                    effect.value <= 0 || effect.lowHpDamage < effect.value ||
+                    effect.lowHpDamage > maxBaseDamage || effect.times != 1)
                     return false;
                 break;
             case EffectKind::DamageRandom:
                 // 随机伤害是单段，value 为随机基础伤害上限。
-                if (!enemyTarget || effect.value < 0 || effect.times != 1)
+                if (!enemyTarget || effect.value < 0 || effect.value > maxBaseDamage || effect.times != 1)
                     return false;
                 break;
             case EffectKind::Poison:
@@ -1090,7 +1169,8 @@ public:
                 break;
             case EffectKind::AddPower:
                 if (card.type != CardType::Power || card.target != TargetType::Self ||
-                    !isSupportedPower(effect.powerId, effect.value)) return false;
+                    !isSupportedPower(effect.powerId, effect.value) ||
+                    (effect.powerId == "thousand_blades" && effect.value > maxBaseDamage)) return false;
                 hasPower = true;
                 break;
             default:
@@ -1109,6 +1189,7 @@ private:
     friend class VenomRelic;
     friend class EmberRelic;
     friend class StarPoker;
+    friend class DataRelic;
     // 固定附加伤害：仍经过护盾，不重复套用攻击牌倍率。
     void dealPowerDamage(int amount, int actor)
     {
@@ -1282,9 +1363,14 @@ private:
             return false;
         }
 
-        // 1. 清除临时护盾
+        // 1. Clear temporary block, except for Iron Wall's one-time opening shield.
+        // The relic hook is evaluated per owner, so co-op players retain their own
+        // opening shield until their second personal turn.
         emit(CoreEventKind::TurnStart, unitId(player.unit), -1, 0, -1, -1, "玩家回合开始");
-        changeBlock(player.unit, 0, false, -1);
+        int allowance = 0;
+        for (auto& relic : player.relics)
+            allowance = (std::max)(allowance, relic->takeOpeningBlockAllowance());
+        changeBlock(player.unit, (std::min)(player.unit.getBlock(), allowance), false, -1);
 
         // 2. 中毒扣血
         // 3. 中毒层数减1
@@ -1359,6 +1445,7 @@ inline void ThousandBlades::onCardPlayed(Battle& battle, Combatant& owner, const
 // 依赖 BattlePlayer/Battle 完整定义的遗物函数放在此处。
 inline void IronWallRelic::onBattleStart(Battle& battle, BattlePlayer& owner)
 {
+    openingBlockPending_ = owner.unit.isAlive();
     if (owner.unit.isAlive()) {
         int actor = battle.unitId(owner.unit);
         battle.emit(CoreEventKind::RelicTriggered, actor, actor, 6, -1, -1, "铁壁触发", id());
@@ -1405,6 +1492,81 @@ inline void EmberRelic::onTurnEnd(Battle& battle, BattlePlayer& owner)
     battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), -1, 2, -1, -1, "余烬触发", id());
     for (auto& enemy : battle.enemies_)
         if (enemy.unit->isAlive()) battle.dealUnitDamage(*enemy.unit, 2, battle.unitId(owner.unit));
+}
+
+inline double DataRelic::cardDamageMultiplier(const Card& card) const
+{
+    if (definition_.effect == RelicEffectKind::FirstAttackMultiplier &&
+        !usedThisBattle_ && card.type == CardType::Attack)
+        return definition_.value;
+    return 1.0;
+}
+inline void DataRelic::onBattleStart(Battle& battle, BattlePlayer& owner)
+{
+    usedThisBattle_ = false;
+    openingBlockPending_ = definition_.id == "relic_iron_wall" &&
+        definition_.trigger == RelicTrigger::BattleStart &&
+        definition_.effect == RelicEffectKind::Block && owner.unit.isAlive();
+    if (definition_.trigger != RelicTrigger::BattleStart ||
+        definition_.effect != RelicEffectKind::Block || !owner.unit.isAlive()) return;
+    const int actor = battle.unitId(owner.unit);
+    battle.emit(CoreEventKind::RelicTriggered, actor, actor, definition_.value,
+        -1, -1, definition_.name + "触发", id());
+    battle.changeBlock(owner.unit, definition_.value, true, actor);
+}
+inline int DataRelic::takeOpeningBlockAllowance()
+{
+    const bool preserve = openingBlockPending_;
+    openingBlockPending_ = false;
+    return preserve ? definition_.value : 0;
+}
+inline void DataRelic::onTurnStart(Battle& battle, BattlePlayer& owner)
+{
+    if (definition_.trigger != RelicTrigger::TurnStart ||
+        definition_.effect != RelicEffectKind::RandomEnergy || !owner.unit.isAlive()) return;
+    std::uniform_int_distribution<int> roll(definition_.min, definition_.max);
+    const int bonus = roll(battle.relicRng_);
+    owner.gainEnergy(bonus);
+    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit),
+        battle.unitId(owner.unit), bonus, -1, -1, definition_.name + "触发", id());
+}
+inline void DataRelic::onTurnEnd(Battle& battle, BattlePlayer& owner)
+{
+    if (definition_.trigger != RelicTrigger::TurnEnd ||
+        definition_.effect != RelicEffectKind::DamageAll ||
+        !owner.unit.isAlive() || !battle.hasLivingEnemy()) return;
+    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), -1,
+        definition_.value, -1, -1, definition_.name + "触发", id());
+    for (auto& enemy : battle.enemies_)
+        if (enemy.unit->isAlive())
+            battle.dealUnitDamage(*enemy.unit, definition_.value, battle.unitId(owner.unit));
+}
+inline void DataRelic::onCardPlayed(Battle& battle, BattlePlayer& owner,
+                                    const Card& card, int targetIndex)
+{
+    if (definition_.trigger != RelicTrigger::CardPlayed || !owner.unit.isAlive()) return;
+    if (definition_.effect == RelicEffectKind::FirstAttackMultiplier) {
+        if (card.type == CardType::Attack) usedThisBattle_ = true;
+        return;
+    }
+    if (definition_.effect != RelicEffectKind::PoisonBonus) return;
+    bool hasPoison = false;
+    for (const auto& effect : card.effects)
+        if (effect.kind == EffectKind::Poison) hasPoison = true;
+    if (!hasPoison) return;
+    const auto applyBonus = [&](Combatant& target) {
+        if (!target.isAlive()) return;
+        battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit),
+            battle.unitId(target), definition_.value, -1, -1,
+            definition_.name + "触发", id());
+        battle.applyStatus(target, StatusType::Poison, definition_.value,
+            battle.unitId(owner.unit));
+    };
+    if (card.target == TargetType::Enemy && targetIndex >= 0 &&
+        targetIndex < battle.getEnemyCount())
+        applyBonus(*battle.enemies_[targetIndex].unit);
+    else if (card.target == TargetType::AllEnemies)
+        for (auto& enemy : battle.enemies_) applyBonus(*enemy.unit);
 }
 
 inline void Metallicize::onTurnEnd(Battle& battle, Combatant& owner) {

@@ -5,10 +5,13 @@
 #include "cocos2d.h"
 
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 struct AdventureSession {
-    AdventureSession() : data(sts::makeBattleGameData()), run(*data) {}
+    AdventureSession() : AdventureSession(sts::makeBattleGameData()) {}
+    explicit AdventureSession(std::shared_ptr<sts::GameData> source)
+        : data(std::move(source)), run(data ? *data : throw std::invalid_argument("Missing game content")) {}
 
     static sts::SaveManager saveSlot()
     {
