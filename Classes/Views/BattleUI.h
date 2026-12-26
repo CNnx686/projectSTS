@@ -47,11 +47,12 @@ inline void icon(cocos2d::Node& parent, const std::string& key, cocos2d::Vec2 ce
     parent.addChild(image.node);
 }
 
-inline void background(cocos2d::Scene& scene, const std::string& key)
+inline cocos2d::Sprite* background(cocos2d::Scene& scene, const std::string& key)
 {
     auto art = ArtManifest::create(ArtManifest::Category::Background, key, {1280.f, 720.f});
     art.node->setPosition(MenuUI::center());
     scene.addChild(art.node, -2);
+    return art.sprite;
 }
 
 } // namespace BattleUI

@@ -6,13 +6,104 @@
 #include "Views/EnemyView.h"
 #include "Views/HandView.h"
 #include "adapters/MockGameData.h"
+#include "renderer/CCShaders.h"
 
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <new>
 #include <utility>
 
 using namespace cocos2d;
+
+namespace {
+
+// These ellipses are in the fixed 1280 x 720 background, measured from the
+// top left. They never follow an actor's breathing, lunge or hit reaction.
+void softenBattleBackdrop(Sprite* background, bool dual)
+{
+    if (!background) return; // ArtManifest has already drawn the placeholder.
+
+    static constexpr char fragment[] = R"glsl(
+#ifdef GL_ES
+precision mediump float;
+varying lowp vec4 v_fragmentColor;
+#else
+varying vec4 v_fragmentColor;
+#endif
+varying vec2 v_texCoord;
+uniform float u_dual;
+
+float veil(vec2 p, vec2 center, vec2 radii)
+{
+    return 1.0 - smoothstep(0.18, 1.0, length((p - center) / radii));
+}
+
+void main()
+{
+    vec2 p = v_texCoord * vec2(1280.0, 720.0);
+    vec4 tex = texture2D(CC_Texture0, v_texCoord);
+    gl_FragColor = tex * v_fragmentColor;
+    if (p.y <= 78.0 || p.y >= 337.0 || p.x >= 900.0) return;
+
+    float stage = smoothstep(78.0, 128.0, p.y) * (1.0 - smoothstep(278.0, 337.0, p.y));
+    float blur, mist;
+    vec3 rgb = tex.rgb;
+    float grey = 0.0, dim = 0.0;
+    if (p.x < 490.0)
+    {
+        // Keep the outside of the lantern warm. Only the first co-op seat
+        // overlaps its flame, so preserve the bright wick in solo play.
+        float inside = smoothstep(33.0, 86.0, p.x);
+        float wick = veil(p, vec2(94.0, 252.0), vec2(29.0, 40.0));
+        float lamp = veil(p, vec2(91.0, 240.0), vec2(129.0, 145.0))
+                   * mix(0.36 * (1.0 - wick), inside, u_dual);
+        float flag = veil(p, vec2(275.0, 187.0), vec2(98.0, 159.0)) * mix(1.0, 0.62, u_dual);
+        float hero = u_dual > 0.5
+            ? veil(p, vec2(122.0, 190.0), vec2(161.0, 188.0)) * inside
+            : veil(p, vec2(238.0, 202.0), vec2(132.0, 192.0));
+        float ally = veil(p, vec2(344.0, 220.0), vec2(145.0, 175.0)) * u_dual;
+        blur = max(max(0.76 * hero, 0.41 * ally), max(0.85 * lamp, 0.77 * flag));
+        grey = max(0.55 * lamp, 0.46 * flag);
+        dim = max((0.35 + 0.16 * wick * u_dual) * lamp, 0.09 * flag);
+        mist = max(mix(0.44, 0.51, u_dual) * hero, 0.16 * ally);
+    }
+    else
+    {
+        // One shared patch behind the enemy row, regardless of enemy count.
+        float wall = veil(p, vec2(715.0, 254.0), vec2(184.0, 149.0)) * smoothstep(144.0, 194.0, p.y);
+        blur = 0.76 * wall;
+        mist = 0.41 * wall;
+    }
+    if (blur <= 0.0) return;
+
+    vec2 d = vec2(1.45 / 1280.0, 1.45 / 720.0);
+    vec2 e = vec2(d.x, -d.y);
+    vec3 soft = (texture2D(CC_Texture0, v_texCoord + d).rgb + texture2D(CC_Texture0, v_texCoord - d).rgb
+               + texture2D(CC_Texture0, v_texCoord + e).rgb + texture2D(CC_Texture0, v_texCoord - e).rgb) * 0.25;
+    rgb = mix(rgb, soft, stage * blur);
+    rgb = mix(rgb, vec3(dot(rgb, vec3(0.2126, 0.7152, 0.0722))), stage * grey);
+    rgb *= 1.0 - stage * dim;
+    rgb = mix(rgb, vec3(0.48, 0.65, 0.66), stage * mist);
+    gl_FragColor = vec4(rgb, tex.a) * v_fragmentColor;
+}
+)glsl";
+
+    // Keep the sprite's original material until the replacement is ready.
+    auto program = new (std::nothrow) GLProgram();
+    if (!program) return;
+    program->autorelease();
+    if (!program->initWithByteArrays(ccPositionTextureColor_noMVP_vert, fragment) ||
+        !program->getProgram() || !program->link()) return;
+    program->updateUniforms();
+    if (auto state = GLProgramState::create(program))
+    {
+        state->setUniformFloat("u_dual", dual ? 1.f : 0.f);
+        background->setGLProgramState(state);
+    }
+}
+
+} // namespace
 
 class CoopBattleData final : public sts::GameData {
 public:
@@ -286,7 +377,7 @@ bool BattleScene::init(std::shared_ptr<sts::GameData> data, Complete onComplete)
     data_ = std::move(data);
     coop_ = std::dynamic_pointer_cast<CoopBattleData>(data_);
     onComplete_ = std::move(onComplete);
-    BattleUI::background(*this, "battle");
+    softenBattleBackdrop(BattleUI::background(*this, "battle"), coop_ != nullptr);
     actors_ = Node::create();
     addChild(actors_, -1);
     effects_ = Node::create();
@@ -619,7 +710,28 @@ void BattleScene::showEffect(const sts::BattleEvent& event)
             dash->setTag(motion);
             actor->runAction(dash);
         }
-        if (event.kind != Kind::ChainCast) return;
+        if (event.kind == Kind::CardPlayed)
+        {
+            // A confirmed play lights the acting portrait once. Chain casts
+            // keep their own text, and replacing actors on a gap clears the glow.
+            constexpr int flash = 1821;
+            if (auto previous = actor->getChildByTag(flash)) previous->removeFromParent();
+            auto light = DrawNode::create();
+            const auto bounds = actor->getContentSize();
+            light->setPosition(bounds.width * .5f + 38.f, bounds.height * .62f);
+            for (int ring = 1; ring <= 10; ++ring)
+                light->drawDot(Vec2::ZERO, 3.6f * ring, {1.f, .78f, .36f, .07f});
+            for (float side : {-1.f, 1.f})
+            {
+                light->drawTriangle({-2.f, 0.f}, {2.f, 0.f}, {0.f, side * 16.f}, {1.f, .96f, .72f, .9f});
+                light->drawTriangle({0.f, -2.f}, {0.f, 2.f}, {side * 11.f, 0.f}, {1.f, .96f, .72f, .9f});
+            }
+            light->setOpacity(0);
+            actor->addChild(light, 1, flash);
+            light->runAction(Sequence::create(FadeTo::create(.05f, 220), FadeOut::create(.15f),
+                RemoveSelf::create(), nullptr));
+            return;
+        }
         text = u8"连锁";
     }
     else if (event.kind == Kind::Damage && event.value > 0)
