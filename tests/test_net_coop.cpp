@@ -1963,6 +1963,8 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
                        guest.snapshot() && guest.snapshot()->won == std::optional<bool>(true);
             }));
             if (scenario == 0) {
+                CHECK_EQ(guest.ready(true).code, sts::Error::WrongPhase);
+                CHECK_EQ(guest.selectCharacter("hayek").code, sts::Error::WrongPhase);
                 auto next = baseSnapshot;
                 next[0] = "78";
                 next[4] = "0";
