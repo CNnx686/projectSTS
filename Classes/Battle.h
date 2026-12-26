@@ -480,8 +480,28 @@ public:
             slot.unit = std::make_unique<Combatant>(hp);
         }
 
-        if (!slot.unit || !slot.unit->isAlive() || slot.pattern.empty()) return false;
+        const int wireCap = 1000000;
+        if (!slot.unit || !slot.unit->isAlive() || slot.pattern.empty() ||
+            slot.unit->getMaxHp() > wireCap || maxHp > wireCap ||
+            slot.maxHpMax < 0 || slot.maxHpMax > wireCap ||
+            (slot.maxHpMax > 0 && slot.maxHpMax < slot.unit->getMaxHp()) ||
+            slot.maxRoars < 0 || slot.maxRoars > wireCap ||
+            slot.burrowAtPercent < 0 || slot.burrowAtPercent > 100 ||
+            slot.stunAtPercent < 0 || slot.stunAtPercent > 100 ||
+            slot.burrowText.size() > 256 || slot.stunText.size() > 256)
+            return false;
         for (const auto& intent : slot.pattern)
+            if (!isValidIntent(intent)) return false;
+        if (slot.maxRoars > 0 &&
+            (slot.roarFallback.kind != CoreIntentKind::Attack ||
+             !isValidIntent(slot.roarFallback))) return false;
+        if (slot.burrowAtPercent > 0 &&
+            (slot.burrowIntent.kind != CoreIntentKind::Burrow ||
+             !isValidIntent(slot.burrowIntent) || slot.burrowText.empty())) return false;
+        if (slot.stunAtPercent > 0 &&
+            (slot.stunIntent.kind != CoreIntentKind::Stunned ||
+             !isValidIntent(slot.stunIntent) || slot.stunText.empty())) return false;
+        for (const auto& intent : slot.phaseTwoPattern)
             if (!isValidIntent(intent)) return false;
         int hp = slot.unit->getMaxHp();
         if (maxHp) hp = maxHp;
@@ -937,10 +957,37 @@ private:
     // 检查测试意图是否合法（正式 B 配置还需专项校验）
     static bool isValidIntent(const CoreEnemyIntent& intent)
     {
+        // Keep every intent source inside the same bounded domain. In
+        // particular, uniform_int_distribution requires an ordered range.
+        const int cap = 1000000;
+        const bool signedStrength = intent.kind == CoreIntentKind::Debuff &&
+            intent.status == StatusType::Strength;
+        const int minStacks = signedStrength ? -cap : 0;
+        const auto validRange = [cap](int low, int high, int minimum) {
+            return (low == -1 && high == -1) ||
+                (low >= minimum && high >= low && high <= cap);
+        };
+        if (intent.damage < 0 || intent.damage > cap ||
+            intent.hits < 0 || intent.hits > 100 ||
+            intent.block < 0 || intent.block > cap ||
+            intent.stacks < minStacks || intent.stacks > cap ||
+            intent.shieldLoss < 0 || intent.shieldLoss > cap ||
+            intent.strengthCap < 0 || intent.strengthCap > cap ||
+            !validRange(intent.damageMin, intent.damageMax, 0) ||
+            !validRange(intent.blockMin, intent.blockMax, 0) ||
+            !validRange(intent.stacksMin, intent.stacksMax, minStacks))
+            return false;
+        if (intent.damageMin >= 0 &&
+            (intent.damage < intent.damageMin || intent.damage > intent.damageMax)) return false;
+        if (intent.blockMin >= 0 &&
+            (intent.block < intent.blockMin || intent.block > intent.blockMax)) return false;
+        if (intent.stacksMin != -1 &&
+            (intent.stacks < intent.stacksMin || intent.stacks > intent.stacksMax)) return false;
+
         switch (intent.kind)
         {
         case CoreIntentKind::Attack:
-            return intent.damage >= 0 && intent.hits > 0 && intent.hits <= 100 && intent.shieldLoss == 0 &&
+            return intent.damage >= 0 && intent.hits > 0 && intent.shieldLoss == 0 &&
                 (intent.stacks == 0 || (intent.status == StatusType::Vulnerable && intent.stacks > 0));
         case CoreIntentKind::Defend:
             return intent.block >= 0;
