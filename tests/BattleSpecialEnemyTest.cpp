@@ -133,7 +133,7 @@ static void testOrdinaryBurrowAdvancesPattern() {
     nextRound(b);
     assert(b.getEnemy(0).getPersistentBlock() == 3);
     assert(b.getEnemyIntent(0)->kind == CoreIntentKind::Attack);
-    std::cout << "Ordinary Burrow intent advances its configured pattern PASS\\n";
+    std::cout << "Ordinary Burrow intent advances its configured pattern PASS\n";
 }
 static void testSimultaneousSpecialThresholds() {
     auto& provider = ruleEnemyProvider();
