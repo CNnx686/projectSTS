@@ -605,6 +605,16 @@ std::vector<CoreEnemyIntent> parsePattern(const Json& array) {
 }
 
 bool validIntent(const CoreEnemyIntent& intent) {
+    // Keep every data-driven enemy value inside the same bounded domain used
+    // by the cooperative wire protocol, including special/fallback intents.
+    const int cap = 1000000;
+    const auto bounded = [cap](int value) { return value >= -cap && value <= cap; };
+    if (!bounded(intent.damage) || !bounded(intent.hits) ||
+        !bounded(intent.block) || !bounded(intent.stacks) ||
+        !bounded(intent.shieldLoss) || !bounded(intent.strengthCap) ||
+        !bounded(intent.damageMin) || !bounded(intent.damageMax) ||
+        !bounded(intent.blockMin) || !bounded(intent.blockMax) ||
+        !bounded(intent.stacksMin) || !bounded(intent.stacksMax)) return false;
     if ((intent.damageMin < 0) != (intent.damageMax < 0) ||
         intent.damageMax < intent.damageMin) return false;
     if ((intent.blockMin < 0) != (intent.blockMax < 0) ||
@@ -660,7 +670,8 @@ bool hasOnlyKeys(const Json& value, const std::set<std::string>& allowed) {
 
 bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error) {
     enemy.maxRoars = integer(value, "maxRoars");
-    if (enemy.maxRoars < 0 || (enemy.maxRoars > 0 && !value.HasMember("roarFallback"))) {
+    if (enemy.maxRoars < 0 || enemy.maxRoars > 1000000 ||
+        (enemy.maxRoars > 0 && !value.HasMember("roarFallback"))) {
         error = enemy.id + ": maxRoars requires a roarFallback";
         return false;
     }
@@ -678,7 +689,8 @@ bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error)
         enemy.burrowIntent = parseIntent(config["intent"]);
         enemy.burrowText = text(config, "text");
         if (enemy.burrowAtPercent <= 0 || enemy.burrowAtPercent > 100 ||
-            enemy.burrowText.empty() || enemy.burrowIntent.kind != CoreIntentKind::Burrow ||
+            enemy.burrowText.empty() || enemy.burrowText.size() > 256 ||
+            enemy.burrowIntent.kind != CoreIntentKind::Burrow ||
             !validIntent(enemy.burrowIntent) ||
             !hasOnlyKeys(config["intent"], {"type", "block"})) {
             error = enemy.id + ": invalid burrow trigger";
@@ -691,7 +703,8 @@ bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error)
         enemy.stunIntent = parseIntent(config["intent"]);
         enemy.stunText = text(config, "text");
         if (enemy.stunAtPercent <= 0 || enemy.stunAtPercent > 100 ||
-            enemy.stunText.empty() || enemy.stunIntent.kind != CoreIntentKind::Stunned ||
+            enemy.stunText.empty() || enemy.stunText.size() > 256 ||
+            enemy.stunIntent.kind != CoreIntentKind::Stunned ||
             !validIntent(enemy.stunIntent) ||
             !hasOnlyKeys(config["intent"], {"type"})) {
             error = enemy.id + ": invalid stun trigger";
@@ -723,7 +736,9 @@ bool parseEnemy(const Json& value, EnemyDefinition& enemy, std::string& error) {
     enemy.maxHpMax = integer(value, "maxHpMax");
     const std::string kindId = text(value, "kind");
     if (!enemyKind(kindId, enemy.kind) || enemy.id.empty() || kindId != enemy.id ||
-        enemy.name.empty() || enemy.maxHp <= 0 || (enemy.maxHpMax && enemy.maxHpMax < enemy.maxHp)) {
+        enemy.name.empty() || enemy.name.size() > 256 || enemy.maxHp <= 0 ||
+        enemy.maxHp > 1000000 || enemy.maxHpMax > 1000000 ||
+        (enemy.maxHpMax && enemy.maxHpMax < enemy.maxHp)) {
         error = enemy.id + ": invalid enemy identity or HP";
         return false;
     }
