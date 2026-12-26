@@ -313,8 +313,8 @@ struct CoopSession::Impl {
         return send(m,std::move(f)) ? Result{} : fail(Error::BadResult,"Connection closed");
     }
     Result queueLobby(Msg m, Fields f) {
-        if (room.phase != RoomPhase::Lobby)
-            return fail(Error::WrongPhase,"Not in lobby");
+        if (room.phase != RoomPhase::Lobby || awaitingRoomAfterBattleEnd)
+            return fail(Error::WrongPhase,"Lobby transition is not complete");
         return queue(m,std::move(f));
     }
     Result publish(bool start) {
