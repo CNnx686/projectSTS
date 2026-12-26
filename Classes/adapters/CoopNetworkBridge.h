@@ -146,7 +146,12 @@ private:
                 case IntentKind::Debuff:
                     c.kind=CoreIntentKind::Debuff;
                     if(i.status=="corrosion") {if(i.stacks<=0)return std::nullopt; c.shieldLoss=i.stacks;c.stacks=0;}
-                    else {auto s=status(i.status);if(!s)return std::nullopt;c.status=*s;}
+                    else {
+                        auto s=status(i.status);
+                        if(!s || (i.status=="strength" ? i.stacks>0 : i.stacks<0))
+                            return std::nullopt;
+                        c.status=*s;
+                    }
                     break;
                 default:return std::nullopt;
                 }
