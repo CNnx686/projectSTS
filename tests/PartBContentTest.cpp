@@ -395,6 +395,27 @@ static void testSharedEnemyIntentContract() {
 
 static void testEnemyJsonExecution() {
     {
+        // Poison is a supported enemy status in the core contract and must be
+        // accepted consistently by the JSON schema, loader and battle runtime.
+        TempContent temp;
+        std::string json = readText(temp.file("enemies.json"));
+        replaceAfter(json, "\"id\": \"skeleton_mage\"",
+                     "\"stacks\": -2, \"status\": \"strength\"",
+                     "\"stacks\": 2, \"status\": \"poison\"");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        load(library, temp.root.string());
+        library.activate();
+        Battle battle(12);
+        CHECK_TRUE(battle.addPlayer(100, {}));
+        CHECK_TRUE(battle.addRuleEnemy(CoreEnemyKind::SkeletonMage));
+        CHECK_TRUE(battle.startBattle());
+        CHECK_TRUE(battle.getEnemyIntent(0)->status == StatusType::Poison);
+        CHECK_TRUE(battle.getEnemyIntent(0)->stacks == 2);
+        nextRound(battle);
+        CHECK_TRUE(battle.getPlayer(0).unit.getStatus(StatusType::Poison) == 2);
+    }
+    {
         TempContent temp;
         std::string json = readText(temp.file("enemies.json"));
         // Keep the base damage inside the updated fixed interval so this
