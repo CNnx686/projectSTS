@@ -105,7 +105,7 @@ void testSelfEffects()
     assert(capped.getPlayer(0).getEnergy() == 1000000);
     bool foundActualGain = false;
     for (const auto& event : capped.getEventLog().entries()) {
-        if (event.detail == "获得能量") {
+        if (event.text == "获得能量") {
             assert(event.value == 999997);
             foundActualGain = true;
         }
