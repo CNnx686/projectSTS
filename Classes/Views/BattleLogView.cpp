@@ -40,18 +40,37 @@ Label* rowLabel(const std::string& text, const Color4B& color, int fontSize)
     return label;
 }
 
+bool canExpand(const sts::BattleEvent& event)
+{
+    return event.kind == sts::EventKind::Damage && !event.detail.empty();
+}
+
+std::string titleFor(const sts::BattleEvent& event, bool opened)
+{
+    if (!canExpand(event)) return event.text;
+    return (opened ? u8"− " : u8"+ ") + event.text;
+}
+
 } // namespace
 
-// Only share immutable pixels during a single rebuild. Each row owns a
-// separate sprite and, for damage, its own button and sequence callback.
+// Only count newly appended rows. Retained rows already own their nodes,
+// and toggling a detail outside an append uses the ordinary label path.
 struct BattleLogView::RowTitles {
-    std::map<std::pair<sts::EventKind, std::string>, Texture2D*> textures;
+    struct Entry {
+        unsigned count = 0;
+        Texture2D* texture = nullptr;
+    };
+    std::map<std::pair<sts::EventKind, std::string>, Entry> entries;
 
     Node* create(sts::EventKind kind, const std::string& text)
     {
         const auto color = eventColor(kind);
-        if (text.empty()) return rowLabel(text, color, 17);
-        auto& texture = textures[{kind, text}];
+        const auto found = entries.find({kind, text});
+        if (text.empty() || found == entries.end() || found->second.count < 2)
+            return rowLabel(text, color, 17);
+
+        // Each button keeps its own event callback. Only pixels are shared.
+        auto& texture = found->second.texture;
         if (!texture)
         {
             FontDefinition font;
@@ -149,12 +168,11 @@ void BattleLogView::toggleDetail(std::uint64_t sequence)
 
 BattleLogView::Row BattleLogView::createRow(const sts::BattleEvent& event, bool opened, RowTitles& titles)
 {
-    const auto expandable = event.kind == sts::EventKind::Damage && !event.detail.empty();
-    auto label = titles.create(event.kind, (expandable ? (opened ? u8"− " : u8"+ ") : "") + event.text);
+    auto label = titles.create(event.kind, titleFor(event, opened));
     Row row;
     row.node = label;
     row.height = std::max(23.f, label->getContentSize().height + 5.f);
-    if (expandable)
+    if (canExpand(event))
     {
         auto button = ui::Widget::create();
         button->setAnchorPoint({0.f, 1.f});
@@ -188,6 +206,11 @@ void BattleLogView::rebuild(std::optional<std::uint64_t> keepVisible)
     }
 
     RowTitles titles;
+    for (std::size_t i = rows_.size(); i < events_.size(); ++i)
+    {
+        const auto& event = events_[i];
+        ++titles.entries[{event.kind, titleFor(event, expanded_ == event.sequence)}].count;
+    }
     float offset = margin;
     float keepBottom = height;
     for (std::size_t i = 0; i < events_.size(); ++i)
