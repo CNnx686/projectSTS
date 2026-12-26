@@ -390,7 +390,7 @@ static void testSharedEnemyIntentContract() {
         CHECK_TRUE(battle.addRuleEnemy(kind));
         CHECK_TRUE(battle.startBattle());
     }
-    std::cout << "Shared enemy intent contract and all built-in rule enemies PASS\\n";
+    std::cout << "Shared enemy intent contract and all built-in rule enemies PASS\n";
 }
 
 static void testEnemyJsonExecution() {
