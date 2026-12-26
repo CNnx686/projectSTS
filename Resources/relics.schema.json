@@ -17,13 +17,27 @@
               "relic_ember",
               "veteran_gloves",
               "star_poker"
-            ]
+            ],
+            "maxLength": 256
           },
-          "name": { "type": "string", "minLength": 1 },
-          "description": { "type": "string", "minLength": 1 },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
           "trigger": {
             "type": "string",
-            "enum": ["battle_start", "card_played", "turn_end", "turn_start"]
+            "enum": [
+              "battle_start",
+              "card_played",
+              "turn_end",
+              "turn_start"
+            ]
           },
           "effect": {
             "type": "object",
@@ -38,24 +52,48 @@
                   "random_energy"
                 ]
               },
-              "value": { "type": "integer", "minimum": 0 },
-              "min": { "type": "integer", "minimum": 0 },
-              "max": { "type": "integer", "minimum": 0 }
+              "value": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "min": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0
+              }
             },
-            "required": ["type"],
+            "required": [
+              "type"
+            ],
             "additionalProperties": false
           },
           "aliases": {
             "type": "array",
             "minItems": 1,
-            "items": { "type": "string", "minLength": 1 }
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 16
           }
         },
-        "required": ["id", "name", "description", "trigger", "effect"],
+        "required": [
+          "id",
+          "name",
+          "description",
+          "trigger",
+          "effect"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["relics"],
+  "required": [
+    "relics"
+  ],
   "additionalProperties": false
 }
