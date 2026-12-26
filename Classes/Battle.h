@@ -1010,27 +1010,46 @@ private:
         if (intent.stacksMin != -1 &&
             (intent.stacks < intent.stacksMin || intent.stacks > intent.stacksMax)) return false;
 
+        const bool noDamage = intent.damage == 0 && intent.hits == 1 &&
+            intent.damageMin == -1 && intent.damageMax == -1;
+        const bool noBlock = intent.block == 0 &&
+            intent.blockMin == -1 && intent.blockMax == -1;
+        const bool noStacks = intent.stacks == 0 &&
+            intent.stacksMin == -1 && intent.stacksMax == -1;
+        const bool noStatus = intent.status == StatusType::Strength;
+        const bool defaultStrengthCap = intent.strengthCap == 4;
+
         switch (intent.kind)
         {
         case CoreIntentKind::Attack:
-            return intent.damage >= 0 && intent.hits > 0 && intent.shieldLoss == 0 &&
-                (intent.stacks == 0 || (intent.status == StatusType::Vulnerable && intent.stacks > 0));
+            return intent.damage >= 0 && intent.hits > 0 &&
+                intent.shieldLoss == 0 && noBlock && defaultStrengthCap &&
+                (intent.stacks == 0
+                    ? (intent.stacksMin == -1 && intent.stacksMax == -1 && noStatus)
+                    : intent.status == StatusType::Vulnerable) &&
+                (intent.stacksMin == -1 ||
+                    intent.status == StatusType::Vulnerable);
         case CoreIntentKind::Defend:
-            return intent.block >= 0;
+            return noDamage && noStacks && noStatus && defaultStrengthCap &&
+                intent.shieldLoss == 0;
         case CoreIntentKind::Buff:
-            return intent.status == StatusType::Strength &&
-                intent.stacks >= 0 && intent.strengthCap >= 0;
+            return noDamage && noBlock && intent.status == StatusType::Strength &&
+                intent.shieldLoss == 0 && intent.stacks >= 0;
         case CoreIntentKind::Debuff:
-            if (intent.shieldLoss != 0) return intent.shieldLoss > 0 && intent.stacks == 0;
+            if (!noDamage || !noBlock || !defaultStrengthCap) return false;
+            if (intent.shieldLoss != 0)
+                return intent.shieldLoss > 0 && noStacks && noStatus;
             if (intent.status == StatusType::Strength) return intent.stacks <= 0;
             return (intent.status == StatusType::Weak ||
                     intent.status == StatusType::Vulnerable ||
                     intent.status == StatusType::Poison) && intent.stacks >= 0;
         case CoreIntentKind::Burrow:
-            return intent.block >= 0;
+            return noDamage && noStacks && noStatus && defaultStrengthCap &&
+                intent.shieldLoss == 0;
         case CoreIntentKind::Stunned:
         case CoreIntentKind::Unknown:
-            return true;
+            return noDamage && noBlock && noStacks && noStatus &&
+                defaultStrengthCap && intent.shieldLoss == 0;
         default:
             return false;
         }
