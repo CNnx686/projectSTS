@@ -383,6 +383,7 @@ inline void dive(Node *layer, Node *a)
 
 // The anticipation, flight and impact share one clock with the victim's
 // reaction. Stagger different enemies; a single attack can hit both seats.
+constexpr float attackDuration = .35f, contact = .55f, flightTime = attackDuration * contact;
 inline void attack(Node *layer, Node *a, Node *victim, int hit, float wait)
 {
     const auto &key = a->getName();
@@ -391,9 +392,9 @@ inline void attack(Node *layer, Node *a, Node *victim, int hit, float wait)
     if (!slime && !mage && !boss && key != "rock_beast")
     {
         clip(
-            layer, start, .35f,
+            layer, start, attackDuration,
             [=](DrawNode &d, float t) {
-                auto f = (std::min)(1.f, t / .55f);
+                auto f = (std::min)(1.f, t / contact);
                 glint(d, delta * f, pearl, 10);
             },
             wait);
@@ -406,10 +407,10 @@ inline void attack(Node *layer, Node *a, Node *victim, int hit, float wait)
                                  MoveBy::create(.10f, step - Vec2(6, 0)), MoveBy::create(.16f, -step), nullptr));
     }
     clip(
-        layer, start, .35f,
+        layer, start, attackDuration,
         [=](DrawNode &d, float t) {
-            const float f = (std::min)(1.f, t / .55f);
-            const float impact = (std::max)(0.f, (t - .55f) / .45f);
+            const float f = (std::min)(1.f, t / contact);
+            const float impact = (std::max)(0.f, (t - contact) / (1.f - contact));
             if (mage || slime)
             {
                 const Ink tint = mage ? lilac : jade;

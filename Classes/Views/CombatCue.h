@@ -1,6 +1,8 @@
 #pragma once
 #include "adapters/GameData.h"
 #include <algorithm>
+#include <map>
+#include <limits>
 #include <string_view>
 
 namespace combatfx
@@ -63,6 +65,25 @@ inline bool burrows(const sts::BattleEvent &e)
     return e.kind == sts::EventKind::Block && e.actor == e.target && e.value > 0 && e.detail == "persistentBlock";
 }
 
+// Both adapters emit loss of temporary / persistent block immediately
+// before Damage, including Damage(0). A standalone corrosion loss or a
+// turn reset has no paired hit. Use the original order before popups merge.
+inline void markImpact(const std::vector<sts::BattleEvent> &events, std::size_t index, float delay,
+                       std::map<std::uint64_t, float> &times)
+{
+    const auto &hit = events.at(index);
+    if (hit.kind != sts::EventKind::Damage || tick(hit)) return;
+    times[hit.sequence] = delay;
+    while (index > 0)
+    {
+        const auto &cost = events[--index];
+        if (cost.kind != sts::EventKind::Block || cost.value >= 0 || cost.actor != hit.actor ||
+            cost.target != hit.target || cost.revision != hit.revision || cost.battleId != hit.battleId)
+            break;
+        times[cost.sequence] = delay;
+    }
+}
+
 // Preserve the full event log. Collapse only the terminal visual counters,
 // where the fifth queued popup would otherwise outlive the battle scene.
 inline std::vector<sts::BattleEvent> cues(const sts::EventBatch &batch, const sts::BattleView &view,
@@ -83,7 +104,7 @@ inline std::vector<sts::BattleEvent> cues(const sts::EventBatch &batch, const st
                 return v.kind == e.kind && v.actor == e.actor && v.target == e.target && v.value > 0 &&
                        tick(e) == tick(v);
             });
-            if (prior != out.end() && prior->value <= 2147483647 - e.value)
+            if (prior != out.end() && prior->value <= (std::numeric_limits<int>::max)() - e.value)
             {
                 prior->value += e.value;
                 continue;

@@ -759,8 +759,10 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
             if (isEnemy(e.actor) && e.kind == sts::EventKind::Damage && !combatfx::tick(e))
                 starts.emplace(e.actor, .085f * (std::min)(3, static_cast<int>(starts.size())));
         }
-        for (const auto& e : events)
+        std::map<std::uint64_t, float> impacts;
+        for (std::size_t i = 0; i < events.size(); ++i)
         {
+            const auto& e = events[i];
             using K = sts::EventKind;
             auto source = e.actor < 0 ? nullptr : actors_->getChildByTag(e.actor);
             auto target = e.target < 0 ? nullptr : actors_->getChildByTag(e.target);
@@ -774,11 +776,10 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
             else if (source && target && isEnemy(e.actor) && e.kind == K::Damage)
             {
                 int& hit = hits[{e.actor,e.target}];
-                if (hit < 3)
-                {
-                    combatfx::attack(effects_, source, target, hit, starts.at(e.actor) + .095f * hit);
-                    ++hit;
-                }
+                const float wait = starts.at(e.actor) + .095f * (std::min)(hit, 2);
+                combatfx::markImpact(events, i, wait + combatfx::flightTime, impacts);
+                if (hit < 3) combatfx::attack(effects_, source, target, hit, wait);
+                ++hit;
             }
             if (target && target->getName() == "rock_beast" && combatfx::burrows(e))
                 combatfx::dive(effects_, target);
@@ -795,16 +796,10 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
             std::stable_partition(totals.begin(), totals.end(), [](const sts::BattleEvent& e) {
                 return e.kind == sts::EventKind::Damage;
             });
-        hits.clear();
         for (const auto& e : terminal ? totals : events)
         {
-            float delay = 0;
-            if (e.kind == sts::EventKind::Damage && !combatfx::tick(e) && starts.count(e.actor))
-            {
-                const int hit = hits[{e.actor,e.target}]++;
-                delay = starts.at(e.actor) + .1925f + .095f * (std::min)(2,hit);
-            }
-            showEffect(e, delay);
+            auto impact = impacts.find(e.sequence);
+            showEffect(e, impact == impacts.end() ? 0.f : impact->second);
         }
     }
     lastSeen_ = batch.nextCursor;

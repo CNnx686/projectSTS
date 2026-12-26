@@ -97,5 +97,17 @@ int main()
     auto mixed = cues(b, view, 0, true);
     assert(mixed.size() == 5 && mixed[0].value == 10 && tick(mixed[1]) && mixed[2].target == 3);
     assert(mixed[3].actor == 1 && mixed[4].value == 0);
+    std::map<std::uint64_t, float> times;
+    auto loss = e;
+    loss.kind = K::Block;
+    loss.value = -3;
+    std::vector<sts::BattleEvent> actions{loss, loss, loss, e, loss, e, loss};
+    actions[0].actor = -1;
+    for (unsigned i = 0; i < actions.size(); ++i) actions[i].sequence = i + 1;
+    markImpact(actions, 3, .20f, times);
+    markImpact(actions, 5, .30f, times);
+    assert(times.size() == 5 && times.at(2) == times.at(3) && times.at(3) == times.at(4));
+    assert(times.at(5) == times.at(6) && times.at(5) > times.at(4));
+    assert(!times.count(1) && !times.count(7));
     std::cout << "Combat cues PASS: 21 cards, poison, burrow, cursor, gap, final hits, split targets\n";
 }
