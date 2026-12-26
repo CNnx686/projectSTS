@@ -112,7 +112,7 @@ Unit readEnemy(Reader& r, int id) {
     return enemy;
 }
 Fields pack(const CoopSnapshot& s) {
-    if (!s.battleId || !s.revision || s.round < 1 || s.round > std::numeric_limits<int>::max() ||
+    if (!s.battleId || !s.revision || s.round < 1 ||
         s.activeSlot < -1 || s.activeSlot > 1 ||
         ((s.activeSlot < 0) != s.won.has_value()) ||
         s.enemies.empty() || s.enemies.size() > maxEnemies)
