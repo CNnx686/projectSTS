@@ -516,6 +516,14 @@ struct CoopSession::Impl {
         for (const auto& player : snapshot.players) {
             const auto selected = character(player.characterId);
             require(selected.has_value());
+            require(player.unit.name == selected->name &&
+                    player.unit.maxHp == selected->maxHp);
+            // Every card remains in exactly one pile throughout a battle.
+            const auto cardsInPiles = player.hand.size() +
+                static_cast<std::size_t>(player.drawCount) +
+                static_cast<std::size_t>(player.discardCount) +
+                static_cast<std::size_t>(player.exhaustCount);
+            require(cardsInPiles == selected->deck.size());
             // CoopBattleHost publishes the complete equipped loadout in its
             // original order. A peer cannot silently remove, add, or reorder relics.
             require(player.relics == selected->relics);
