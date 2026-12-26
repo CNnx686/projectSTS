@@ -1512,7 +1512,7 @@ void testN14_GuestRejectsInvalidSnapshotEventPairing() {
         "3", "0", "0", "0", "0", "0",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
         "3", "0", "0", "0", "0", "0",
-        "2", "Enemy", "31", "0", "0", "0", "0",
+        "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
     const net::Message eventList{net::Msg::EventList, {"77", "1", "0"}};
@@ -1834,7 +1834,7 @@ void testN23_GuestRejectsMalformedIntentAndBattleState() {
         "3", "0", "0", "0", "0", "0",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
         "3", "0", "0", "0", "0", "0",
-        "2", "Enemy", "31", "0", "0", "0", "0",
+        "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
     // Every mutation is syntactically valid. It must still be rejected because
@@ -1908,7 +1908,7 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
         "3", "0", "0", "0", "0", "0",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
         "3", "0", "0", "0", "0", "0",
-        "2", "Enemy", "31", "0", "0", "0", "0",
+        "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
     // Unknown cards, duplicate hand instances, foreign relics, and another
@@ -2104,7 +2104,7 @@ void testN20_GuestRejectsSnapshotRosterMutation() {
         "3", "0", "0", "0", "0", "0",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
         "3", "0", "0", "0", "0", "0",
-        "2", "Enemy", "31", "0", "0", "0", "0",
+        "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
     const net::Message firstEvents{net::Msg::EventList, {"77", "1", "0"}};
