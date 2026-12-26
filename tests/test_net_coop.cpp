@@ -1796,6 +1796,39 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
 }
 
 // ===========================================================================
+// N18 (Guest API rejects commands outside their authoritative room phase)
+// ===========================================================================
+void testN18_GuestCommandsRespectRoomPhaseAndRevision() {
+    CoopPair pair;
+    CHECK_TRUE(pair.connectAndReady("hayek", "hayek"));
+    if (pair.guest.room().phase != net::RoomPhase::Lobby) return;
+
+    // Lobby accepts roster/ready commands, but never battle commands.
+    CHECK_EQ(pair.guest.endTurn(1, 1).code, sts::Error::WrongPhase);
+    CHECK_EQ(pair.guest.playCard(1, 1, 1, 2).code, sts::Error::WrongPhase);
+
+    net::CoopEncounter encounter;
+    encounter.baseHp = 40;
+    encounter.pattern = {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}};
+    CHECK_EQ(pair.host.startBattle(1801u, encounter).code, sts::Error::Ok);
+    CHECK_TRUE(pair.syncSnapshots());
+    if (!pair.guest.snapshot()) return;
+
+    const auto battleId = pair.guest.snapshot()->battleId;
+    const auto revision = pair.guest.snapshot()->revision;
+    CHECK_EQ(pair.guest.selectCharacter("hayek").code, sts::Error::WrongPhase);
+    CHECK_EQ(pair.guest.ready(true).code, sts::Error::WrongPhase);
+    CHECK_EQ(pair.guest.endTurn(battleId, revision + 1).code, sts::Error::Stale);
+    CHECK_EQ(pair.guest.playCard(battleId + 1, revision, 1, 2).code, sts::Error::Stale);
+
+    // Rejected local calls must not mutate the host's authoritative state.
+    CHECK_EQ(pair.host.room().phase, net::RoomPhase::Battle);
+    CHECK_EQ(pair.host.snapshot()->battleId, battleId);
+    CHECK_EQ(pair.host.snapshot()->revision, revision);
+}
+
+
+// ===========================================================================
 // N17 (Guest rejects semantically invalid Room roster state)
 // ===========================================================================
 void testN17_GuestRejectsInvalidRoomRoster() {
@@ -1865,4 +1898,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N15", "completed battle returns to lobby and restarts cleanly on the same TCP pair", &testN15_RestartBattleAfterTerminalRoomTransition, "N");
     sts_test::registerTest("N16", "stale BattleEnd from previous battle is rejected after restart", &testN16_RejectsStaleBattleEndAfterRestart, "N");
     sts_test::registerTest("N17", "guest rejects unknown room characters and ready empty slots", &testN17_GuestRejectsInvalidRoomRoster, "N");
+    sts_test::registerTest("N18", "guest rejects lobby/battle commands in the wrong phase and stale revisions", &testN18_GuestCommandsRespectRoomPhaseAndRevision, "N");
 }

@@ -430,3 +430,12 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - CoopSession::Impl::onGuest() 现要求每个非空角色 ID 均能在当前 GameData 目录中解析，并要求 ready 槽位必须已有角色；空角色且未准备仍合法，双方选择相同角色仍合法。
 - 新增 N17，使用真实 TCP loopback 伪 Host 分别发送未知角色 ID 和“空角色 + ready=true”，验证 Guest 断开并回到 Offline，不发布无效房间状态。
 - **验证状态：**代码与回归用例已提交；尚未在 Windows/MSVC 环境编译或运行，N17 及 N8–N16 仍待复测，不标记 PASS。
+
+
+## 2026-12-26：Guest API 阶段门禁与过期操作快速拒绝
+
+- 检查发现 Guest 的大厅操作和战斗操作共用只检查 peerConnected 的通用发送队列，导致错误阶段的命令仍会被排入 TCP 发送队列，依赖 Host 后续拒绝。
+- 新增 queueLobby()，Guest 的 selectCharacter()/ready() 只有在 Lobby 阶段才能排队；Guest 的 playCard()/endTurn() 只有在 Battle 阶段且本地已发布快照的 battleId/revision 匹配、战斗未终局时才排队。
+- Host 的 act()/lobbyAction() 权威校验保持不变；本地门禁只是减少无效网络请求，不取代 Host 对角色、回合和卡牌合法性的判断。
+- 新增 N18，覆盖 Guest 在 Lobby 发战斗操作、在 Battle 发大厅操作，以及 battleId/revision 过期时的快速拒绝，并检查 Host 快照不被这些调用改变。
+- **验证状态：**源码改动和提交差异复核完成；N18 及此前 N8–N17 尚未在 Windows/MSVC 环境编译运行，待复测，不标记 PASS。

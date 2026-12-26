@@ -262,6 +262,11 @@ struct CoopSession::Impl {
         if (!room.peerConnected) return fail(Error::WrongPhase,"Peer unavailable");
         return send(m,std::move(f)) ? Result{} : fail(Error::BadResult,"Connection closed");
     }
+    Result queueLobby(Msg m, Fields f) {
+        if (room.phase != RoomPhase::Lobby)
+            return fail(Error::WrongPhase,"Not in lobby");
+        return queue(m,std::move(f));
+    }
     Result publish(bool start) {
         auto next = bridge.snapshot();
         if (!next || next->battleId != activeBattle) {
@@ -362,6 +367,10 @@ struct CoopSession::Impl {
             if (result.code != Error::Ok && room.phase != RoomPhase::Offline) notice(Notice::Rejected,result);
             return result;
         }
+        if (room.phase != RoomPhase::Battle)
+            return fail(Error::WrongPhase,"Not in battle");
+        if (!published || published->won || id != published->battleId || rev != published->revision)
+            return fail(Error::Stale,"Stale battle or revision");
         Fields f{to_string(id),to_string(rev)};
         if (kind == Msg::PlayCard) f.insert(f.end(),{to_string(instance),to_string(target.value_or(-1))});
         return queue(kind,std::move(f));
@@ -526,11 +535,11 @@ Result CoopSession::join(const std::string& ipv4,std::uint16_t port) {
 Result CoopSession::selectCharacter(const std::string& id) {
     auto& s = *impl_;
     if (id.empty() || id.size()>256 || !s.character(id)) return fail(Error::BadCharacter,"Unknown character");
-    return s.room.isHost ? s.lobbyAction(0,Msg::SelectCharacter,id) : s.queue(Msg::SelectCharacter,{id});
+    return s.room.isHost ? s.lobbyAction(0,Msg::SelectCharacter,id) : s.queueLobby(Msg::SelectCharacter,{id});
 }
 Result CoopSession::ready(bool value) {
     auto& s = *impl_;
-    return s.room.isHost ? s.lobbyAction(0,Msg::Ready,to_string(value)) : s.queue(Msg::Ready,{to_string(value)});
+    return s.room.isHost ? s.lobbyAction(0,Msg::Ready,to_string(value)) : s.queueLobby(Msg::Ready,{to_string(value)});
 }
 Result CoopSession::startBattle(std::uint32_t seed) {
     return impl_->start(seed, std::nullopt);
