@@ -315,6 +315,84 @@ static void testRewardPoolDataDriven() {
     std::cout << "Reward pool exclusions come from character JSON PASS\n";
 }
 
+static void testSharedEnemyIntentContract() {
+    const auto accepted = [](const CoreEnemyIntent& intent) {
+        CHECK_TRUE(Battle::isValidEnemyIntent(intent));
+    };
+    const auto rejected = [](const CoreEnemyIntent& intent) {
+        CHECK_TRUE(!Battle::isValidEnemyIntent(intent));
+    };
+
+    CoreEnemyIntent intent;
+    intent.kind = CoreIntentKind::Attack; intent.damage = 8;
+    accepted(intent);
+    intent.status = StatusType::Vulnerable; intent.stacks = 2;
+    accepted(intent);
+    intent.block = 1;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{}; intent.kind = CoreIntentKind::Defend; intent.block = 5;
+    accepted(intent);
+    intent.damage = 1;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{}; intent.kind = CoreIntentKind::Buff;
+    intent.status = StatusType::Strength; intent.stacks = 2;
+    accepted(intent);
+    intent.status = StatusType::Weak;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{}; intent.kind = CoreIntentKind::Debuff;
+    intent.status = StatusType::Strength; intent.stacks = -2;
+    intent.stacksMin = -2; intent.stacksMax = -1;
+    accepted(intent);
+    intent.stacks = 1; intent.stacksMin = -1; intent.stacksMax = -1;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{}; intent.kind = CoreIntentKind::Debuff;
+    intent.shieldLoss = 6;
+    accepted(intent);
+
+    intent = CoreEnemyIntent{}; intent.kind = CoreIntentKind::Burrow; intent.block = 8;
+    accepted(intent);
+    intent.stacks = 1;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{}; intent.kind = CoreIntentKind::Stunned;
+    accepted(intent);
+    intent.block = 1;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{}; intent.kind = CoreIntentKind::Unknown;
+    accepted(intent);
+    intent.damage = 1;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{}; intent.kind = CoreIntentKind::Attack;
+    intent.damage = 8; intent.status = StatusType::Vulnerable;
+    intent.stacks = 0; intent.stacksMin = 0; intent.stacksMax = 2;
+    accepted(intent);
+    intent.status = StatusType::Strength;
+    rejected(intent);
+
+    // The production JSON catalog must pass the same validator all the way
+    // through provider loading and Battle::startBattle for every built-in enemy.
+    CardLibrary library;
+    load(library, "Resources");
+    library.activate();
+    const CoreEnemyKind kinds[] = {
+        CoreEnemyKind::Slime, CoreEnemyKind::SkeletonMage,
+        CoreEnemyKind::RockBeast, CoreEnemyKind::Gatekeeper
+    };
+    for (CoreEnemyKind kind : kinds) {
+        Battle battle(91);
+        CHECK_TRUE(battle.addPlayer(500, {}));
+        CHECK_TRUE(battle.addRuleEnemy(kind));
+        CHECK_TRUE(battle.startBattle());
+    }
+    std::cout << "Shared enemy intent contract and all built-in rule enemies PASS\\n";
+}
+
 static void testEnemyJsonExecution() {
     {
         TempContent temp;
@@ -1427,6 +1505,7 @@ int main() {
     testCombatantNumericSaturation();
     testBattleNumericSaturation();
     testRuleEnemyProviderValidation();
+    testSharedEnemyIntentContract();
     testOfficialCatalog();
     testRewardPoolDataDriven();
     testEnemyJsonExecution();
