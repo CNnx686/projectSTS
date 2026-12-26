@@ -316,7 +316,65 @@ void testStrictIntentFieldValidation()
     Battle strengthRange(12);
     assert(strengthRange.addPlayer(30, {}));
     assert(strengthRange.addEnemy(std::make_unique<Combatant>(20), {randomStrengthCurse}));
-    std::cout << "Strict intent-specific field validation PASS\\n";
+    std::cout << "Strict intent-specific field validation PASS\n";
+}
+
+struct InvalidRuleProviderConfig { int mode = 0; };
+static bool invalidRuleProviderLoad(const void* raw, CoreEnemyKind kind, EnemySlot& slot) {
+    const auto& config = *static_cast<const InvalidRuleProviderConfig*>(raw);
+    slot.kind = kind;
+    slot.unit = std::make_unique<Combatant>(40);
+    slot.pattern = {attack(5)};
+    if (config.mode == 1) {
+        slot.stunAtPercent = 50;
+        slot.stunIntent.kind = CoreIntentKind::Stunned;
+        slot.stunText = "unexpected stun";
+    } else if (config.mode == 2) {
+        slot.maxRoars = 1;
+        slot.burrowAtPercent = 30;
+        slot.burrowIntent.kind = CoreIntentKind::Burrow;
+        slot.burrowIntent.block = 5;
+        slot.burrowText = "burrow";
+        // Missing roarFallback must make this RockBeast invalid.
+    } else if (config.mode == 3) {
+        slot.stunAtPercent = 50;
+        slot.stunIntent.kind = CoreIntentKind::Stunned;
+        slot.stunText = "stun";
+        // Gatekeeper requires a phase-two pattern as well.
+    } else if (config.mode == 4) {
+        slot.pattern.assign(65, attack(5));
+    } else if (config.mode == 5) {
+        slot.roarFallback.damage = 1; // ignored fields on an inactive fallback are invalid too
+    }
+    return true;
+}
+static void testRuleProviderBoundaryValidation() {
+    const RuleEnemyProvider previous = ruleEnemyProvider();
+    struct RestoreProvider {
+        RuleEnemyProvider value;
+        ~RestoreProvider() { ruleEnemyProvider() = value; }
+    } restore{previous};
+
+    InvalidRuleProviderConfig config;
+    const auto rejected = [&](CoreEnemyKind kind, int mode) {
+        config.mode = mode;
+        ruleEnemyProvider() = {&config, &invalidRuleProviderLoad};
+        Battle battle(100 + mode);
+        assert(battle.addPlayer(40, {}));
+        assert(!battle.addRuleEnemy(kind));
+    };
+    rejected(CoreEnemyKind::Slime, 1);       // boss-only mechanic on an ordinary enemy
+    rejected(CoreEnemyKind::RockBeast, 2);   // missing roar fallback
+    rejected(CoreEnemyKind::Gatekeeper, 3);  // missing phase-two pattern
+    rejected(CoreEnemyKind::Slime, 4);       // unbounded intent cycle
+    rejected(CoreEnemyKind::Slime, 5);       // ignored inactive-special fields
+
+    ruleEnemyProvider() = {&config, &invalidRuleProviderLoad};
+    Battle generic(200);
+    assert(generic.addPlayer(40, {}));
+    assert(!generic.addRuleEnemy(CoreEnemyKind::Generic));
+    assert(!generic.addRuleEnemy(static_cast<CoreEnemyKind>(99)));
+    std::cout << "Custom rule-enemy provider cannot bypass core contracts PASS\\n";
 }
 
 int main()
@@ -331,5 +389,6 @@ int main()
     testCoopPlayersBothDieFromPoisonBeforeDraw();
     testBuffCapAndValidation();
     testStrictIntentFieldValidation();
+    testRuleProviderBoundaryValidation();
     std::cout << "\nAll Battle enemy tests passed!\n";
 }
