@@ -573,6 +573,24 @@ bool parseCard(const Json& value, CardDefinition& definition, std::string& error
 
 CoreEnemyIntent parseIntent(const Json& value) {
     CoreEnemyIntent intent;
+    // Reject misspelled/ignored fields rather than silently loading a different
+    // intent than the content author intended.
+    const std::set<std::string> allowed = {
+        "type", "damage", "hits", "block", "shieldLoss", "stacks", "status",
+        "strengthCap", "damageMin", "damageMax", "blockMin", "blockMax",
+        "stacksMin", "stacksMax"
+    };
+    if (!value.IsObject()) {
+        intent.kind = static_cast<CoreIntentKind>(-1);
+        return intent;
+    }
+    for (Json::ConstMemberIterator it = value.MemberBegin(); it != value.MemberEnd(); ++it) {
+        const std::string key(it->name.GetString(), it->name.GetStringLength());
+        if (allowed.find(key) == allowed.end()) {
+            intent.kind = static_cast<CoreIntentKind>(-1);
+            return intent;
+        }
+    }
     // Never let an unrecognized string inherit the default Unknown no-op.
     // Unknown is an explicit legacy intent; malformed input gets an invalid enum.
     if (!intentType(text(value, "type"), intent.kind))
