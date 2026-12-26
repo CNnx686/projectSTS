@@ -503,6 +503,9 @@ public:
         if (slot.kind != kind || !slot.unit || !slot.unit->isAlive() ||
             slot.pattern.empty() || slot.pattern.size() > 64 ||
             slot.phaseTwoPattern.size() > 64 ||
+            !isValidIntent(slot.roarFallback) ||
+            !isValidIntent(slot.burrowIntent) ||
+            !isValidIntent(slot.stunIntent) ||
             (hasRockMechanic && kind != CoreEnemyKind::RockBeast) ||
             (hasBossMechanic && kind != CoreEnemyKind::Gatekeeper) ||
             (kind == CoreEnemyKind::RockBeast &&
