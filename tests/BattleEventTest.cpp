@@ -80,7 +80,7 @@ void multiEnemyPoisonSettlement() {
         if (event.kind == K::Victory) victory = event.sequence;
     }
     assert(lastDeath != 0 && victory > lastDeath);
-    std::cout << "Multi-enemy poison deaths settle once after the final death PASS\\n";
+    std::cout << "Multi-enemy poison deaths settle once after the final death PASS\n";
 }
 void capacity() {
     BattleEventLog log; for(int i=0;i<205;++i){CoreBattleEvent e;e.value=i;log.push(e);}
