@@ -1978,7 +1978,9 @@ void testN24_GuestAcceptsSupportedIntentVariants() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    for (int scenario = 0; scenario != 10; ++scenario) {
+    // Scenario 10 covers the real post-victory revive contract: the combat
+    // snapshot retains 0 HP, while the separate outcome revives the player.
+    for (int scenario = 0; scenario != 11; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2181,6 +2183,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             snapshot[4] = "-1";
             snapshot[5] = "1";
             snapshot[39] = "0";
+            if (scenario == 10) snapshot[10] = "0"; // Player 0 died; player 1 survived.
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
         if (scenario == 7) {
@@ -2199,6 +2202,16 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
                 "victory", "-1", "-1", "0", "0", "战斗胜利",
                 "system", "0", "-1", "1", "0", "unexpected-after-outcome"
             }}));
+        } else if (scenario == 10) {
+            // The dead combatant stays at 0 HP in the snapshot. The revive
+            // event reports the post-battle carry-over HP (80 / 2 = 40).
+            CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
+                "77", "1", "2",
+                "victory", "-1", "-1", "0", "0", "战斗胜利",
+                "revive", "0", "0", "40", "0", ""
+            }}));
+            CHECK_TRUE(fakeHost.send({net::Msg::BattleEnd, {"77", "1", "1"}}));
+            CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
         } else if (scenario == 5) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
                 "77", "1", "1",
@@ -2230,20 +2243,29 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         }
         bool disconnected = false;
         bool acceptedTerminalGap = false;
-        for (int i = 0; i < 500 && !disconnected && !acceptedTerminalGap; ++i) {
+        bool acceptedTerminalRevive = false;
+        for (int i = 0; i < 500 && !disconnected &&
+             !acceptedTerminalGap && !acceptedTerminalRevive; ++i) {
             for (const auto& notice : pump())
                 disconnected = disconnected || notice.kind == net::Notice::Disconnected;
             acceptedTerminalGap = scenario == 8 &&
                 guest.room().phase == net::RoomPhase::Lobby &&
                 guest.snapshot() && guest.snapshot()->won == std::optional<bool>(true);
-            if (!disconnected && !acceptedTerminalGap)
+            acceptedTerminalRevive = scenario == 10 &&
+                guest.room().phase == net::RoomPhase::Lobby &&
+                guest.snapshot() && guest.snapshot()->won == std::optional<bool>(true);
+            if (!disconnected && !acceptedTerminalGap && !acceptedTerminalRevive)
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        if (scenario == 8) {
-            CHECK_TRUE(acceptedTerminalGap);
+        if (scenario == 8 || scenario == 10) {
+            CHECK_TRUE(scenario == 8 ? acceptedTerminalGap : acceptedTerminalRevive);
             CHECK_FALSE(disconnected);
             CHECK_EQ(guest.room().phase, net::RoomPhase::Lobby);
             CHECK_TRUE(guest.snapshot() && guest.snapshot()->won == std::optional<bool>(true));
+            if (scenario == 10) {
+                CHECK_EQ(guest.snapshot()->players[0].unit.hp, 0);
+                CHECK_EQ(guest.snapshot()->players[0].unit.maxHp, 80);
+            }
         } else {
             CHECK_TRUE(disconnected);
             CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
