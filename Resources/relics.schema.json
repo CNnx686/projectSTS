@@ -54,15 +54,18 @@
               },
               "value": {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 1000000
               },
               "min": {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 1000000
               },
               "max": {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 1000000
               }
             },
             "required": [
