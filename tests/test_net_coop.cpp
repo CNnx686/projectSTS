@@ -1978,9 +1978,7 @@ void testN24_GuestAcceptsSupportedIntentVariants() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    // Scenario 10 covers the real post-victory revive contract: the combat
-    // snapshot retains 0 HP, while the separate outcome revives the player.
-    for (int scenario = 0; scenario != 11; ++scenario) {
+    for (int scenario = 0; scenario != 10; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2140,7 +2138,9 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    for (int scenario = 0; scenario != 10; ++scenario) {
+    // Scenario 10 covers the real post-victory revive contract: the combat
+    // snapshot retains 0 HP, while the separate outcome revives the player.
+    for (int scenario = 0; scenario != 11; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
