@@ -246,7 +246,7 @@ inline void card(Node *layer, Node *caster, Node *target, Spell s)
     });
 }
 
-constexpr int venomTag = 4610, omenTag = 4611, exitTag = 4612, motionTag = 1820;
+constexpr int venomTag = 4610, omenTag = 4611, exitTag = 4612, diveTag = 4613, motionTag = 1820;
 
 inline void pose(Node *a, FiniteTimeAction *action)
 {
@@ -351,9 +351,25 @@ inline void arrive(Node *layer, Node *a)
 
 inline void dive(Node *layer, Node *a)
 {
-    // Pivot at the feet. Keep the silhouette inside the original hit area.
-    pose(a, Sequence::create(ScaleTo::create(.14f, 1, .31f), DelayTime::create(.08f),
-                             EaseBackOut::create(ScaleTo::create(.21f, 1)), nullptr));
+    // Crop the standing sprite from the ground up. Its bottom anchor makes
+    // the shoulders descend, while a concurrent hit can still move it sideways.
+    if (a->getActionByTag(diveTag) || a->getActionByTag(exitTag)) return;
+    auto depth = Sequence::create(ScaleTo::create(.14f, 1, .91f), DelayTime::create(.08f),
+                                  EaseBackOut::create(ScaleTo::create(.21f, 1)), nullptr);
+    depth->setTag(diveTag);
+    a->runAction(depth);
+    for (auto child : a->getChildren())
+    {
+        auto sprite = dynamic_cast<Sprite *>(child);
+        if (!sprite) continue;
+        const auto original = sprite->getTextureRect();
+        sprite->runAction(ActionFloat::create(.43f, 0, 1, [sprite, original](float t) {
+            auto visible = original;
+            const float u = (std::min)({1.f, t / .33f, (1.f - t) / .49f});
+            visible.size.height *= 1 - .66f * u * u * (3 - 2 * u);
+            sprite->setTextureRect(visible);
+        }));
+    }
     clip(layer, a->getPosition() + Vec2(0, 7), .48f, [](DrawNode &d, float t) {
         d.drawSolidCircle(Vec2::ZERO, 46, 0, 28, 1, .17f, {.08f, .04f, .02f, .85f});
         for (int i = 0; i < 18; ++i)
@@ -468,6 +484,7 @@ inline void enemySkill(Node *layer, Node *caster, Node *target, bool guard)
 inline void fall(Node *layer, Node *a)
 {
     if (a->getActionByTag(exitTag)) return;
+    a->stopActionByTag(diveTag);
     const auto &key = a->getName();
     bool slime = key == "slime", mage = key == "skeleton_mage", boss = key == "gatekeeper";
     a->setOpacity(245);
