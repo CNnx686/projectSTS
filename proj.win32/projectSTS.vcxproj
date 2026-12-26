@@ -165,6 +165,7 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClCompile Include="..\Classes\Audio\GameAudio.cpp" />
     <ClCompile Include="..\Classes\Scenes\MainMenuScene.cpp" />
     <ClCompile Include="..\Classes\Scenes\SettingsScene.cpp" />
+    <ClCompile Include="..\Classes\Views\ArtManifest.cpp" />
     <ClCompile Include="..\Classes\Views\CardView.cpp" />
     <ClCompile Include="..\Classes\Views\HandView.cpp" />
     <ClCompile Include="..\Classes\Views\CombatantView.cpp" />
@@ -197,6 +198,7 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClInclude Include="..\Classes\Scenes\MainMenuScene.h" />
     <ClInclude Include="..\Classes\Scenes\MenuUI.h" />
     <ClInclude Include="..\Classes\Scenes\SettingsScene.h" />
+    <ClInclude Include="..\Classes\Views\ArtManifest.h" />
     <ClInclude Include="..\Classes\Views\CardView.h" />
     <ClInclude Include="..\Classes\Views\HandView.h" />
     <ClInclude Include="..\Classes\Views\CombatantView.h" />
