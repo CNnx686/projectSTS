@@ -554,6 +554,11 @@ bool validateCard(const CardDefinition& definition, std::string& error) {
         error = card.id + ": power card has no AddPower effect";
         return false;
     }
+    // The content loader and runtime must agree on the exact set of resolvable cards.
+    if (!Battle::canResolveCard(card)) {
+        error = card.id + ": card is not supported by the battle core";
+        return false;
+    }
     return true;
 invalid:
     error = card.id + ": effect/target/parameter combination is invalid";
