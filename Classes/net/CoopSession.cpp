@@ -609,6 +609,21 @@ struct CoopSession::Impl {
                     e.kind == "victory" || e.kind == "defeat" || e.kind == "system" ||
                     e.kind == "revive";
                 require(knownKind);
+                // Event IDs use the same stable namespace as snapshots:
+                // players 0..1, enemies 2..maxId, and -1 only for "no unit".
+                const bool validUnit = [&](int id) { return id >= 0 && id <= maxId; };
+                if (e.kind == "card" || e.kind == "chain" ||
+                    e.kind == "relic" || e.kind == "power")
+                    require(e.source >= 0 && e.source <= 1);
+                if (e.kind == "turn" || e.kind == "turn_end")
+                    require(validUnit(e.source) && e.target == -1);
+                if (e.kind == "damage" || e.kind == "poison" ||
+                    e.kind == "block" || e.kind == "block_loss" ||
+                    e.kind == "debuff" || e.kind == "status" ||
+                    e.kind == "status_tick" || e.kind == "down" ||
+                    e.kind == "heal")
+                    require(validUnit(e.target));
+                if (e.kind == "poison") require(e.source == -1);
                 require(e.amount >= 0 || (e.kind == "debuff" && e.detail == "strength"));
                 // Outcome/revival events must agree with the exact snapshot paired
                 // with this batch; otherwise a stale log could contradict combat state.
