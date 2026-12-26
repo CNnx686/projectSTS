@@ -573,8 +573,6 @@ bool parseCard(const Json& value, CardDefinition& definition, std::string& error
 
 CoreEnemyIntent parseIntent(const Json& value) {
     CoreEnemyIntent intent;
-    // Reject misspelled/ignored fields rather than silently loading a different
-    // intent than the content author intended.
     const std::set<std::string> allowed = {
         "type", "damage", "hits", "block", "shieldLoss", "stacks", "status",
         "strengthCap", "damageMin", "damageMax", "blockMin", "blockMax",
@@ -591,33 +589,56 @@ CoreEnemyIntent parseIntent(const Json& value) {
             return intent;
         }
     }
-    // Never let an unrecognized string inherit the default Unknown no-op.
-    // Unknown is an explicit legacy intent; malformed input gets an invalid enum.
     if (!intentType(text(value, "type"), intent.kind))
         intent.kind = static_cast<CoreIntentKind>(-1);
-    // Missing required values use an invalid sentinel instead of silently
-    // becoming zero through integer(..., fallback=0).
-    intent.damage = value.HasMember("damage") ? integer(value, "damage", -1) : -1;
-    intent.hits = integer(value, "hits", 1);
-    intent.block = value.HasMember("block") ? integer(value, "block", -1) : -1;
-    intent.shieldLoss = integer(value, "shieldLoss");
-    intent.stacks = value.HasMember("stacks") ? integer(value, "stacks", -1) :
-        ((intent.kind == CoreIntentKind::Attack ||
-          (intent.kind == CoreIntentKind::Debuff && value.HasMember("shieldLoss"))) ? 0 : -1);
-    intent.strengthCap = integer(value, "strengthCap", 4);
+
+    // Canonical neutral defaults match CoreEnemyIntent. Required fields are
+    // checked per kind below; malformed supplied integers get an out-of-domain sentinel.
+    const int malformed = -1000001;
+    const auto readInt = [&](const char* key, int fallback) {
+        return value.HasMember(key) ? integer(value, key, malformed) : fallback;
+    };
+    intent.damage = readInt("damage", 0);
+    intent.hits = readInt("hits", 1);
+    intent.block = readInt("block", 0);
+    intent.shieldLoss = readInt("shieldLoss", 0);
+    intent.stacks = readInt("stacks", 0);
+    intent.strengthCap = readInt("strengthCap", 4);
+    intent.damageMin = readInt("damageMin", -1);
+    intent.damageMax = readInt("damageMax", -1);
+    intent.blockMin = readInt("blockMin", -1);
+    intent.blockMax = readInt("blockMax", -1);
+    intent.stacksMin = readInt("stacksMin", -1);
+    intent.stacksMax = readInt("stacksMax", -1);
+
     if (value.HasMember("status")) {
         if (!statusType(text(value, "status"), intent.status))
             intent.status = static_cast<StatusType>(-1);
-    } else if (intent.kind == CoreIntentKind::Buff || intent.kind == CoreIntentKind::Debuff ||
-               (intent.kind == CoreIntentKind::Attack && intent.stacks > 0)) {
-        intent.status = static_cast<StatusType>(-1);
     }
-    intent.damageMin = integer(value, "damageMin", -1);
-    intent.damageMax = integer(value, "damageMax", -1);
-    intent.blockMin = integer(value, "blockMin", -1);
-    intent.blockMax = integer(value, "blockMax", -1);
-    intent.stacksMin = integer(value, "stacksMin", -1);
-    intent.stacksMax = integer(value, "stacksMax", -1);
+
+    switch (intent.kind) {
+    case CoreIntentKind::Attack:
+        if (!value.HasMember("damage")) intent.damage = malformed;
+        break;
+    case CoreIntentKind::Defend:
+    case CoreIntentKind::Burrow:
+        if (!value.HasMember("block")) intent.block = malformed;
+        break;
+    case CoreIntentKind::Buff:
+        if (!value.HasMember("stacks") || !value.HasMember("status"))
+            intent.stacks = malformed;
+        break;
+    case CoreIntentKind::Debuff:
+        if (intent.shieldLoss == 0 &&
+            (!value.HasMember("stacks") || !value.HasMember("status")))
+            intent.stacks = malformed;
+        break;
+    case CoreIntentKind::Stunned:
+    case CoreIntentKind::Unknown:
+        break;
+    default:
+        break;
+    }
     return intent;
 }
 
@@ -678,6 +699,9 @@ bool validIntent(const CoreEnemyIntent& intent) {
     default:
         return false;
     }
+}
+bool validIntent(const CoreEnemyIntent& intent) {
+    return Battle::isValidEnemyIntent(intent);
 }
 
 bool validPattern(const std::vector<CoreEnemyIntent>& pattern) {
