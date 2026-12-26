@@ -82,10 +82,39 @@ void multiEnemyPoisonSettlement() {
     assert(lastDeath != 0 && victory > lastDeath);
     std::cout << "Multi-enemy poison deaths settle once after the final death PASS\n";
 }
+void multiEnemyTurnEndRelicSettlement() {
+    Battle b(45);
+    assert(b.addPlayer(80, {}));
+    assert(b.addRelic(0, "relic_ember"));
+    CoreEnemyIntent wait;
+    wait.kind = CoreIntentKind::Attack;
+    wait.damage = 0;
+    assert(b.addEnemy(std::make_unique<Combatant>(2), {wait}));
+    assert(b.addEnemy(std::make_unique<Combatant>(2), {wait}));
+    assert(b.startBattle());
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.getPhase() == BattlePhase::Victory);
+    assert(count(b, K::Death) == 2);
+    assert(count(b, K::Victory) == 1);
+    assert(count(b, K::Defeat) == 0);
+
+    std::uint64_t lastDeath = 0, victory = 0;
+    int enemyTurnStarts = 0;
+    const auto& events = b.getEventLog().entries();
+    for (const auto& event : events) {
+        if (event.kind == K::Death) lastDeath = event.sequence;
+        if (event.kind == K::Victory) victory = event.sequence;
+        if (event.kind == K::TurnStart && event.actor > 0) ++enemyTurnStarts;
+        assert(event.revision == 1);
+    }
+    assert(lastDeath != 0 && victory > lastDeath);
+    assert(enemyTurnStarts == 0); // End-turn relic victory skips the enemy phase.
+    std::cout << "Multi-enemy end-turn relic kills settle before enemy phase PASS\n";
+}
 void capacity() {
     BattleEventLog log; for(int i=0;i<205;++i){CoreBattleEvent e;e.value=i;log.push(e);}
     assert(log.entries().size()==200&&log.entries().front().sequence==6&&log.lastSequence()==205);
     for(std::size_t i=0;i<200;++i)assert(log.entries()[i].sequence==i+6);
     std::cout<<"200-entry bounded log PASS\n";
 }
-int main(){damageAndDeath();poisonAndChain();powerAndRelic();multiEnemyPoisonSettlement();capacity();std::cout<<"All Battle event tests passed!\n";}
+int main(){damageAndDeath();poisonAndChain();powerAndRelic();multiEnemyPoisonSettlement();multiEnemyTurnEndRelicSettlement();capacity();std::cout<<"All Battle event tests passed!\n";}
