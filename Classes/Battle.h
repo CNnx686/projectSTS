@@ -341,7 +341,7 @@ public:
         }
 
         if (players_.size() >= 2 || maxHp <= 0 || maxHp > 1000000 ||
-            currentHp <= 0 || currentHp > maxHp)
+            currentHp <= 0 || currentHp > maxHp || initialDeck.size() > 128)
         {
             return false;
         }
@@ -376,6 +376,7 @@ public:
         if (phase_ != BattlePhase::NotStarted || playerIndex < 0 ||
             playerIndex >= getPlayerCount()) return false;
         auto& relics = players_[playerIndex].relics;
+        if (relics.size() >= 16) return false;
         auto candidate = makeRelic(id);
         if (!candidate) return false;
         for (const auto& relic : relics)
@@ -394,7 +395,7 @@ public:
     bool addEnemy(std::unique_ptr<Combatant> enemy,
                   std::vector<CoreEnemyIntent> pattern)
     {
-        if (phase_ != BattlePhase::NotStarted ||
+        if (phase_ != BattlePhase::NotStarted || enemies_.size() >= 4 ||
             !enemy || !enemy->isAlive() || enemy->getMaxHp() > 1000000 ||
             pattern.empty() || pattern.size() > 64)
         {
@@ -422,7 +423,8 @@ public:
     // 规则基准敌人；maxHp=0 采用默认生命，正数允许内容模块指定生命。
     bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false)
     {
-        if (phase_ != BattlePhase::NotStarted || maxHp < 0 || maxHp > 1000000 ||
+        if (phase_ != BattlePhase::NotStarted || enemies_.size() >= 4 ||
+            maxHp < 0 || maxHp > 1000000 ||
             (coopScale && getPlayerCount() != 2)) return false;
         switch (kind) {
         case CoreEnemyKind::RockBeast:
