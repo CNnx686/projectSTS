@@ -51,6 +51,10 @@ struct Reader {
 Result fail(Error code, const char* why) { return {code, why}; }
 void require(bool valid) { if (!valid) throw BadMessage{}; }
 
+bool validStatusKey(const std::string& key) {
+    return key == "strength" || key == "weak" ||
+        key == "vulnerable" || key == "poison";
+}
 void validateWireUnit(const Unit& u, int expectedId) {
     if (u.id != expectedId || u.name.empty() || u.name.size() > 256 ||
         u.maxHp < 1 || u.maxHp > cap || u.hp < 0 || u.hp > u.maxHp ||
@@ -58,7 +62,7 @@ void validateWireUnit(const Unit& u, int expectedId) {
         u.persistentBlock > cap || u.statuses.size() > 512)
         throw std::invalid_argument("Invalid unit for network snapshot");
     for (const auto& status : u.statuses) {
-        if (status.first.empty() || status.first.size() > 256 ||
+        if (!validStatusKey(status.first) ||
             status.second < (status.first == "strength" ? -3 : 0) ||
             status.second > cap)
             throw std::invalid_argument("Invalid unit status for network snapshot");
@@ -134,6 +138,7 @@ Unit readUnit(Reader& r, int id) {
     u.persistentBlock = r.integer();
     for (int n = r.integer(0, 512); n > 0; --n) {
         auto key = r.str();
+        require(validStatusKey(key));
         require(u.statuses.emplace(key, r.integer(key == "strength" ? -3 : 0, cap)).second);
     }
     return u;
