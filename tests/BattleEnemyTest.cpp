@@ -296,6 +296,14 @@ void testStrictIntentFieldValidation()
     attackWithVulnerable.status = StatusType::Vulnerable;
     attackWithVulnerable.stacks = 2;
     assert(valid.addEnemy(std::make_unique<Combatant>(20), {attackWithVulnerable}));
+    auto attackWithRandomVulnerable = attack(5);
+    attackWithRandomVulnerable.status = StatusType::Vulnerable;
+    attackWithRandomVulnerable.stacks = 1;
+    attackWithRandomVulnerable.stacksMin = 1;
+    attackWithRandomVulnerable.stacksMax = 2;
+    Battle randomized(11);
+    assert(randomized.addPlayer(30, {}));
+    assert(randomized.addEnemy(std::make_unique<Combatant>(20), {attackWithRandomVulnerable}));
     std::cout << "Strict intent-specific field validation PASS\\n";
 }
 
