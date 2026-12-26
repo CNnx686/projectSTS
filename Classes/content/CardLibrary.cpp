@@ -1189,11 +1189,25 @@ bool CardLibrary::loadDirectory(const std::string& directory, std::string& error
                 return false;
             }
         }
+        std::set<std::string> equippedRelicIds;
         for (std::vector<std::string>::const_iterator id = character->relics.begin();
              id != character->relics.end(); ++id) {
-            if (relicIds.find(*id) == relicIds.end()) {
+            const RelicDefinition* selectedRelic = nullptr;
+            for (const auto& relic : nextRelics) {
+                if (relic.id == *id ||
+                    std::find(relic.aliases.begin(), relic.aliases.end(), *id) != relic.aliases.end()) {
+                    selectedRelic = &relic;
+                    break;
+                }
+            }
+            if (!selectedRelic) {
                 error = directory + "/characters.json: " + character->id +
                         " references unknown relic '" + *id + "'";
+                return false;
+            }
+            if (!equippedRelicIds.insert(selectedRelic->id).second) {
+                error = directory + "/characters.json: " + character->id +
+                        " equips the same relic more than once";
                 return false;
             }
         }
