@@ -146,7 +146,10 @@ public:
         int& current = statuses_[type];
         const long long total = static_cast<long long>(current) + amount;
         const long long minimum = type == StatusType::Strength ? -3LL : 0LL;
-        const long long bounded = (std::max)(minimum, (std::min)(total, 1000000LL));
+        // Strength event deltas are signed and may span from -3 to the cap;
+        // leave three units of headroom so the serialized delta stays <= 1e6.
+        const long long maximum = type == StatusType::Strength ? 999997LL : 1000000LL;
+        const long long bounded = (std::max)(minimum, (std::min)(total, maximum));
         current = static_cast<int>(bounded);
 
         // 层数为 0 时移除状态
