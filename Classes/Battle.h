@@ -954,7 +954,7 @@ private:
             if (enemy.unit.get() == &target) { updateSpecialIntent(enemy); break; }
     }
 
-    // 检查测试意图是否合法（正式 B 配置还需专项校验）
+    // 所有意图来源共用的语义、数值及随机区间校验
     static bool isValidIntent(const CoreEnemyIntent& intent)
     {
         // Keep every intent source inside the same bounded domain. In
