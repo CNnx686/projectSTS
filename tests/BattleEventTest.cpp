@@ -120,10 +120,14 @@ void capacity() {
 }
 void sequenceExhaustion() {
     const auto max = (std::numeric_limits<std::uint64_t>::max)();
-    BattleEventLog log(max);
+    BattleEventLog log(max - 1);
     CoreBattleEvent event;
+    assert(log.push(event));
+    assert(log.lastSequence() == max);
+    assert(log.entries().size() == 1);
+    assert(log.entries().front().sequence == max);
     assert(!log.push(event));
-    assert(log.entries().empty());
+    assert(log.entries().size() == 1);
     assert(log.lastSequence() == max);
     std::cout<<"Event sequence exhaustion does not wrap PASS\n";
 }
