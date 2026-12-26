@@ -4,6 +4,7 @@
 
 #include <cassert>
 #include <iostream>
+#include <limits>
 
 // ==================================================
 // T1：基础伤害与力量
@@ -203,6 +204,55 @@ void testT10()
 
 
 // ==================================================
+// T11：整数边界下的护盾、状态与中毒结算
+// ==================================================
+void testIntegerBoundarySafety()
+{
+    const int maxInt = (std::numeric_limits<int>::max)();
+    const int minInt = (std::numeric_limits<int>::min)();
+
+    Combatant defender(80);
+    defender.addBlock(maxInt);
+    defender.addBlock(maxInt);
+    defender.addPersistentBlock(maxInt);
+    defender.addPersistentBlock(maxInt);
+    assert(defender.getBlock() == maxInt);
+    assert(defender.getPersistentBlock() == maxInt);
+
+    // 先耗尽临时护盾，再耗尽持久护盾，最后才扣生命。
+    defender.takeDamage(maxInt);
+    assert(defender.getBlock() == 0);
+    assert(defender.getPersistentBlock() == maxInt);
+    assert(defender.getHp() == 80);
+
+    defender.takeDamage(maxInt);
+    assert(defender.getPersistentBlock() == 0);
+    assert(defender.getHp() == 80);
+
+    defender.takeDamage(maxInt);
+    assert(defender.getHp() == 0);
+
+    Combatant statuses(80);
+    statuses.addStatus(StatusType::Strength, minInt);
+    assert(statuses.getStatus(StatusType::Strength) == -3);
+
+    statuses.addStatus(StatusType::Weak, maxInt);
+    statuses.addStatus(StatusType::Weak, maxInt);
+    assert(statuses.getStatus(StatusType::Weak) == maxInt);
+    statuses.reduceTurnEndStatuses();
+    assert(statuses.getStatus(StatusType::Weak) == maxInt - 1);
+
+    statuses.addStatus(StatusType::Poison, maxInt);
+    assert(statuses.applyPoison() == maxInt);
+    assert(statuses.getHp() == 0);
+    assert(statuses.getStatus(StatusType::Poison) == maxInt - 1);
+
+    Combatant attacker(80);
+    Combatant target(80);
+    assert(Battle::calculateDamage(maxInt, attacker, target) == maxInt);
+}
+
+// ==================================================
 // 主函数：执行所有测试
 // ==================================================
 int main()
@@ -236,6 +286,9 @@ int main()
 
     testT10();
     std::cout << "T10 PASS\n";
+
+    testIntegerBoundarySafety();
+    std::cout << "T11 PASS\n";
 
     std::cout << "\nAll Combatant tests passed!\n";
 
