@@ -55,10 +55,37 @@ void powerAndRelic() {
     bool doubled=false;for(auto& e:b.getEventLog().entries())if(e.kind==K::Damage&&e.value==12)doubled=true;assert(doubled);
     std::cout<<"Power and relic trigger events PASS\n";
 }
+void multiEnemyPoisonSettlement() {
+    Battle b(44);
+    const auto poison = card(EffectKind::Poison, 1);
+    assert(b.addPlayer(80, {poison, poison}));
+    CoreEnemyIntent wait;
+    wait.kind = CoreIntentKind::Attack;
+    wait.damage = 1;
+    assert(b.addEnemy(std::make_unique<Combatant>(1), {wait}));
+    assert(b.addEnemy(std::make_unique<Combatant>(1), {wait}));
+    assert(b.startBattle());
+    assert(b.playCard(0, 0, 0) == PlayCardResult::Success);
+    assert(b.playCard(0, 0, 1) == PlayCardResult::Success);
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(b.getPhase() == BattlePhase::Victory);
+    assert(count(b, K::Death) == 2);
+    assert(count(b, K::Victory) == 1);
+    assert(count(b, K::Defeat) == 0);
+    const auto& events = b.getEventLog().entries();
+    std::uint64_t lastDeath = 0, victory = 0;
+    for (const auto& event : events) {
+        if (event.kind == K::Death) lastDeath = event.sequence;
+        if (event.kind == K::Victory) victory = event.sequence;
+    }
+    assert(lastDeath != 0 && victory > lastDeath);
+    std::cout << "Multi-enemy poison deaths settle once after the final death PASS\\n";
+}
 void capacity() {
     BattleEventLog log; for(int i=0;i<205;++i){CoreBattleEvent e;e.value=i;log.push(e);}
     assert(log.entries().size()==200&&log.entries().front().sequence==6&&log.lastSequence()==205);
     for(std::size_t i=0;i<200;++i)assert(log.entries()[i].sequence==i+6);
     std::cout<<"200-entry bounded log PASS\n";
 }
-int main(){damageAndDeath();poisonAndChain();powerAndRelic();capacity();std::cout<<"All Battle event tests passed!\n";}
+int main(){damageAndDeath();poisonAndChain();powerAndRelic();multiEnemyPoisonSettlement();capacity();std::cout<<"All Battle event tests passed!\n";}
