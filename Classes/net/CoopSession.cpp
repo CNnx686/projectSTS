@@ -429,10 +429,22 @@ struct CoopSession::Impl {
             require(!pending);
             auto next = unpack(r);
             const bool start = type == Msg::StartBattle;
-            if (start) require(room.phase == RoomPhase::Lobby && next.revision == 1 &&
-                               (!published || next.battleId > published->battleId));
-            else require(room.phase == RoomPhase::Battle && published && !published->won &&
-                         next.battleId == published->battleId && next.revision > published->revision);
+            if (start) {
+                require(room.phase == RoomPhase::Lobby && next.revision == 1 &&
+                        (!published || next.battleId > published->battleId));
+                // The room roster is the authority for the player identities in
+                // the first snapshot; do not let a peer switch characters only
+                // inside the battle payload.
+                require(next.players[0].characterId == room.characters[0] &&
+                        next.players[1].characterId == room.characters[1]);
+            } else {
+                require(room.phase == RoomPhase::Battle && published && !published->won &&
+                        next.battleId == published->battleId &&
+                        next.revision > published->revision);
+                // A later snapshot may update combat state, never the roster.
+                require(next.players[0].characterId == published->players[0].characterId &&
+                        next.players[1].characterId == published->players[1].characterId);
+            }
             pending = std::move(next); pendingStart = start; return;
         }
         if (type == Msg::EventList) {
