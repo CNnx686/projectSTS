@@ -1502,6 +1502,121 @@ void testN13_BackwardsClockClosesSession() {
     fakeHost.close();
 }
 
+// ===========================================================================
+// N14 (Guest rejects unpaired/duplicate battle notifications and clears staged state)
+// ===========================================================================
+void testN14_GuestRejectsInvalidSnapshotEventPairing() {
+    const std::vector<std::string> snapshot{
+        "77", "1", "123", "1", "0", "-1",
+        "hayek", "0", "Player1", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "hayek", "1", "Player2", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "2", "Enemy", "31", "31", "0", "0", "0",
+        "0", "3", "1", "0", "0", ""
+    };
+    const net::Message eventList{net::Msg::EventList, {"77", "1", "0"}};
+    // 0: EventList without Snapshot; 1: duplicate Snapshot while pairing;
+    // 2: duplicate EventList after a successful pair; 3: disconnect mid-pair.
+    for (int scenario = 0; scenario != 4; ++scenario) {
+        auto catalog = sts::makeMock();
+        net::TcpServer fakeHost;
+        CHECK_TRUE(fakeHost.listen(0));
+        if (fakeHost.port() == 0) continue;
+        net::CoopSession guest(*catalog);
+        CHECK_EQ(guest.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+        std::vector<net::Message> hostIncoming;
+        auto pump = [&]() { fakeHost.poll(hostIncoming); return guest.poll(); };
+        bool gotHello = false;
+        for (int i = 0; i < 500 && !gotHello; ++i) {
+            pump();
+            for (const auto& message : hostIncoming)
+                if (message.type == net::Msg::Hello) gotHello = true;
+            if (!gotHello) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(gotHello);
+        if (!gotHello) continue;
+        CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+        bool inLobby = false;
+        for (int i = 0; i < 500 && !inLobby; ++i) {
+            pump();
+            inLobby = guest.room().phase == net::RoomPhase::Lobby && guest.room().peerConnected;
+            if (!inLobby) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(inLobby);
+        if (!inLobby) continue;
+
+        bool started = false, disconnected = false;
+        auto collect = [&](const std::vector<net::CoopNotice>& notices) {
+            for (const auto& notice : notices) {
+                started = started || notice.kind == net::Notice::Started;
+                disconnected = disconnected || notice.kind == net::Notice::Disconnected;
+            }
+        };
+        if (scenario == 0) {
+            CHECK_TRUE(fakeHost.send(eventList));
+            for (int i = 0; i < 500 && !disconnected; ++i) {
+                collect(pump());
+                if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            CHECK_TRUE(disconnected);
+            CHECK_FALSE(guest.snapshot().has_value());
+            CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+        } else if (scenario == 1) {
+            CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
+            CHECK_TRUE(fakeHost.send({net::Msg::Snapshot, snapshot}));
+            for (int i = 0; i < 500 && !disconnected; ++i) {
+                collect(pump());
+                if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            CHECK_TRUE(disconnected);
+            CHECK_FALSE(started);
+            CHECK_FALSE(guest.snapshot().has_value());
+            CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+        } else if (scenario == 2) {
+            CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
+            CHECK_TRUE(fakeHost.send(eventList));
+            for (int i = 0; i < 500 && !started; ++i) {
+                collect(pump());
+                if (!started) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            CHECK_TRUE(started);
+            CHECK_TRUE(guest.snapshot().has_value());
+            if (guest.snapshot()) CHECK_EQ(guest.snapshot()->revision, 1u);
+            CHECK_TRUE(fakeHost.send(eventList));
+            for (int i = 0; i < 500 && !disconnected; ++i) {
+                collect(pump());
+                if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            CHECK_TRUE(disconnected);
+            CHECK_TRUE(guest.snapshot().has_value());
+            if (guest.snapshot()) CHECK_EQ(guest.snapshot()->revision, 1u);
+            CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+        } else {
+            CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
+            for (int i = 0; i < 500 && !guest.snapshot().has_value() &&
+                 guest.room().phase == net::RoomPhase::Lobby; ++i) {
+                collect(pump());
+                if (!guest.snapshot().has_value() && guest.room().phase == net::RoomPhase::Lobby)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            CHECK_FALSE(started);
+            CHECK_FALSE(guest.snapshot().has_value());
+            CHECK_EQ(guest.room().phase, net::RoomPhase::Lobby);
+            fakeHost.close();
+            for (int i = 0; i < 500 && !disconnected; ++i) {
+                collect(guest.poll());
+                if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            CHECK_TRUE(disconnected);
+            CHECK_FALSE(guest.snapshot().has_value());
+            CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+        }
+        guest.leave();
+        fakeHost.close();
+    }
+}
+
 }  // namespace
 
 void registerNetCoopTests() {
@@ -1518,4 +1633,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N11", "unexpected tick exception closes session and emits disconnect notice", &testN11_TickExceptionClosesSession, "N");
     sts_test::registerTest("N12", "clock exception during join rolls back connecting transport", &testN12_JoinClockExceptionRollsBack, "N");
     sts_test::registerTest("N13", "backwards injected clock closes session before unsigned elapsed-time underflow", &testN13_BackwardsClockClosesSession, "N");
+    sts_test::registerTest("N14", "guest rejects unpaired/duplicate snapshot-event notifications and disconnects mid-pair safely", &testN14_GuestRejectsInvalidSnapshotEventPairing, "N");
 }

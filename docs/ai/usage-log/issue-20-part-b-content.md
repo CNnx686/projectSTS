@@ -290,3 +290,11 @@
 - act() 现将核心操作与后续发布纳入异常边界；若操作已改变核心状态但快照/事件打包失败，Session 会统一断线清理，而不是继续以旧 revision 接受下一条操作。
 - 标准异常与未知异常均返回 BadResult，并产生 Disconnected 通知；协议格式错误仍由 tick() 原有 BadMessage 路径处理。
 - 验证状态：完成源码差异检查与文档同步；当前环境未执行 Windows/MSVC 编译、网络测试或异常注入。该修复已提交、待目标环境复测，不标记 PASS。现有公开接口未提供可注入的 Bridge，故本轮没有伪造桥接层异常测试。
+
+
+## 2026-12-26：Guest Snapshot/EventList 配对协议回归
+
+- 新增网络测试 N14，使用真实 TCP loopback 与伪 Host 发送协议帧，覆盖没有 Snapshot 就收到 EventList、首个 Snapshot 尚未配对时重复收到 Snapshot、成功提交后重复收到 EventList、Snapshot 暂存但 EventList 到达前连接断开四类异常序列。
+- 验证异常序列触发 Disconnected 并回到 Offline；重复消息不得覆盖已提交的最后有效快照；配对中断线不得产生 Started 通知或公开半成品快照。
+- 本轮只增加协议回归测试，没有改变运行时协议行为；测试用于锁定 onGuest() 的 pending 门禁及 close() 清理路径。
+- **验证状态：**N14 已添加并注册，尚未在 Windows/MSVC 环境编译或运行；不能标记 PASS。需与 N8–N13 一并执行网络测试及 A/B/C/D 全量回归。
