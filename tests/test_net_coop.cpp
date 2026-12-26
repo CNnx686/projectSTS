@@ -1795,6 +1795,56 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
     fakeHost.close();
 }
 
+// ===========================================================================
+// N17 (Guest rejects semantically invalid Room roster state)
+// ===========================================================================
+void testN17_GuestRejectsInvalidRoomRoster() {
+    for (int scenario = 0; scenario != 2; ++scenario) {
+        auto catalog = sts::makeMock();
+        net::TcpServer fakeHost;
+        CHECK_TRUE(fakeHost.listen(0));
+        if (fakeHost.port() == 0) continue;
+
+        net::CoopSession guest(*catalog);
+        CHECK_EQ(guest.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+        std::vector<net::Message> hostIncoming;
+        auto pump = [&]() { fakeHost.poll(hostIncoming); return guest.poll(); };
+        bool gotHello = false;
+        for (int i = 0; i < 500 && !gotHello; ++i) {
+            pump();
+            gotHello = std::any_of(hostIncoming.begin(), hostIncoming.end(),
+                [](const net::Message& m) { return m.type == net::Msg::Hello; });
+            if (!gotHello) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(gotHello);
+        if (!gotHello) {
+            guest.leave();
+            fakeHost.close();
+            continue;
+        }
+
+        // Unknown character ID, or a ready flag attached to an empty slot.
+        const net::Message invalidRoom = scenario == 0
+            ? net::Message{net::Msg::Room, {"not-a-character", "hayek", "0", "0"}}
+            : net::Message{net::Msg::Room, {"hayek", "", "1", "0"}};
+        CHECK_TRUE(fakeHost.send(invalidRoom));
+
+        bool disconnected = false;
+        for (int i = 0; i < 500 && !disconnected; ++i) {
+            for (const auto& notice : pump())
+                disconnected = disconnected || notice.kind == net::Notice::Disconnected;
+            if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(disconnected);
+        CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+        CHECK_FALSE(guest.room().peerConnected);
+        CHECK_FALSE(guest.snapshot().has_value());
+        guest.leave();
+        fakeHost.close();
+    }
+}
+
+
 }  // namespace
 
 void registerNetCoopTests() {
@@ -1814,4 +1864,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N14", "guest rejects unpaired/duplicate snapshot-event notifications and disconnects mid-pair safely", &testN14_GuestRejectsInvalidSnapshotEventPairing, "N");
     sts_test::registerTest("N15", "completed battle returns to lobby and restarts cleanly on the same TCP pair", &testN15_RestartBattleAfterTerminalRoomTransition, "N");
     sts_test::registerTest("N16", "stale BattleEnd from previous battle is rejected after restart", &testN16_RejectsStaleBattleEndAfterRestart, "N");
+    sts_test::registerTest("N17", "guest rejects unknown room characters and ready empty slots", &testN17_GuestRejectsInvalidRoomRoster, "N");
 }

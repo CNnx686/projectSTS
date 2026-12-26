@@ -398,7 +398,14 @@ struct CoopSession::Impl {
             require(!pending && room.phase != RoomPhase::Battle);
             std::array<std::string,2> ids{r.str(true),r.str(true)};
             std::array<bool,2> ready{r.integer(0,1)!=0,r.integer(0,1)!=0};
-            r.done(); room.characters = std::move(ids); room.ready = ready;
+            r.done();
+            // Validate authoritative lobby state before exposing it to UI code.
+            // Empty slots are valid only while unready; IDs must exist locally.
+            for (int slot = 0; slot < 2; ++slot) {
+                require(ids[slot].empty() || character(ids[slot]).has_value());
+                require(!ready[slot] || !ids[slot].empty());
+            }
+            room.characters = std::move(ids); room.ready = ready;
             room.phase = RoomPhase::Lobby; room.peerConnected = true;
             notice(Notice::RoomChanged); return;
         }

@@ -314,3 +314,11 @@
 - 在 Guest 已提交第二局 revision 1 后，注入属于第一局的延迟 BattleEnd，验证其被识别为非法消息并断开连接。
 - 同时验证断线后仍保留第二局最后一份完整快照（battleId=78、revision=1、未结算），不会被旧终局通知覆盖或错误结算。
 - **验证状态：**N16 已添加并注册，尚未在 Windows/MSVC 环境编译或运行；需与 N8–N15 一并复测，不标记 PASS。
+
+
+## 2026-12-26：Guest Room 大厅状态语义校验
+
+- 检查 Guest 的 Room 入站路径发现：原实现只校验字段数量/类型，未验证角色 ID 是否存在于本地角色目录，也允许空角色槽位携带 ready=true；这会把无效大厅状态暴露给上层界面。
+- CoopSession::Impl::onGuest() 现要求每个非空角色 ID 均能在当前 GameData 目录中解析，并要求 ready 槽位必须已有角色；空角色且未准备仍合法，双方选择相同角色仍合法。
+- 新增 N17，使用真实 TCP loopback 伪 Host 分别发送未知角色 ID 和“空角色 + ready=true”，验证 Guest 断开并回到 Offline，不发布无效房间状态。
+- **验证状态：**代码与回归用例已提交；尚未在 Windows/MSVC 环境编译或运行，N17 及 N8–N16 仍待复测，不标记 PASS。
