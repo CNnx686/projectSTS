@@ -53,6 +53,27 @@ struct Reader {
 Result fail(Error code, const char* why) { return {code, why}; }
 void require(bool valid) { if (!valid) throw BadMessage{}; }
 
+void validateWireUnit(const Unit& u, int expectedId) {
+    if (u.id != expectedId || u.name.empty() || u.name.size() > 256 ||
+        u.maxHp < 1 || u.maxHp > cap || u.hp < 0 || u.hp > u.maxHp ||
+        u.block < 0 || u.block > cap || u.persistentBlock < 0 ||
+        u.persistentBlock > cap || u.statuses.size() > 512)
+        throw std::invalid_argument("Invalid unit for network snapshot");
+    for (const auto& status : u.statuses) {
+        if (status.first.empty() || status.first.size() > 256 ||
+            status.second < (status.first == "strength" ? -3 : 0) ||
+            status.second > cap)
+            throw std::invalid_argument("Invalid unit status for network snapshot");
+    }
+}
+void validateWireIntent(const Intent& i) {
+    const int kind = static_cast<int>(i.kind);
+    if (kind < 0 || kind > static_cast<int>(IntentKind::Unknown) ||
+        i.damage < 0 || i.damage > cap || i.hits < 0 || i.hits > 100 ||
+        i.block < 0 || i.block > cap || i.stacks < -cap || i.stacks > cap ||
+        (i.stacks < 0 && !signedStrength(i)) || i.status.size() > 256)
+        throw std::invalid_argument("Invalid enemy intent for network snapshot");
+}
 void putUnit(Fields& f, const Unit& u) {
     f.insert(f.end(), {to_string(u.id), u.name, to_string(u.maxHp), to_string(u.hp),
              to_string(u.block), to_string(u.persistentBlock), to_string(u.statuses.size())});
@@ -73,8 +94,10 @@ Unit readUnit(Reader& r, int id) {
     return u;
 }
 void putEnemy(Fields& f, const Unit& enemy) {
+    if (!enemy.intent) throw std::invalid_argument("Enemy intent missing from network snapshot");
+    validateWireIntent(*enemy.intent);
     putUnit(f,enemy);
-    const auto& i = enemy.intent.value();
+    const auto& i = *enemy.intent;
     f.insert(f.end(), {to_string(static_cast<int>(i.kind)), to_string(i.damage),
              to_string(i.hits), to_string(i.block), to_string(i.stacks), i.status});
 }
@@ -89,17 +112,40 @@ Unit readEnemy(Reader& r, int id) {
     return enemy;
 }
 Fields pack(const CoopSnapshot& s) {
+    if (!s.battleId || !s.revision || s.round < 1 || s.round > std::numeric_limits<int>::max() ||
+        s.activeSlot < -1 || s.activeSlot > 1 ||
+        ((s.activeSlot < 0) != s.won.has_value()) ||
+        s.enemies.empty() || s.enemies.size() > maxEnemies)
+        throw std::invalid_argument("Invalid battle metadata for network snapshot");
     Fields f{to_string(s.battleId), to_string(s.revision), to_string(s.seed),
         to_string(s.round), to_string(s.activeSlot), s.won ? (*s.won ? "1" : "0") : "-1"};
-    for (const auto& p : s.players) {
+    for (int slot = 0; slot < 2; ++slot) {
+        const auto& p = s.players[slot];
+        if (p.characterId.empty() || p.characterId.size() > 256 ||
+            p.energy < 0 || p.energy > cap || p.drawCount < 0 || p.drawCount > 128 ||
+            p.discardCount < 0 || p.discardCount > 128 || p.exhaustCount < 0 ||
+            p.exhaustCount > 128 || p.hand.size() > 10 || p.relics.size() > 16)
+            throw std::invalid_argument("Invalid player for network snapshot");
+        validateWireUnit(p.unit, slot);
+        std::unordered_set<U64> instances;
         f.push_back(p.characterId);
         putUnit(f, p.unit);
         f.insert(f.end(), {to_string(p.energy), to_string(p.drawCount), to_string(p.discardCount),
                  to_string(p.exhaustCount), to_string(p.hand.size())});
-        for (const auto& c : p.hand) f.insert(f.end(), {to_string(c.instance), c.card});
+        for (const auto& card : p.hand) {
+            if (!card.instance || card.card.empty() || card.card.size() > 256 ||
+                !instances.insert(card.instance).second)
+                throw std::invalid_argument("Invalid hand for network snapshot");
+            f.insert(f.end(), {to_string(card.instance), card.card});
+        }
+        for (const auto& relic : p.relics)
+            if (relic.empty() || relic.size() > 256)
+                throw std::invalid_argument("Invalid relic for network snapshot");
         f.push_back(to_string(p.relics.size()));
         f.insert(f.end(), p.relics.begin(), p.relics.end());
     }
+    for (std::size_t i = 0; i < s.enemies.size(); ++i)
+        validateWireUnit(s.enemies[i], firstEnemyId + static_cast<int>(i));
     putEnemy(f,s.enemies.front());
     if (s.enemies.size() > 1) {
         f.push_back(to_string(s.enemies.size()-1));
