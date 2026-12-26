@@ -519,7 +519,7 @@ public:
             (hasRockMechanic && kind != CoreEnemyKind::RockBeast) ||
             (hasBossMechanic && kind != CoreEnemyKind::Gatekeeper) ||
             (kind == CoreEnemyKind::RockBeast &&
-                (slot.maxRoars <= 0 || slot.roarFallback.kind != CoreIntentKind::Attack ||
+                (slot.roarFallback.kind != CoreIntentKind::Attack ||
                  slot.burrowAtPercent <= 0)) ||
             (kind == CoreEnemyKind::Gatekeeper &&
                 (slot.stunAtPercent <= 0 || slot.phaseTwoPattern.empty())) ||
