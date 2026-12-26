@@ -671,6 +671,14 @@ struct CoopSession::Impl {
             // A gap invalidates the retained event suffix. Never accept a
             // non-empty batch here: consumers must replace state from snapshot.
             require(!gap || batch.empty());
+            // Without a gap, victory must include exactly the revive
+            // presentation events implied by the immutable combat snapshot.
+            // A missing event would silently leave a fallen teammate unrevived
+            // in the guest's post-battle presentation.
+            if (!gap && pending->won == std::optional<bool>(true)) {
+                for (int slot = 0; slot < 2; ++slot)
+                    require(revivedPlayers[slot] == (pending->players[slot].unit.hp == 0));
+            }
             require(pendingStart || gap || pending->revision == published->revision + 1);
             room.phase = RoomPhase::Battle;
             commit(std::move(*pending), pendingStart, std::move(batch), gap);
