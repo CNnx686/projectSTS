@@ -46,13 +46,13 @@ Forecast forecast(const sts::Unit& enemy)
 
 } // namespace
 
-ui::Layout* EnemyView::create(const sts::Unit& enemy, float width, bool canTarget)
+ui::Layout* EnemyView::create(BattleUI::PanelText& labels, const sts::Unit& enemy, float width, bool canTarget)
 {
     auto view = ui::Layout::create();
     view->setAnchorPoint(Vec2::ANCHOR_MIDDLE_BOTTOM);
     view->setContentSize({width, 408.f});
     view->setTouchEnabled(canTarget);
-    auto stats = CombatantView::create(enemy, width);
+    auto stats = CombatantView::create(labels, enemy, width);
     view->addChild(stats);
 
     const auto info = forecast(enemy);
@@ -63,10 +63,10 @@ ui::Layout* EnemyView::create(const sts::Unit& enemy, float width, bool canTarge
     auto frame = BattleUI::plate(*view, {middle, 379.f}, {header, 58.f});
     if (edge)
         BattleUI::icon(*view, info.icon, {middle - header / 2.f + edge / 2.f + 3.f, 379.f}, edge);
-    BattleUI::label(*view, info.headline, 20.f, {middle + edge / 2.f, info.extra.empty() ? 379.f : 392.f},
+    labels.label(*view, info.headline, 20.f, {middle + edge / 2.f, info.extra.empty() ? 379.f : 392.f},
         {header - edge - 7.f, 24.f}, BattleUI::gold);
     if (!info.extra.empty())
-        BattleUI::label(*view, info.extra, 17.f, {middle + edge / 2.f, 365.f},
+        labels.label(*view, info.extra, 17.f, {middle + edge / 2.f, 365.f},
             {header - edge - 7.f, 23.f});
     if (canTarget)
     {

@@ -325,14 +325,17 @@ inline void status(Node *actor, const sts::Unit &u)
         RepeatForever::create(Sequence::create(FadeTo::create(.45f, 89), FadeTo::create(.45f, 255), nullptr)));
 }
 
-inline void arrive(Node *layer, Node *a)
+inline void arrive(Node *layer, Node *a, float logLeft)
 {
     Vec2 feet = a->getPosition();
     a->setOpacity(0);
     a->setPosition(feet + Vec2(0, 30));
     pose(a, Spawn::create(FadeIn::create(.29f), EaseQuadraticActionIn::create(MoveBy::create(.31f, {0, -30})),
                           nullptr));
-    clip(layer, feet, .72f, [](DrawNode &d, float t) {
+    // The rightmost of four enemies lands beside the log. Keep the ring
+    // and the outermost glints inside the stage even at full expansion.
+    const float reach = std::clamp(logLeft - feet.x - 6.f, 0.f, 95.f) / 95.f;
+    clip(layer, feet, .72f, [reach](DrawNode &d, float t) {
         const float land = (std::max)(0.f, (t - .43f) / .57f);
         for (int i = -3; i <= 3; ++i)
         {
@@ -342,9 +345,9 @@ inline void arrive(Node *layer, Node *a)
         }
         if (land > 0)
         {
-            d.drawCircle({0, 8}, 22 + 73 * land, 0, 48, false, 1, .16f, brass);
+            d.drawCircle({0, 8}, (22 + 73 * land) * reach, 0, 48, false, 1, .16f, brass);
             for (int i = 0; i < 16; ++i)
-                glint(d, {(i - 7.5f) * 12 * land, 6 + (20 + i % 5 * 12) * 4 * land * (1 - land)}, brass, 4);
+                glint(d, {(i - 7.5f) * 12 * land * reach, 6 + (20 + i % 5 * 12) * 4 * land * (1 - land)}, brass, 4);
         }
     });
 }

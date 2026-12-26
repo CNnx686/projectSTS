@@ -465,8 +465,10 @@ void BattleScene::render()
         target_.reset();
     if (target_) target_->stamp = stamp;
 
+    panelText_.beginRedraw();
     drawStage(battle, stamp);
     drawControls(battle, stamp);
+    panelText_.endRedraw();
     consumeEvents(battle, std::move(batch));
 }
 
@@ -521,7 +523,7 @@ void BattleScene::drawStage(const sts::BattleView& battle, TurnStamp stamp)
         auto strip = DrawNode::create();
         strip->drawSolidRect({-620,-12}, {620,12}, {.025f,.04f,.06f,1.f});
         tip->addChild(strip);
-        BattleUI::label(*tip, slot->getName(), 18.f, Vec2::ZERO, {1160.f, 22.f}, BattleUI::mint);
+        panelText_.label(*tip, slot->getName(), 18.f, Vec2::ZERO, {1160.f, 22.f}, BattleUI::mint);
         tip->setVisible(false);
         auto mouse = EventListenerMouse::create();
         mouse->onMouseMove = [slot, tip](EventMouse* event) {
@@ -545,7 +547,7 @@ void BattleScene::drawStage(const sts::BattleView& battle, TurnStamp stamp)
         if (dead) who += u8" · 已倒下 / 旁观";
         portrait(unit, key, false, {x, coop_ && !seat ? 420.f : 394.f},
             {coop_ ? 194.f : 264.f, coop_ && !seat ? 207.f : 233.f});
-        auto stats = CombatantView::create(unit, coop_ ? 210.f : 276.f, who, active);
+        auto stats = CombatantView::create(panelText_, unit, coop_ ? 210.f : 276.f, who, active);
         stats->setPosition({x - stats->getContentSize().width / 2.f, 228.f});
         panel_->addChild(stats);
         inspect(stats);
@@ -562,7 +564,7 @@ void BattleScene::drawStage(const sts::BattleView& battle, TurnStamp stamp)
         portrait(enemy, data_->enemyContentId(stamp.battleId, enemy.id), true,
             {x, 390.f}, {width - 8.f, 180.f});
         const bool canTarget = target_ && enemy.hp > 0;
-        auto slot = EnemyView::create(enemy, width, canTarget);
+        auto slot = EnemyView::create(panelText_, enemy, width, canTarget);
         slot->setPosition({x, 228.f});
         if (canTarget)
         {
@@ -599,19 +601,19 @@ void BattleScene::drawControls(const sts::BattleView& battle, TurnStamp stamp)
     auto bar = plate(*panel_, {640.f, 677.f}, {1232.f, 54.f});
     for (float x : {286.f, 617.f, 1076.f})
         bar->drawLine({x, 660.f}, {x, 694.f}, Color4F(gold));
-    label(*panel_, battle.player.name + u8"   " + std::to_string(battle.player.hp) + " / " +
+    panelText_.label(*panel_, battle.player.name + u8"   " + std::to_string(battle.player.hp) + " / " +
         std::to_string(battle.player.maxHp), 21.f, {155.f, 677.f}, {242.f, 36.f});
-    label(*panel_, u8"◆  遗物", 17.f, {332.f, 677.f}, {80.f, 30.f}, gold);
-    label(*panel_, relics, 18.f, {492.f, 677.f}, {232.f, 48.f}, ink, true);
-    label(*panel_, turn, 22.f, {846.f, 677.f}, {440.f, 46.f}, battle.playerTurn ? mint : gold);
+    panelText_.label(*panel_, u8"◆  遗物", 17.f, {332.f, 677.f}, {80.f, 30.f}, gold);
+    panelText_.label(*panel_, relics, 18.f, {492.f, 677.f}, {232.f, 48.f}, ink, true);
+    panelText_.label(*panel_, turn, 22.f, {846.f, 677.f}, {440.f, 46.f}, battle.playerTurn ? mint : gold);
 
     plate(*panel_, {640.f, 116.f}, {1232.f, 184.f});
     icon(*panel_, "energy", {80.f, 144.f}, 106.f);
-    label(*panel_, u8"能量", 18.f, {163.f, 172.f}, {65.f, 26.f}, gold);
-    label(*panel_, std::to_string(battle.energy), 40.f, {163.f, 127.f}, {66.f, 49.f});
+    panelText_.label(*panel_, u8"能量", 18.f, {163.f, 172.f}, {65.f, 26.f}, gold);
+    panelText_.label(*panel_, std::to_string(battle.energy), 40.f, {163.f, 127.f}, {66.f, 49.f});
     const auto pile = [&](const char* id, const char* title, int n, float x, float y) {
         icon(*panel_, id, {x, y}, 46.f);
-        label(*panel_, title + std::string(" ") + std::to_string(n), 18.f,
+        panelText_.label(*panel_, title + std::string(" ") + std::to_string(n), 18.f,
             {x + 57.f, y}, {70.f, 32.f});
     };
     pile("draw_pile", u8"抽牌", battle.drawCount, 81.f, 60.f);
@@ -630,7 +632,7 @@ void BattleScene::drawControls(const sts::BattleView& battle, TurnStamp stamp)
     });
 
     const auto selected = target_ ? std::optional<std::uint64_t>(target_->instance) : std::nullopt;
-    auto hand = HandView::create(battle, *data_, selected, [this, stamp](const sts::HandCard& card) {
+    auto hand = HandView::create(panelText_, battle, *data_, selected, [this, stamp](const sts::HandCard& card) {
         pickCard(stamp, card);
     });
     hand->setPosition({616.f, 104.f});
@@ -638,7 +640,7 @@ void BattleScene::drawControls(const sts::BattleView& battle, TurnStamp stamp)
     std::string hint = message_;
     if (hint.empty() && dynamic_cast<sts::MockGameData*>(data_.get()))
         hint = u8"样例战斗　F2 能量　F3 护盾　F4 意图　F5 模拟胜利";
-    if (!hint.empty()) label(*panel_, hint, 18.f, {640.f, 12.f}, {1200.f, 22.f}, gold);
+    if (!hint.empty()) panelText_.label(*panel_, hint, 18.f, {640.f, 12.f}, {1200.f, 22.f}, gold);
 }
 
 void BattleScene::update(float)
@@ -733,7 +735,7 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
         {
             auto actor = actors_->getChildByTag(enemy.id);
             if (actor && enemy.hp > 0 && actor->getName() == "gatekeeper")
-                combatfx::arrive(effects_, actor);
+                combatfx::arrive(effects_, actor, log_->getPositionX());
         }
     }
     if (!newBattle && !batch.gap)

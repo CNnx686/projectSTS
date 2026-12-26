@@ -8,7 +8,7 @@ using namespace cocos2d;
 
 namespace {
 
-ui::Layout* face(const sts::Card& card, Size size, bool selected, const std::string& reason)
+ui::Layout* face(BattleUI::PanelText& labels, const sts::Card& card, Size size, bool selected, const std::string& reason)
 {
     using namespace BattleUI;
     const bool attack = card.type == sts::Type::Attack;
@@ -39,21 +39,21 @@ ui::Layout* face(const sts::Card& card, Size size, bool selected, const std::str
     if (selected)
         badge->drawRect({1.f, 1.f}, {size.width - 1.f, h - 1.f}, Color4F(gold));
     view->addChild(badge);
-    label(*view, std::to_string(card.cost), 21.f, {18.f, h - 18.f}, {26.f, 26.f}, {15, 26, 27, 255});
-    label(*view, type, 16.f, {x + 14.f, h - 21.f}, {size.width - 41.f, 22.f}, accent);
-    label(*view, card.name, 21.f, {x, h - 51.f}, {inner, 28.f}, selected ? gold : ink);
+    labels.label(*view, std::to_string(card.cost), 21.f, {18.f, h - 18.f}, {26.f, 26.f}, {15, 26, 27, 255});
+    labels.label(*view, type, 16.f, {x + 14.f, h - 21.f}, {size.width - 41.f, 22.f}, accent);
+    labels.label(*view, card.name, 21.f, {x, h - 51.f}, {inner, 28.f}, selected ? gold : ink);
     std::string footer = selected ? u8"已选中" : reason;
     if (power) footer = footer.empty() ? u8"消耗" : u8"消耗 · " + footer;
     const float bottom = footer.empty() ? 11.f : 35.f;
-    label(*view, card.text, 17.f, {x, (h - 68.f + bottom) / 2.f}, {inner, h - 68.f - bottom}, ink, true);
+    labels.label(*view, card.text, 17.f, {x, (h - 68.f + bottom) / 2.f}, {inner, h - 68.f - bottom}, ink, true);
     if (!footer.empty())
-        label(*view, footer, 16.f, {x, 21.f}, {inner, 22.f}, reason.empty() ? gold : Color4B(255, 168, 143, 255));
+        labels.label(*view, footer, 16.f, {x, 21.f}, {inner, 22.f}, reason.empty() ? gold : Color4B(255, 168, 143, 255));
     return view;
 }
 
 } // namespace
 
-Node* HandView::create(const sts::BattleView& battle, const sts::GameData& data,
+Node* HandView::create(BattleUI::PanelText& labels, const sts::BattleView& battle, const sts::GameData& data,
     std::optional<std::uint64_t> selected, Click click)
 {
     auto row = Node::create();
@@ -85,7 +85,7 @@ Node* HandView::create(const sts::BattleView& battle, const sts::GameData& data,
             card->name = u8"未知卡牌";
         }
         const bool chosen = selected == handCard.instance;
-        auto view = face(*card, {width, 160.f}, chosen, reason);
+        auto view = face(labels, *card, {width, 160.f}, chosen, reason);
         const float x = (static_cast<float>(slots.size()) - (columns - 1.f) / 2.f) * (width + gap);
         view->setPosition({x, 0.f});
         view->setTouchEnabled(true);
@@ -109,7 +109,8 @@ Node* HandView::create(const sts::BattleView& battle, const sts::GameData& data,
         hovered = next;
         preview->removeAllChildren();
         if (!next) return;
-        auto card = face(it->card, {166.f, 196.f}, it->selected, it->reason);
+        BattleUI::PanelText previewText;
+        auto card = face(previewText, it->card, {166.f, 196.f}, it->selected, it->reason);
         card->setTouchEnabled(false);
         card->setPosition({std::clamp(next->getPositionX(), -309.f, 309.f), 18.f});
         preview->addChild(card);

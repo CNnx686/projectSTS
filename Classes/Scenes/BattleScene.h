@@ -2,6 +2,7 @@
 
 #include "adapters/GameData.h"
 #include "Views/BattleLogView.h"
+#include "Views/BattleUI.h"
 #include "LobbyScene.h"
 #include "cocos2d.h"
 
@@ -78,4 +79,5 @@ private:
     int mockShield_ = 0;
     bool finished_ = false;
     bool settling_ = false;
+    BattleUI::PanelText panelText_;
 };
