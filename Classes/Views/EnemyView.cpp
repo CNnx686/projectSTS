@@ -1,64 +1,77 @@
 #include "EnemyView.h"
 
+#include "BattleUI.h"
 #include "CombatantView.h"
-#include "Scenes/MenuUI.h"
 
 using namespace cocos2d;
 
 namespace {
 
-std::string intentText(const sts::Intent& intent)
+struct Forecast {
+    std::string icon, headline, extra;
+};
+
+Forecast forecast(const sts::Unit& enemy)
 {
     using Kind = sts::IntentKind;
-    const auto status = CombatantView::statusName(intent.status) + " " + std::to_string(intent.stacks);
+    if (enemy.hp <= 0) return {"", u8"已击败", ""};
+    const auto intent = enemy.intent.value_or(sts::Intent{});
+    const auto status = CombatantView::statusName(intent.status) +
+        (intent.stacks > 0 ? " +" : " ") + std::to_string(intent.stacks);
     switch (intent.kind)
     {
     case Kind::Attack:
-        return u8"⚔ 攻击 " + std::to_string(intent.damage) + u8"×" + std::to_string(intent.hits)
-            + (intent.status.empty() || !intent.stacks ? "" : u8" · " + status);
+        return {"attack", u8"攻击 " + std::to_string(intent.damage) +
+            (intent.hits > 1 ? u8"×" + std::to_string(intent.hits) : ""),
+            intent.status.empty() || !intent.stacks ? "" : status};
     case Kind::Defend:
-        return u8"◆ 防御 " + std::to_string(intent.block);
+        return {"defend", u8"防御 " + std::to_string(intent.block), ""};
     case Kind::Buff:
-        return u8"↑ 增益 " + status;
+        return {"buff", u8"增益", status};
     case Kind::Debuff:
         if ((intent.status == "block" && intent.stacks < 0) || intent.status == "corrosion")
         {
             const auto loss = intent.status == "block" ? -static_cast<long long>(intent.stacks) : intent.stacks;
-            return u8"腐蚀 · 护盾 −" + std::to_string(loss);
+            return {"corrosion", u8"腐蚀", u8"护盾 −" + std::to_string(loss)};
         }
-        return u8"↓ 减益 " + status;
+        return {"debuff", u8"减益", status};
     case Kind::Burrow:
-        return u8"▣ 遁地 " + std::to_string(intent.block);
+        return {"burrow", u8"遁地", u8"护盾 +" + std::to_string(intent.block)};
     case Kind::Stunned:
-        return u8"✧ 眩晕";
-    case Kind::Unknown:
-        return u8"? 未知意图";
+        return {"stun", u8"眩晕", ""};
+    default:
+        return {"unknown", u8"未知意图", ""};
     }
-    return u8"? 未知意图";
 }
 
 } // namespace
 
-ui::Layout* EnemyView::create(const sts::Unit& enemy, bool canTarget)
+ui::Layout* EnemyView::create(const sts::Unit& enemy, float width, bool canTarget)
 {
     auto view = ui::Layout::create();
-    view->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
-    view->setContentSize({214.f, 184.f});
-    view->setBackGroundColorType(ui::Layout::BackGroundColorType::SOLID);
-    view->setBackGroundColor(canTarget ? Color3B(63, 81, 77) :
-        (enemy.hp > 0 ? Color3B(37, 53, 63) : Color3B(45, 48, 54)));
+    view->setAnchorPoint(Vec2::ANCHOR_MIDDLE_BOTTOM);
+    view->setContentSize({width, 408.f});
     view->setTouchEnabled(canTarget);
+    auto stats = CombatantView::create(enemy, width);
+    view->addChild(stats);
 
-    auto combatant = CombatantView::create(enemy);
-    combatant->setPosition({107.f, 70.f});
-    view->addChild(combatant);
-
-    const auto text = enemy.hp <= 0 ? u8"已击败" : (enemy.intent ?
-        intentText(*enemy.intent) : u8"? 未知意图");
-    auto label = MenuUI::addLabel(*view, text, 17.f, {107.f, 148.f});
-    label->setTextColor(Color4B(247, 211, 143, 255));
-    label->setDimensions(204.f, 25.f);
-    label->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-    label->setOverflow(Label::Overflow::SHRINK);
+    const auto info = forecast(enemy);
+    view->setName(stats->getName() + "   " + info.headline + " " + info.extra);
+    const float middle = width * .5f;
+    const float header = std::min(width, 208.f);
+    const float edge = info.icon.empty() ? 0.f : std::min(44.f, header * .28f);
+    auto frame = BattleUI::plate(*view, {middle, 379.f}, {header, 58.f});
+    if (edge)
+        BattleUI::icon(*view, info.icon, {middle - header / 2.f + edge / 2.f + 3.f, 379.f}, edge);
+    BattleUI::label(*view, info.headline, 20.f, {middle + edge / 2.f, info.extra.empty() ? 379.f : 392.f},
+        {header - edge - 7.f, 24.f}, BattleUI::gold);
+    if (!info.extra.empty())
+        BattleUI::label(*view, info.extra, 17.f, {middle + edge / 2.f, 365.f},
+            {header - edge - 7.f, 23.f});
+    if (canTarget)
+    {
+        frame->drawRect({0, 0}, {width, 408.f}, Color4F(BattleUI::mint));
+        frame->drawRect({2, 2}, {width - 2.f, 406.f}, Color4F(BattleUI::mint));
+    }
     return view;
 }

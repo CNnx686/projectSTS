@@ -6,5 +6,5 @@
 
 class EnemyView {
 public:
-    static cocos2d::ui::Layout* create(const sts::Unit& enemy, bool canTarget);
+    static cocos2d::ui::Layout* create(const sts::Unit& enemy, float width, bool canTarget);
 };

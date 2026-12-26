@@ -122,6 +122,9 @@
     <ClInclude Include="..\Classes\Views\ArtManifest.h">
       <Filter>src</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\Views\BattleUI.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\Views\CardView.h">
       <Filter>src</Filter>
     </ClInclude>

@@ -1,11 +1,57 @@
 #include "HandView.h"
 
-#include "CardView.h"
-#include "Scenes/MenuUI.h"
+#include "BattleUI.h"
 
 #include <algorithm>
 
 using namespace cocos2d;
+
+namespace {
+
+ui::Layout* face(const sts::Card& card, Size size, bool selected, const std::string& reason)
+{
+    using namespace BattleUI;
+    const bool attack = card.type == sts::Type::Attack;
+    const bool power = card.type == sts::Type::Power;
+    const auto type = attack ? u8"攻击" : power ? u8"能力" : u8"技能";
+    const auto frame = attack ? "card_frame_attack" : power ? "card_frame_power" : "card_frame_skill";
+    const auto accent = attack ? Color4B(255, 158, 138, 255) : power ? gold : mint;
+    const auto fill = attack ? Color3B(56, 28, 31) : power ? Color3B(55, 38, 26) : Color3B(14, 47, 52);
+    auto view = ui::Layout::create();
+    view->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
+    view->setContentSize(size);
+    view->setBackGroundColorType(ui::Layout::BackGroundColorType::SOLID);
+    view->setBackGroundColor(reason.empty() ? fill : Color3B(32, 37, 43));
+    const float x = size.width / 2.f;
+    const float h = size.height;
+    const float inner = size.width - 14.f;
+    auto border = ArtManifest::create(ArtManifest::Category::CardFrame, frame, size);
+    border.node->setPosition({x, h / 2.f});
+    if (border.sprite)
+    {
+        // Only the ornamental border stretches. Icons and portraits retain their aspect.
+        border.sprite->setScaleX(size.width / border.sprite->getContentSize().width);
+        border.sprite->setScaleY(h / border.sprite->getContentSize().height);
+    }
+    view->addChild(border.node);
+    auto badge = DrawNode::create();
+    badge->drawSolidCircle({18.f, h - 18.f}, 15.f, 0.f, 32, Color4F(accent));
+    if (selected)
+        badge->drawRect({1.f, 1.f}, {size.width - 1.f, h - 1.f}, Color4F(gold));
+    view->addChild(badge);
+    label(*view, std::to_string(card.cost), 21.f, {18.f, h - 18.f}, {26.f, 26.f}, {15, 26, 27, 255});
+    label(*view, type, 16.f, {x + 14.f, h - 21.f}, {size.width - 41.f, 22.f}, accent);
+    label(*view, card.name, 21.f, {x, h - 51.f}, {inner, 28.f}, selected ? gold : ink);
+    std::string footer = selected ? u8"已选中" : reason;
+    if (power) footer = footer.empty() ? u8"消耗" : u8"消耗 · " + footer;
+    const float bottom = footer.empty() ? 11.f : 35.f;
+    label(*view, card.text, 17.f, {x, (h - 68.f + bottom) / 2.f}, {inner, h - 68.f - bottom}, ink, true);
+    if (!footer.empty())
+        label(*view, footer, 16.f, {x, 21.f}, {inner, 22.f}, reason.empty() ? gold : Color4B(255, 168, 143, 255));
+    return view;
+}
+
+} // namespace
 
 Node* HandView::create(const sts::BattleView& battle, const sts::GameData& data,
     std::optional<std::uint64_t> selected, Click click)
@@ -18,23 +64,56 @@ Node* HandView::create(const sts::BattleView& battle, const sts::GameData& data,
         return row;
     }
 
-    constexpr float gap = 8.f;
-    const auto columns = static_cast<float>(count);
-    const auto width = std::min(154.f, (1160.f - (columns - 1.f) * gap) / columns);
-    for (std::size_t index = 0; index < count; ++index)
+    struct Slot {
+        ui::Layout* button;
+        sts::Card card;
+        bool selected;
+        std::string reason;
+    };
+    std::vector<Slot> slots;
+    const float columns = static_cast<float>(count);
+    const float gap = count > 6 ? 4.f : 8.f;
+    const float width = std::min(116.f, (784.f + gap) / columns - gap);
+    for (const auto& handCard : battle.hand)
     {
-        const auto handCard = battle.hand[index];
-        const auto card = data.card(handCard.card);
-        sts::Card unknown;
-        unknown.name = u8"未知卡牌";
-        const bool dimmed = !card || !battle.playerTurn || card->cost > battle.energy;
-        auto view = CardView::create(card.value_or(unknown), {width, 192.f}, dimmed,
-            selected == handCard.instance);
-        const float x = (static_cast<float>(index) - (columns - 1.f) / 2.f) * (width + gap);
+        auto card = data.card(handCard.card);
+        const auto reason = !card ? u8"资料不可用" : !battle.playerTurn ? u8"等待行动" :
+            card->cost > battle.energy ? u8"能量不足" : "";
+        if (!card)
+        {
+            card.emplace();
+            card->name = u8"未知卡牌";
+        }
+        const bool chosen = selected == handCard.instance;
+        auto view = face(*card, {width, 160.f}, chosen, reason);
+        const float x = (static_cast<float>(slots.size()) - (columns - 1.f) / 2.f) * (width + gap);
         view->setPosition({x, 0.f});
         view->setTouchEnabled(true);
         view->addClickEventListener([click, handCard](Ref*) { click(handCard); });
         row->addChild(view);
+        slots.push_back({view, *card, chosen, reason});
     }
+
+    // Preview never moves a button or joins hit testing. A replaced row owns
+    // neither a live listener nor a preview from the previous hand.
+    auto preview = Node::create();
+    row->addChild(preview, 1);
+    auto mouse = EventListenerMouse::create();
+    mouse->onMouseMove = [row, slots, preview, hovered = static_cast<Node*>(nullptr)](EventMouse* e) mutable {
+        const auto cursor = row->convertToNodeSpace({e->getCursorX(), e->getCursorY()});
+        const auto it = std::find_if(slots.rbegin(), slots.rend(), [&](const Slot& slot) {
+            return slot.button->getBoundingBox().containsPoint(cursor);
+        });
+        const auto next = it == slots.rend() ? nullptr : it->button;
+        if (hovered == next) return;
+        hovered = next;
+        preview->removeAllChildren();
+        if (!next) return;
+        auto card = face(it->card, {166.f, 196.f}, it->selected, it->reason);
+        card->setTouchEnabled(false);
+        card->setPosition({std::clamp(next->getPositionX(), -309.f, 309.f), 18.f});
+        preview->addChild(card);
+    };
+    row->getEventDispatcher()->addEventListenerWithSceneGraphPriority(mouse, row);
     return row;
 }
