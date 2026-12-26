@@ -20,9 +20,25 @@ namespace {
 
 // These ellipses are in the fixed 1280 x 720 background, measured from the
 // top left. They never follow an actor's breathing, lunge or hit reaction.
-void softenBattleBackdrop(Sprite* background, bool dual)
+void prepareBattleBackdrop(Sprite* background, bool dual)
 {
-    if (!background) return; // ArtManifest has already drawn the placeholder.
+    // A returning scene already owns its flipped render texture, even if the
+    // engine has since purged unused frames from the cache.
+    if (background->isFlippedY()) return;
+    const auto key = dual ? "battle.backdrop.dual" : "battle.backdrop.solo";
+    auto cache = SpriteFrameCache::getInstance();
+    if (auto frame = cache->getSpriteFrameByName(key))
+    {
+        background->setTexture(frame->getTexture());
+        background->setFlippedY(true);
+        return;
+    }
+
+    // Only bake the original full-size art. Keep the ordinary sprite on
+    // unsupported targets or if any part of preparation fails.
+    const Size size(1280.f, 720.f);
+    if (!background->getContentSize().equals(size) || CC_CONTENT_SCALE_FACTOR() != 1.f ||
+        !Configuration::getInstance()->supportsNPOT()) return;
 
     static constexpr char fragment[] = R"glsl(
 #ifdef GL_ES
@@ -89,18 +105,34 @@ void main()
 }
 )glsl";
 
-    // Keep the sprite's original material until the replacement is ready.
     auto program = new (std::nothrow) GLProgram();
     if (!program) return;
     program->autorelease();
     if (!program->initWithByteArrays(ccPositionTextureColor_noMVP_vert, fragment) ||
         !program->getProgram() || !program->link()) return;
     program->updateUniforms();
-    if (auto state = GLProgramState::create(program))
-    {
-        state->setUniformFloat("u_dual", dual ? 1.f : 0.f);
-        background->setGLProgramState(state);
-    }
+    auto state = GLProgramState::create(program);
+    auto source = Sprite::createWithTexture(background->getTexture());
+    if (!state || !source) return;
+    state->setUniformFloat("u_dual", dual ? 1.f : 0.f);
+    source->setGLProgramState(state);
+    source->setPosition(size.width * .5f, size.height * .5f);
+
+    auto target = RenderTexture::create(1280, 720);
+    if (!target || !target->getSprite()) return;
+    auto texture = target->getSprite()->getTexture();
+    if (!texture || !texture->getName() || !texture->getContentSize().equals(size)) return;
+    auto frame = SpriteFrame::createWithTexture(texture, Rect(Vec2::ZERO, size));
+    if (!frame) return;
+
+    // Queue the offscreen pass before the scene's first draw. Only its texture
+    // survives the frame, shared by all battles with the same seating.
+    target->beginWithClear(0.f, 0.f, 0.f, 0.f);
+    source->visit();
+    target->end();
+    cache->addSpriteFrame(frame, key);
+    background->setTexture(texture);
+    background->setFlippedY(true);
 }
 
 } // namespace
@@ -377,7 +409,12 @@ bool BattleScene::init(std::shared_ptr<sts::GameData> data, Complete onComplete)
     data_ = std::move(data);
     coop_ = std::dynamic_pointer_cast<CoopBattleData>(data_);
     onComplete_ = std::move(onComplete);
-    softenBattleBackdrop(BattleUI::background(*this, "battle"), coop_ != nullptr);
+    if (auto background = BattleUI::background(*this, "battle"))
+    {
+        background->setOnEnterCallback([background, dual = coop_ != nullptr] {
+            prepareBattleBackdrop(background, dual);
+        });
+    }
     actors_ = Node::create();
     addChild(actors_, -1);
     effects_ = Node::create();
