@@ -2282,6 +2282,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             if (scenario == 10) {
                 CHECK_EQ(guest.snapshot()->players[0].unit.hp, 40);
                 CHECK_EQ(guest.snapshot()->players[0].unit.maxHp, 80);
+                CHECK_FALSE(guest.snapshot()->players[0].isDead);
             }
         } else {
             CHECK_TRUE(disconnected);
