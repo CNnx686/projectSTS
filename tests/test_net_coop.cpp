@@ -2080,7 +2080,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    for (int scenario = 0; scenario != 7; ++scenario) {
+    for (int scenario = 0; scenario != 8; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2125,7 +2125,11 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             snapshot[39] = "0";
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
-        if (scenario == 5) {
+        if (scenario == 7) {
+            // A terminal snapshot without an outcome event is invalid unless
+            // the batch explicitly carries gap=true (tested separately by N8).
+            CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"77", "1", "0"}}));
+        } else if (scenario == 5) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
                 "77", "1", "1",
                 "victory", "0", "-1", "0", "0", "战斗胜利"
