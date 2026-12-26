@@ -1934,7 +1934,7 @@ void testN25_GuestRejectsInvalidUnitStatuses() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    for (int scenario = 0; scenario != 4; ++scenario) {
+    for (int scenario = 0; scenario != 6; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -1974,10 +1974,18 @@ void testN25_GuestRejectsInvalidUnitStatuses() {
         } else if (scenario == 2) {
             forged[13] = "1";
             forged.insert(forged.begin() + 14, {"strength", "-4"});
-        } else {
+        } else if (scenario == 3) {
             forged[13] = "2";
             forged.insert(forged.begin() + 14,
                           {"strength", "1", "strength", "2"});
+        } else if (scenario == 4) {
+            forged[13] = "1";
+            forged.insert(forged.begin() + 14, {"weak", "0"});
+        } else {
+            forged[13] = "5";
+            forged.insert(forged.begin() + 14,
+                {"strength", "1", "weak", "1", "vulnerable", "1",
+                 "poison", "1", "strength", "2"});
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forged}));
         bool disconnected = false;
