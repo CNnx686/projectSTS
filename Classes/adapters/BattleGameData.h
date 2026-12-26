@@ -318,7 +318,9 @@ private:
     }
     // 共用内核的卡牌校验规则。
     static bool supported(const ::Card& c) {
-        return ::Battle::canResolveCard(c);
+        return !c.id.empty() && c.id.size() <= 256 &&
+            !c.name.empty() && c.name.size() <= 256 &&
+            ::Battle::canResolveCard(c);
     }
     static Result translate(::PlayCardResult r) {
         switch (r) {
