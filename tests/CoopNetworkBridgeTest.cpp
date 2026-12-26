@@ -247,6 +247,12 @@ int main() {
     {
         sts::CoopNetworkBridge bridge(source);CoopEncounter bad;bad.pattern={{IntentKind::Debuff,0,0,0,-6,"corrosion"}};
         assert(bridge.start(input(3),bad).code==Error::BadResult && !bridge.snapshot());
+        // A positive strength stack is a buff, not a strength debuff. Reject
+        // contradictory status signs before the battle can start.
+        bad.pattern={{IntentKind::Debuff,0,0,0,2,"strength"}};
+        assert(bridge.start(input(3),bad).code==Error::BadResult && !bridge.snapshot());
+        bad.pattern={{IntentKind::Debuff,0,0,0,-2,"weak"}};
+        assert(bridge.start(input(3),bad).code==Error::BadResult && !bridge.snapshot());
         bad.pattern={{IntentKind::Debuff,0,0,0,-2,"strength"}};
         assert(bridge.start(input(3),bad).code==Error::Ok);
         assert(bridge.start(input(4),bad).code==Error::WrongPhase);
