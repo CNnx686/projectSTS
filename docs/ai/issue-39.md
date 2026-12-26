@@ -2,7 +2,28 @@
 
 2026-12-26 · M3-W4 · CNnx686 · [Issue #39](https://github.com/CNnx686/projectSTS/issues/39) · [PR #45](https://github.com/CNnx686/projectSTS/pull/45) · [台账](usage-log/issue-39.md)
 
-## 实现范围
+## ca8799a9 最终应用与评审范围
+
+[原应用 e462b895](https://github.com/CNnx686/projectSTS/commit/e462b89568e72aff5c21179304f600e76f5f4723) 的证据截止 [cd8901ae](https://github.com/CNnx686/projectSTS/commit/cd8901ae67ef8e92cafe7d5fc2b14a0c03b7fd24)。经组内确认，按原顺序纳入 [473e0ad1](https://github.com/CNnx686/projectSTS/commit/473e0ad1f34d67d59123351eeae139239b6719b5) 和 [ca8799a9](https://github.com/CNnx686/projectSTS/commit/ca8799a9dc3135d40c1e1124a5efd473b040c3a6)。最后一次应用变更是 `ca8799a9dc3135d40c1e1124a5efd473b040c3a6`。本次补交仅含文档和证据，后文按原来各轮留存，当时的冻结状态只适用于对应轮次。
+
+### Codex 本轮自检
+
+Codex 导出 Git 输入，重新编链及复测，核实了先前留档与本轮画面的对应关系，整理了[完整结果、前后截图和复跑入口](issue-39/cache/README.md)。本轮未改业务代码、素材、SDK 或测试标准。后端已经单独复核候选并同意解除冻结，尚无非作者正式批准。
+
+- Win32 Debug / Release 各新编并链接 [30/30 个对象](issue-39/cache/units.tsv)，[50/50 份资源](issue-39/cache/resources.tsv)逐项对应 Git blob。原版 Cocos2d-x 3.17.2，同配置引擎缓存，v143，SDK 10.0.26100.0。[两份正式程序](issue-39/cache/builds.txt)均在隔离桌面创建 1280×720 窗口并正常关闭。
+- MSVC x86 /utf-8 和 GCC UCRT64 各 [95/95](issue-39/cache/regression.txt)，含 A 19、B 16、C/D 48、Stage 12。另测新旧 TCP 正常 32、边界 32、严格拒绝 14。[34 组真实引擎场景](issue-39/cache/runs.tsv)共 147 帧，另 2 组房主提前更新。覆盖[战意后防御时序](issue-39/cache/timing.tsv)、[两端出牌和断线重连](issue-39/cache/actions.txt)。使用本机回环和程序事件，部分边界为注入快照。
+- 两配置各重采 640 双人、800 岩甲兽、1280 四敌各一场。含首次绘制，每配置 [46 帧](issue-39/cache/frames.tsv)与 ca8799a9 同配置旧留档哈希一致。检查了[单、双人缓存复用及释放、倒置纠正、三种失效回退与短闪](issue-39/cache/visual.txt)。只有确认出牌才点亮行动者一次。等待、拒绝、过期、快照错配、gap 中旧事件均不触发。重复通知不重启，连锁不叠闪，gap 清场后新确认仍可触发。
+- [640 调整前](issue-39/cache/twins-640-ready-A.png)与[调整后](issue-39/cache/twins-640-ready-B.png)可比较灯芯及第一席靴边。[800 连锁前版](issue-39/cache/rock-800-peak-A.png)和[新版](issue-39/cache/rock-800-peak-B.png)展示相同动作相位。[衣摆和岩甲兽后腿](issue-39/cache/rock-800-ready-B.png)与[1280 四敌](issue-39/cache/four-1280-ready-B.png)供人工检查外侧暖光和暗部。
+
+### 后端独立复核与成本
+
+协调员转交后端记录，Debug、Release 各重编五个相关单元，396 对图和三种回退通过。Intel UHD 770、1280×720 四敌，按后端对照到缓存的顺序，首绘中位数 45.80 → 70.06 ms。严格超过 33.33 ms 的待机帧，独立启动为 5/480 → 9/480，同进程反序为 12/480 → 7/480。640 窄窗 P1 靴边改善有限。这组独立验证与下面存档的本机计时分开统计。
+
+本轮没有追加计时。上轮本机独立启动的每侧 720 帧中，cd8901ae、473e0ad1、ca8799a9 的待机长帧分别为 17、18、5。同进程交替时，473e0ad1 与缓存为 7、10，冻结版原背景与缓存各 12，均为每侧 720 帧。不同测法方向不一致，**不能认定有稳定性能提升**。首次准备每个布局多 1 批、6 个顶点。固定 1280×720 RGBA8888 即使在窄窗也每张约 3.52 MiB，两个布局共约 7.03 MiB，另有初始化时的 CPU 缓冲、驱动及引擎开销，数值按像素规格估算。
+
+请非作者复核首入、核显长帧、窄窗靴边、实际点击和错误路径。未做物理双机、异地或无 VS 第二机验收。原装 Release 的 uv.dll 仍依赖调试 CRT，禁止直接分发。未新增 CI，未合并或发布，#44 自检例外不适用。
+
+## 历史记录 · e462b895 实现与 cd8901ae 证据
 
 [主干 41f9022](https://github.com/CNnx686/projectSTS/commit/41f90222a2df5f4c8c1e705b892844c76ec282d7) 的树为 `110b92cdf52fdbaaf31b595cea141d908c223db8`。本次使用事项 100 的组合与时序基线、事项 102 的布局稿和协调员确认的验收范围。[应用代码 e462b89](https://github.com/CNnx686/projectSTS/commit/e462b89568e72aff5c21179304f600e76f5f4723) 复用 [#43 的素材清单](../art/assets.md)，未生成素材、添加音乐或修改战斗规则、奖励、存档、JSON、协议、引擎和分支保护。
 
@@ -74,7 +95,7 @@ call run_cd_tests.cmd
 - 原装 Release 的 uv.dll 依赖调试 CRT，原始目录只用于本地检查。本次不交分发包，未替换 SDK、未做干净候选包冷启。参见 [#42 分发限制](../issue-37-enemy-content-id.md)。
 - 需有写权限的非作者检查交互、字距、回合权限、错误路径、覆盖范围及当前提交的 CI 状态。[#44 的例外](https://github.com/CNnx686/projectSTS/issues/44) 只覆盖 #41、#42、#43。本次未批准、合并或发布。
 
-## #39 局部背景与出牌闪光候选 · 2026-12-26
+## 历史记录 · 473e0ad1 局部背景与出牌闪光候选 · 2026-12-26
 
 后端选定本机 A/B 预览的 B 后，Codex 基于 [PR #45 冻结版 cd8901a](https://github.com/CNnx686/projectSTS/commit/cd8901ae67ef8e92cafe7d5fc2b14a0c03b7fd24) 在独立本地分支制作候选。为原战斗背景 Sprite 设置局部材质。沿用立绘及界面，灯芯按单人和双人席位区分，雾光不跟随动作，四敌共用一次墙面处理。无背景时沿用占位，编译失败保留原材质。按追加的验收要求，仅在确认出牌事件上给行动者增加 0.2 秒局部暖色亮光。
 
@@ -83,7 +104,7 @@ call run_cd_tests.cmd
 - Intel UHD 770 上关闭交换等待，以 glFinish 返回为完成点。Release 单人和四敌共 6,480 帧，A/B 完成耗时 p50 为 22.01 / 21.03 ms，p95 为 32.32 / 33.15 ms，超过 33.33 ms 的帧数为 98 / 150。另测双人正反例共 3,060 帧。1280×720 四敌待机长帧 19 / 47（各 240 帧），同进程原材质与新材质交替复核为 10 / 10（各 256 帧），配对差中位数 +0.68 ms。独显 RTX 4060 Laptop 另测交替材质，四敌配对差中位数 −0.11 ms。长帧风险仍需复核。
 - 同机留痕在 Orca 104 的本次交接目录 `sts39-stage-5c4dfbb0/review`，`index.html` 可逐帧查看，`README.md` 附运行方法和限制，`Release/perf/all.tsv` 保存逐帧测量，双人正反例另见 `Release/perf/gate-raw.tsv`。仅限本机评估，未重新跑无关逻辑套件。原装 uv.dll 的调试 CRT 限制未改变。待非作者复核，未做跨显卡全流程、物理双机或分发验收，冻结 PR 未更新。
 
-## #39 静态战斗背景缓存候选 · 2026-12-26
+## 历史记录 · ca8799a9 静态战斗背景缓存候选 · 2026-12-26
 
 根据组内对 473e0ad 的画面确认和核显长帧反馈，Codex 在本地分支 `candidate/39-cached-stage` 继续实现、复测并记录结果。关联 [#39](https://github.com/CNnx686/projectSTS/issues/39) 和[冻结 PR #45](https://github.com/CNnx686/projectSTS/pull/45)。沿用原片元程序，在背景首次进入场景时用 RenderTexture 合成，单人、双人分别缓存。日常绘制使用普通 Sprite。立绘、短闪、事件和控件沿用父提交。
 

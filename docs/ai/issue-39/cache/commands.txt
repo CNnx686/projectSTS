@@ -1,0 +1,105 @@
+Application ca8799a9dc3135d40c1e1124a5efd473b040c3a6
+Working directory <lab>\tree. Test command log in completion order per toolchain.
+
+ms
+suite-a exit=0 cmd /c run_a_tests.cmd
+suite-b exit=0 cmd /c run_b_tests.cmd
+suite-cd exit=0 cmd /c run_cd_tests.cmd
+MapGenerator-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\adventure\MapGenerator.cpp /Fo<lab>\ms\MapGenerator.obj
+Reward-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\adventure\Reward.cpp /Fo<lab>\ms\Reward.obj
+StageABridgeTest-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c tests/StageABridgeTest.cpp /Fo<lab>\ms\StageABridgeTest.obj
+RunState-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\adventure\RunState.cpp /Fo<lab>\ms\RunState.obj
+SaveManager-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\adventure\SaveManager.cpp /Fo<lab>\ms\SaveManager.obj
+MockGameData-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\adapters\MockGameData.cpp /Fo<lab>\ms\MockGameData.obj
+CardLibrary-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\content\CardLibrary.cpp /Fo<lab>\ms\CardLibrary.obj
+DefaultContentSource-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\adapters\DefaultContentSource.cpp /Fo<lab>\ms\DefaultContentSource.obj
+NetProtocol-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\net\NetProtocol.cpp /Fo<lab>\ms\NetProtocol.obj
+CoopSession-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\net\CoopSession.cpp /Fo<lab>\ms\CoopSession.obj
+TcpClient-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\net\TcpClient.cpp /Fo<lab>\ms\TcpClient.obj
+TcpServer-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I<lab>\tree\cocos2d\external /c Classes\net\TcpServer.cpp /Fo<lab>\ms\TcpServer.obj
+stage-link exit=0 link /nologo /out:<lab>\ms\stage.exe <lab>\ms\StageABridgeTest.obj <lab>\ms\MapGenerator.obj <lab>\ms\Reward.obj <lab>\ms\RunState.obj <lab>\ms\SaveManager.obj <lab>\ms\MockGameData.obj <lab>\ms\DefaultContentSource.obj <lab>\ms\CardLibrary.obj <lab>\ms\CoopSession.obj <lab>\ms\NetProtocol.obj <lab>\ms\TcpClient.obj <lab>\ms\TcpServer.obj Ws2_32.lib
+stage-run exit=0 <lab>\ms\stage.exe
+
+gcc
+CombatantInitTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/CombatantInitTest.cpp -o <lab>\gcc\CombatantInitTest.obj
+CardInstanceTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/CardInstanceTest.cpp -o <lab>\gcc\CardInstanceTest.obj
+DeckTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/DeckTest.cpp -o <lab>\gcc\DeckTest.obj
+CombatantTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/CombatantTest.cpp -o <lab>\gcc\CombatantTest.obj
+BattleInterfaceTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleInterfaceTest.cpp -o <lab>\gcc\BattleInterfaceTest.obj
+BattleTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleTest.cpp -o <lab>\gcc\BattleTest.obj
+BattleEffectTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleEffectTest.cpp -o <lab>\gcc\BattleEffectTest.obj
+BattleTurnTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleTurnTest.cpp -o <lab>\gcc\BattleTurnTest.obj
+BattleEnemyTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleEnemyTest.cpp -o <lab>\gcc\BattleEnemyTest.obj
+BattleOutcomeTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleOutcomeTest.cpp -o <lab>\gcc\BattleOutcomeTest.obj
+BattlePowerTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattlePowerTest.cpp -o <lab>\gcc\BattlePowerTest.obj
+BattleRelicTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleRelicTest.cpp -o <lab>\gcc\BattleRelicTest.obj
+BattleChainTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleChainTest.cpp -o <lab>\gcc\BattleChainTest.obj
+BattleSpecialCardTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleSpecialCardTest.cpp -o <lab>\gcc\BattleSpecialCardTest.obj
+BattleSpecialEnemyTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleSpecialEnemyTest.cpp -o <lab>\gcc\BattleSpecialEnemyTest.obj
+BattleEventTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleEventTest.cpp -o <lab>\gcc\BattleEventTest.obj
+BattleGameDataTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/BattleGameDataTest.cpp -o <lab>\gcc\BattleGameDataTest.obj
+CoopBattleHostTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/CoopBattleHostTest.cpp -o <lab>\gcc\CoopBattleHostTest.obj
+CoopNetworkBridgeTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/CoopNetworkBridgeTest.cpp -o <lab>\gcc\CoopNetworkBridgeTest.obj
+PartBContentTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/PartBContentTest.cpp -o <lab>\gcc\PartBContentTest.obj
+CardLibrary-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\content\CardLibrary.cpp -o <lab>\gcc\CardLibrary.obj
+test_main-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests\test_main.cpp -o <lab>\gcc\test_main.obj
+test_map_generator-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests\test_map_generator.cpp -o <lab>\gcc\test_map_generator.obj
+DefaultContentSource-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\adapters\DefaultContentSource.cpp -o <lab>\gcc\DefaultContentSource.obj
+test_runstate_reward-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests\test_runstate_reward.cpp -o <lab>\gcc\test_runstate_reward.obj
+test_save_rest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests\test_save_rest.cpp -o <lab>\gcc\test_save_rest.obj
+test_net_coop-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests\test_net_coop.cpp -o <lab>\gcc\test_net_coop.obj
+MapGenerator-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\adventure\MapGenerator.cpp -o <lab>\gcc\MapGenerator.obj
+Reward-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\adventure\Reward.cpp -o <lab>\gcc\Reward.obj
+test_stage_a_bridge-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests\test_stage_a_bridge.cpp -o <lab>\gcc\test_stage_a_bridge.obj
+RunState-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\adventure\RunState.cpp -o <lab>\gcc\RunState.obj
+SaveManager-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\adventure\SaveManager.cpp -o <lab>\gcc\SaveManager.obj
+MockGameData-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\adapters\MockGameData.cpp -o <lab>\gcc\MockGameData.obj
+NetProtocol-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\net\NetProtocol.cpp -o <lab>\gcc\NetProtocol.obj
+TcpClient-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\net\TcpClient.cpp -o <lab>\gcc\TcpClient.obj
+TcpServer-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\net\TcpServer.cpp -o <lab>\gcc\TcpServer.obj
+CoopSession-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c Classes\net\CoopSession.cpp -o <lab>\gcc\CoopSession.obj
+CardInstanceTest-link exit=0 g++ <lab>\gcc\CardInstanceTest.obj -o <lab>\gcc\CardInstanceTest.exe -lws2_32
+CardInstanceTest-run exit=0 <lab>\gcc\CardInstanceTest.exe
+CombatantInitTest-link exit=0 g++ <lab>\gcc\CombatantInitTest.obj -o <lab>\gcc\CombatantInitTest.exe -lws2_32
+CombatantInitTest-run exit=0 <lab>\gcc\CombatantInitTest.exe
+CombatantTest-link exit=0 g++ <lab>\gcc\CombatantTest.obj -o <lab>\gcc\CombatantTest.exe -lws2_32
+CombatantTest-run exit=0 <lab>\gcc\CombatantTest.exe
+DeckTest-link exit=0 g++ <lab>\gcc\DeckTest.obj -o <lab>\gcc\DeckTest.exe -lws2_32
+DeckTest-run exit=0 <lab>\gcc\DeckTest.exe
+BattleInterfaceTest-link exit=0 g++ <lab>\gcc\BattleInterfaceTest.obj -o <lab>\gcc\BattleInterfaceTest.exe -lws2_32
+BattleInterfaceTest-run exit=0 <lab>\gcc\BattleInterfaceTest.exe
+BattleTest-link exit=0 g++ <lab>\gcc\BattleTest.obj -o <lab>\gcc\BattleTest.exe -lws2_32
+BattleTest-run exit=0 <lab>\gcc\BattleTest.exe
+BattleEffectTest-link exit=0 g++ <lab>\gcc\BattleEffectTest.obj -o <lab>\gcc\BattleEffectTest.exe -lws2_32
+BattleEffectTest-run exit=0 <lab>\gcc\BattleEffectTest.exe
+BattleTurnTest-link exit=0 g++ <lab>\gcc\BattleTurnTest.obj -o <lab>\gcc\BattleTurnTest.exe -lws2_32
+BattleTurnTest-run exit=0 <lab>\gcc\BattleTurnTest.exe
+BattleEnemyTest-link exit=0 g++ <lab>\gcc\BattleEnemyTest.obj -o <lab>\gcc\BattleEnemyTest.exe -lws2_32
+BattleEnemyTest-run exit=0 <lab>\gcc\BattleEnemyTest.exe
+BattleOutcomeTest-link exit=0 g++ <lab>\gcc\BattleOutcomeTest.obj -o <lab>\gcc\BattleOutcomeTest.exe -lws2_32
+BattleOutcomeTest-run exit=0 <lab>\gcc\BattleOutcomeTest.exe
+BattlePowerTest-link exit=0 g++ <lab>\gcc\BattlePowerTest.obj -o <lab>\gcc\BattlePowerTest.exe -lws2_32
+BattlePowerTest-run exit=0 <lab>\gcc\BattlePowerTest.exe
+BattleRelicTest-link exit=0 g++ <lab>\gcc\BattleRelicTest.obj -o <lab>\gcc\BattleRelicTest.exe -lws2_32
+BattleRelicTest-run exit=0 <lab>\gcc\BattleRelicTest.exe
+BattleChainTest-link exit=0 g++ <lab>\gcc\BattleChainTest.obj -o <lab>\gcc\BattleChainTest.exe -lws2_32
+BattleChainTest-run exit=0 <lab>\gcc\BattleChainTest.exe
+BattleSpecialCardTest-link exit=0 g++ <lab>\gcc\BattleSpecialCardTest.obj -o <lab>\gcc\BattleSpecialCardTest.exe -lws2_32
+BattleSpecialCardTest-run exit=0 <lab>\gcc\BattleSpecialCardTest.exe
+BattleSpecialEnemyTest-link exit=0 g++ <lab>\gcc\BattleSpecialEnemyTest.obj -o <lab>\gcc\BattleSpecialEnemyTest.exe -lws2_32
+BattleSpecialEnemyTest-run exit=0 <lab>\gcc\BattleSpecialEnemyTest.exe
+BattleEventTest-link exit=0 g++ <lab>\gcc\BattleEventTest.obj -o <lab>\gcc\BattleEventTest.exe -lws2_32
+BattleEventTest-run exit=0 <lab>\gcc\BattleEventTest.exe
+BattleGameDataTest-link exit=0 g++ <lab>\gcc\BattleGameDataTest.obj -o <lab>\gcc\BattleGameDataTest.exe -lws2_32
+BattleGameDataTest-run exit=0 <lab>\gcc\BattleGameDataTest.exe
+CoopBattleHostTest-link exit=0 g++ <lab>\gcc\CoopBattleHostTest.obj -o <lab>\gcc\CoopBattleHostTest.exe -lws2_32
+CoopBattleHostTest-run exit=0 <lab>\gcc\CoopBattleHostTest.exe
+CoopNetworkBridgeTest-link exit=0 g++ <lab>\gcc\CoopNetworkBridgeTest.obj -o <lab>\gcc\CoopNetworkBridgeTest.exe -lws2_32
+CoopNetworkBridgeTest-run exit=0 <lab>\gcc\CoopNetworkBridgeTest.exe
+B-link exit=0 g++ <lab>\gcc\PartBContentTest.obj <lab>\gcc\DefaultContentSource.obj <lab>\gcc\CardLibrary.obj -o <lab>\gcc\B.exe -lws2_32
+B-run exit=0 <lab>\gcc\B.exe
+CD-link exit=0 g++ <lab>\gcc\test_main.obj <lab>\gcc\test_map_generator.obj <lab>\gcc\test_runstate_reward.obj <lab>\gcc\test_save_rest.obj <lab>\gcc\test_net_coop.obj <lab>\gcc\test_stage_a_bridge.obj <lab>\gcc\MapGenerator.obj <lab>\gcc\Reward.obj <lab>\gcc\RunState.obj <lab>\gcc\SaveManager.obj <lab>\gcc\MockGameData.obj <lab>\gcc\DefaultContentSource.obj <lab>\gcc\CardLibrary.obj <lab>\gcc\CoopSession.obj <lab>\gcc\NetProtocol.obj <lab>\gcc\TcpClient.obj <lab>\gcc\TcpServer.obj -o <lab>\gcc\CD.exe -lws2_32
+CD-run exit=0 <lab>\gcc\CD.exe
+StageABridgeTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I<lab>\tree\cocos2d\external -c tests/StageABridgeTest.cpp -o <lab>\gcc\StageABridgeTest.obj
+stage-link exit=0 g++ <lab>\gcc\StageABridgeTest.obj <lab>\gcc\MapGenerator.obj <lab>\gcc\Reward.obj <lab>\gcc\RunState.obj <lab>\gcc\SaveManager.obj <lab>\gcc\MockGameData.obj <lab>\gcc\DefaultContentSource.obj <lab>\gcc\CardLibrary.obj <lab>\gcc\CoopSession.obj <lab>\gcc\NetProtocol.obj <lab>\gcc\TcpClient.obj <lab>\gcc\TcpServer.obj -o <lab>\gcc\stage.exe -lws2_32
+stage-run exit=0 <lab>\gcc\stage.exe
