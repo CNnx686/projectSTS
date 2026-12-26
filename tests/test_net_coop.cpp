@@ -1824,6 +1824,71 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
 }
 
 // ===========================================================================
+// N19 (Two queued commands with one revision: first commits, duplicate is stale)
+// ===========================================================================
+void testN19_SequentialGuestActionsRejectDuplicateRevision() {
+    CoopPair pair;
+    CHECK_TRUE(pair.connectAndReady("hayek", "hayek"));
+    if (pair.host.room().phase != net::RoomPhase::Lobby) return;
+
+    net::CoopEncounter encounter;
+    encounter.baseHp = 80;
+    encounter.pattern = {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}};
+    CHECK_EQ(pair.host.startBattle(1901u, encounter).code, sts::Error::Ok);
+    CHECK_TRUE(pair.syncSnapshots());
+    if (!pair.host.snapshot() || !pair.guest.snapshot()) return;
+
+    const auto battleId = pair.host.snapshot()->battleId;
+    CHECK_EQ(pair.host.snapshot()->revision, 1u);
+
+    // Give the guest the active turn, then queue two commands before polling
+    // either peer. Both carry the same revision by construction.
+    CHECK_EQ(pair.host.endTurn(battleId, 1u).code, sts::Error::Ok);
+    CHECK_TRUE(pair.syncRevision(2u));
+    if (!pair.guest.snapshot()) return;
+    CHECK_EQ(pair.guest.snapshot()->activeSlot, 1);
+
+    const auto requestRevision = pair.guest.snapshot()->revision;
+    CHECK_EQ(requestRevision, 2u);
+    const auto guestNoticeStart = pair.guestNotices.size();
+    CHECK_EQ(pair.guest.endTurn(battleId, requestRevision).code, sts::Error::Ok);
+    CHECK_EQ(pair.guest.endTurn(battleId, requestRevision).code, sts::Error::Ok);
+
+    // Flush both queued frames before the host processes its incoming batch.
+    (void)pair.guest.poll();
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        if (!pair.host.snapshot() || pair.host.snapshot()->revision <= requestRevision)
+            return false;
+        for (std::size_t i = guestNoticeStart; i < pair.guestNotices.size(); ++i) {
+            const auto& n = pair.guestNotices[i];
+            if (n.kind == net::Notice::Rejected &&
+                n.result.code == sts::Error::Stale &&
+                n.battleId == battleId && n.revision == requestRevision)
+                return true;
+        }
+        return false;
+    }));
+
+    CHECK_EQ(pair.host.snapshot()->revision, requestRevision + 1);
+    CHECK_EQ(pair.host.snapshot()->activeSlot, 0);
+    CHECK_TRUE(pair.guest.snapshot().has_value());
+    if (pair.guest.snapshot()) {
+        CHECK_EQ(pair.guest.snapshot()->battleId, battleId);
+        CHECK_EQ(pair.guest.snapshot()->revision, requestRevision + 1);
+        CHECK_EQ(pair.guest.snapshot()->activeSlot, 0);
+    }
+
+    int staleRejections = 0;
+    for (std::size_t i = guestNoticeStart; i < pair.guestNotices.size(); ++i) {
+        const auto& n = pair.guestNotices[i];
+        if (n.kind == net::Notice::Rejected && n.result.code == sts::Error::Stale &&
+            n.battleId == battleId && n.revision == requestRevision)
+            ++staleRejections;
+    }
+    CHECK_EQ(staleRejections, 1);
+}
+
+// ===========================================================================
 // N18 (Guest API rejects commands outside their authoritative room phase)
 // ===========================================================================
 void testN18_GuestCommandsRespectRoomPhaseAndRevision() {
@@ -1927,4 +1992,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N16", "stale BattleEnd from previous battle is rejected after restart", &testN16_RejectsStaleBattleEndAfterRestart, "N");
     sts_test::registerTest("N17", "guest rejects unknown room characters and ready empty slots", &testN17_GuestRejectsInvalidRoomRoster, "N");
     sts_test::registerTest("N18", "guest rejects lobby/battle commands in the wrong phase and stale revisions", &testN18_GuestCommandsRespectRoomPhaseAndRevision, "N");
+    sts_test::registerTest("N19", "sequential duplicate guest actions commit once and reject the reused revision", &testN19_SequentialGuestActionsRejectDuplicateRevision, "N");
 }
