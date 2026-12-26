@@ -169,6 +169,41 @@ static void testEventGapRequiresSnapshotRecovery() {
     assert(current && current->battleId==battleId && current->revision==revision);
     std::cout<<"Co-op event gap requires full snapshot recovery PASS\n";
 }
+static void testEveryWireIntentVariant() {
+    auto source=std::make_shared<CoopContent>();
+    sts::CoopNetworkBridge bridge(source);
+    sts::net::CoopEncounter encounter;
+    encounter.enemies={{
+        1000,"all-intents",{
+            {sts::IntentKind::Attack,8,1,0,0,{}},
+            {sts::IntentKind::Defend,0,0,5,0,{}},
+            {sts::IntentKind::Buff,0,0,0,2,"strength"},
+            {sts::IntentKind::Debuff,0,0,0,-2,"strength"},
+            {sts::IntentKind::Debuff,0,0,0,2,"poison"},
+            {sts::IntentKind::Burrow,0,0,4,0,{}},
+            {sts::IntentKind::Stunned,0,0,0,0,{}},
+            {sts::IntentKind::Unknown,0,0,0,0,{}}
+        }
+    }};
+    constexpr std::uint64_t id=81;
+    assert(bridge.start(input(id),encounter).code==Error::Ok);
+    const sts::IntentKind expected[]={
+        sts::IntentKind::Attack, sts::IntentKind::Defend, sts::IntentKind::Buff,
+        sts::IntentKind::Debuff, sts::IntentKind::Debuff, sts::IntentKind::Burrow,
+        sts::IntentKind::Stunned, sts::IntentKind::Unknown
+    };
+    for (int index=0; index<8; ++index) {
+        const auto current=bridge.snapshot();
+        assert(current && current->enemies.front().intent);
+        assert(current->enemies.front().intent->kind==expected[index]);
+        assert(bridge.endTurn(0,id,static_cast<std::uint64_t>(1+2*index)).code==Error::Ok);
+        assert(bridge.endTurn(1,id,static_cast<std::uint64_t>(2+2*index)).code==Error::Ok);
+    }
+    const auto wrapped=bridge.snapshot();
+    assert(wrapped && wrapped->enemies.front().intent->kind==sts::IntentKind::Attack);
+    assert(bridge.abandonBattle(id).code==Error::Ok);
+    std::cout << "All valid wire intent variants survive conversion and core validation PASS\\n";
+}
 static void testMultiEnemyNetworkIdMapping() {
     auto source=std::make_shared<CoopContent>();
     sts::CoopNetworkBridge bridge(source);
@@ -202,6 +237,7 @@ static void testMultiEnemyNetworkIdMapping() {
     std::cout<<"Two-player/two-enemy wire ID mapping PASS\n";
 }
 int main() {
+    testEveryWireIntentVariant();
     testEventGapRequiresSnapshotRecovery();
     testMultiEnemyNetworkIdMapping();
     testChainConfigurationValidation();
