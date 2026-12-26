@@ -116,7 +116,10 @@ bool typeMatches(const Json& value, const std::string& type) {
     if (type == "object") return value.IsObject();
     if (type == "array") return value.IsArray();
     if (type == "string") return value.IsString();
-    if (type == "integer") return value.IsInt() || value.IsUint();
+    // All parsed gameplay integers are stored in signed int fields. Accepting
+    // an unsigned JSON integer above INT_MAX here would pass the schema and then
+    // silently fall back to zero in integer(), changing the authored content.
+    if (type == "integer") return value.IsInt();
     if (type == "number") return value.IsNumber();
     if (type == "boolean") return value.IsBool();
     if (type == "null") return value.IsNull();
