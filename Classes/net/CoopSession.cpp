@@ -11,6 +11,7 @@
 #include <limits>
 #include <random>
 #include <utility>
+#include <unordered_set>
 
 namespace sts::net {
 namespace {
@@ -408,6 +409,22 @@ struct CoopSession::Impl {
             send(Msg::ActionRejected,{to_string(static_cast<int>(result.code)),result.message,
                 to_string(rejectedBattleId),to_string(rejectedRevision)});
     }
+    void validateSnapshotContent(const CoopSnapshot& snapshot) const {
+        for (const auto& player : snapshot.players) {
+            const auto selected = character(player.characterId);
+            require(selected.has_value());
+            // CoopBattleHost copies the selected character's equipped relic IDs
+            // into every authoritative snapshot; they cannot change mid-battle.
+            require(player.relics == selected->relics);
+
+            std::unordered_set<U64> instances;
+            for (const auto& handCard : player.hand) {
+                const auto definition = data.card(handCard.card);
+                require(definition.has_value() && definition->id == handCard.card);
+                require(instances.insert(handCard.instance).second);
+            }
+        }
+    }
     void onGuest(Msg type,Reader& r) {
         if (type == Msg::Room) {
             require(!pending && room.phase != RoomPhase::Battle);
@@ -428,6 +445,7 @@ struct CoopSession::Impl {
         if (type == Msg::StartBattle || type == Msg::Snapshot) {
             require(!pending);
             auto next = unpack(r);
+            validateSnapshotContent(next);
             const bool start = type == Msg::StartBattle;
             if (start) {
                 require(room.phase == RoomPhase::Lobby && next.revision == 1 &&
