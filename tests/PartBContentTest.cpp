@@ -288,10 +288,10 @@ static void testBattleNumericSaturation() {
     CHECK_TRUE(!intentBattle.addEnemy(std::make_unique<Combatant>(10), {excessiveHits}));
 
     BattlePlayer player(10, std::vector<Card>{}, 1);
-    player.gainEnergy((std::numeric_limits<int>::max)());
+    CHECK_TRUE(player.gainEnergy((std::numeric_limits<int>::max)()) == 1000000);
     CHECK_TRUE(player.getEnergy() == 1000000);
-    player.gainEnergy(1);
-    CHECK_TRUE(player.getEnergy() == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(player.gainEnergy(1) == 0);
+    CHECK_TRUE(player.getEnergy() == 1000000);
 }
 
 static void testOfficialCatalog() {
