@@ -140,6 +140,7 @@ void sequenceExhaustion() {
     CoreBattleEvent event;
     assert(log.push(event));
     assert(log.lastSequence() == max);
+    assert(log.exhausted()); // No sequence remains for the next mutation.
     assert(log.entries().size() == 1);
     assert(log.entries().front().sequence == max);
     assert(!log.push(event));
