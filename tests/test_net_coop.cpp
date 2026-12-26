@@ -2138,7 +2138,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    for (int scenario = 0; scenario != 9; ++scenario) {
+    for (int scenario = 0; scenario != 10; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
