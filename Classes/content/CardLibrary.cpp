@@ -501,14 +501,22 @@ bool enemyTarget(TargetType target) {
 
 bool validateCard(const CardDefinition& definition, std::string& error) {
     const ::Card& card = definition.card;
-    if (card.id.empty() || card.name.empty() || definition.description.empty() ||
-        definition.pool.empty() || card.cost < 0 || card.effects.empty()) {
+    const int contentCap = 1000000;
+    if (card.id.empty() || card.id.size() > 256 ||
+        card.name.empty() || card.name.size() > 256 ||
+        definition.description.empty() || definition.description.size() > 4096 ||
+        definition.pool.empty() || definition.pool.size() > 32 ||
+        card.cost < 0 || card.cost > contentCap ||
+        card.effects.empty() || card.effects.size() > 32) {
         error = card.id + ": incomplete card definition";
         return false;
     }
     bool hasPower = false;
     for (std::vector<CardEffect>::const_iterator it = card.effects.begin(); it != card.effects.end(); ++it) {
         const CardEffect& effect = *it;
+        if (effect.value < -contentCap || effect.value > contentCap ||
+            effect.lowHpDamage < 0 || effect.lowHpDamage > contentCap ||
+            effect.times < 1 || effect.times > 100) goto invalid;
         switch (effect.kind) {
         case EffectKind::Damage:
             if (!enemyTarget(card.target) || effect.value < 0 || effect.times <= 0 || effect.times > 100) goto invalid;
@@ -657,7 +665,7 @@ bool validIntent(const CoreEnemyIntent& intent) {
 }
 
 bool validPattern(const std::vector<CoreEnemyIntent>& pattern) {
-    if (pattern.empty()) return false;
+    if (pattern.empty() || pattern.size() > 64) return false;
     for (std::vector<CoreEnemyIntent>::const_iterator it = pattern.begin(); it != pattern.end(); ++it)
         if (!validIntent(*it)) return false;
     return true;
@@ -673,6 +681,10 @@ bool hasOnlyKeys(const Json& value, const std::set<std::string>& allowed) {
 }
 
 bool parseSpecial(const Json& value, EnemyDefinition& enemy, std::string& error) {
+    if (!value.IsObject() || value.ObjectEmpty()) {
+        error = enemy.id + ": special mechanics object must not be empty";
+        return false;
+    }
     enemy.maxRoars = integer(value, "maxRoars");
     if (enemy.maxRoars < 0 || enemy.maxRoars > 1000000 ||
         (enemy.maxRoars > 0 && !value.HasMember("roarFallback"))) {
@@ -739,8 +751,8 @@ bool parseEnemy(const Json& value, EnemyDefinition& enemy, std::string& error) {
     enemy.maxHp = integer(value, "maxHp");
     enemy.maxHpMax = integer(value, "maxHpMax");
     const std::string kindId = text(value, "kind");
-    if (!enemyKind(kindId, enemy.kind) || enemy.id.empty() || kindId != enemy.id ||
-        enemy.name.empty() || enemy.name.size() > 256 || enemy.maxHp <= 0 ||
+    if (!enemyKind(kindId, enemy.kind) || enemy.id.empty() || enemy.id.size() > 256 ||
+        kindId != enemy.id || enemy.name.empty() || enemy.name.size() > 256 || enemy.maxHp <= 0 ||
         enemy.maxHp > 1000000 || enemy.maxHpMax > 1000000 ||
         (enemy.maxHpMax && enemy.maxHpMax < enemy.maxHp)) {
         error = enemy.id + ": invalid enemy identity or HP";
@@ -789,7 +801,16 @@ bool parseRelic(const Json& value, RelicDefinition& relic, std::string& error) {
         error = relic.id + ": relic effect requires value and forbids min/max";
         return false;
     }
-    if (relic.id.empty() || relic.name.empty() || relic.description.empty()) {
+    const int contentCap = 1000000;
+    if (relic.id.empty() || relic.id.size() > 256 ||
+        relic.name.empty() || relic.name.size() > 256 ||
+        relic.description.empty() || relic.description.size() > 4096 ||
+        relic.aliases.size() > 16 ||
+        relic.value < 0 || relic.value > contentCap ||
+        relic.min < 0 || relic.min > contentCap ||
+        relic.max < 0 || relic.max > contentCap ||
+        std::any_of(relic.aliases.begin(), relic.aliases.end(),
+            [](const std::string& alias) { return alias.empty() || alias.size() > 256; })) {
         error = relic.id + ": incomplete relic definition";
         return false;
     }
@@ -1047,8 +1068,12 @@ bool CardLibrary::loadDirectory(const std::string& directory, std::string& error
             return false;
         }
         character.rewardExclusions = strings(input["rewardExclusions"]);
-        if (character.id.empty() || character.name.empty() || character.name.size() > 256 ||
-            character.description.empty() || character.maxHp <= 0 || character.energy != 3 || character.initialDeck.empty() ||
+        if (character.id.empty() || character.id.size() > 256 ||
+            character.name.empty() || character.name.size() > 256 ||
+            character.description.empty() || character.description.size() > 4096 ||
+            character.maxHp <= 0 || character.maxHp > 1000000 || character.energy != 3 ||
+            character.initialDeck.empty() || character.initialDeck.size() > 128 ||
+            character.relics.size() > 16 || character.rewardExclusions.size() > 128 ||
             character.chainChance < 0.0 || character.chainChance > 1.0 ||
             character.maxChain < 0 || character.maxChain > 3 ||
             (character.chainChance > 0.0) != (character.maxChain > 0)) {
