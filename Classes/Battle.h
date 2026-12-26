@@ -481,7 +481,7 @@ public:
         }
 
         const int wireCap = 1000000;
-        if (!slot.unit || !slot.unit->isAlive() || slot.pattern.empty() ||
+        if (slot.kind != kind || !slot.unit || !slot.unit->isAlive() || slot.pattern.empty() ||
             slot.unit->getMaxHp() > wireCap || maxHp > wireCap ||
             slot.maxHpMax < 0 || slot.maxHpMax > wireCap ||
             (slot.maxHpMax > 0 && slot.maxHpMax < slot.unit->getMaxHp()) ||
