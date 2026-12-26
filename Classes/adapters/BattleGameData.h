@@ -73,7 +73,8 @@ public:
             const auto catalog = source_->characters();
             const auto it = std::find_if(catalog.begin(), catalog.end(),
                 [&](const Character& c) { return c.id == in.character.id; });
-            if (it == catalog.end() || it->maxHp != in.character.maxHp ||
+            if (it == catalog.end() || it->maxHp <= 0 || it->maxHp > 1000000 ||
+                it->maxHp != in.character.maxHp ||
                 it->energy != in.character.energy || it->energy != 3 ||
                 in.hp <= 0 || in.hp > it->maxHp)
                 return {Error::BadCharacter, "角色、生命或能量配置不合法（当前仅支持3点基础能量）"};
