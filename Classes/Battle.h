@@ -250,6 +250,12 @@ public:
             phase_ == BattlePhase::Defeat;
     }
 
+    // Shared intent contract for content loading, battle creation and wire adapters.
+    // Keep one semantic validator so an intent cannot pass one boundary and fail another.
+    static bool isValidEnemyIntent(const CoreEnemyIntent& intent) {
+        return isValidIntent(intent);
+    }
+
     // 纯判定函数：双方同时死亡时优先判负
     static std::optional<BattlePhase> decideOutcome(
         bool anyPlayerAlive, bool anyEnemyAlive)
