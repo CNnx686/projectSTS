@@ -120,6 +120,8 @@ static bool loadInvalidRuleEnemy(const void* context, CoreEnemyKind kind, EnemyS
         slot.burrowAtPercent = 101;
     } else if (fixture->mode == 4) {
         slot.kind = CoreEnemyKind::Slime; // provider must not substitute another enemy identity
+    } else if (fixture->mode == 5) {
+        slot.pattern[0].status = static_cast<StatusType>(99);
     }
     return true;
 }
@@ -129,14 +131,14 @@ static void testRuleEnemyProviderValidation() {
     InvalidRuleEnemyFixture fixture;
     ruleEnemyProvider().context = &fixture;
     ruleEnemyProvider().load = &loadInvalidRuleEnemy;
-    for (int mode = 0; mode < 5; ++mode) {
+    for (int mode = 0; mode < 6; ++mode) {
         fixture.mode = mode;
         Battle battle(7);
         CHECK_TRUE(battle.addPlayer(30, {}));
         CHECK_TRUE(!battle.addRuleEnemy(CoreEnemyKind::RockBeast));
     }
     ruleEnemyProvider() = previous;
-    std::cout << "Custom rule-enemy providers reject invalid phase intents, fallback values, HP ranges, thresholds and identity PASS\n";
+    std::cout << "Custom rule-enemy providers reject invalid phase intents, fallback values, HP ranges, thresholds, identity and status enums PASS\n";
 }
 
 static Card damageCard(int amount) {
