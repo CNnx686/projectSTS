@@ -1824,6 +1824,95 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
 }
 
 // ===========================================================================
+// N20 (Guest rejects snapshots that change player identity outside the room roster)
+// ===========================================================================
+void testN20_GuestRejectsSnapshotRosterMutation() {
+    const std::vector<std::string> validSnapshot{
+        "77", "1", "123", "1", "0", "-1",
+        "hayek", "0", "Player1", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "hayek", "1", "Player2", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "2", "Enemy", "31", "31", "0", "0", "0",
+        "0", "3", "1", "0", "0", ""
+    };
+    const net::Message firstEvents{net::Msg::EventList, {"77", "1", "0"}};
+
+    // Scenario 0: first StartBattle claims a different, otherwise valid character.
+    // Scenario 1: after revision 1 is committed, revision 2 changes that identity.
+    for (int scenario = 0; scenario != 2; ++scenario) {
+        auto catalog = sts::makeMock();
+        net::TcpServer fakeHost;
+        CHECK_TRUE(fakeHost.listen(0));
+        if (fakeHost.port() == 0) continue;
+
+        net::CoopSession guest(*catalog);
+        CHECK_EQ(guest.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+        std::vector<net::Message> hostIncoming;
+        auto pump = [&]() {
+            fakeHost.poll(hostIncoming);
+            return guest.poll();
+        };
+        auto waitFor = [&](const std::function<bool()>& condition) {
+            for (int i = 0; i < 500 && !condition(); ++i) {
+                pump();
+                if (!condition()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return condition();
+        };
+
+        CHECK_TRUE(waitFor([&]() {
+            return std::any_of(hostIncoming.begin(), hostIncoming.end(),
+                [](const net::Message& m) { return m.type == net::Msg::Hello; });
+        }));
+        CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+        CHECK_TRUE(waitFor([&]() {
+            return guest.room().phase == net::RoomPhase::Lobby &&
+                   guest.room().peerConnected;
+        }));
+
+        bool disconnected = false;
+        if (scenario == 0) {
+            auto forgedStart = validSnapshot;
+            forgedStart[6] = "lainly"; // Valid catalog ID, but not the lobby selection.
+            CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forgedStart}));
+        } else {
+            CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, validSnapshot}));
+            CHECK_TRUE(fakeHost.send(firstEvents));
+            CHECK_TRUE(waitFor([&]() {
+                return guest.snapshot() && guest.snapshot()->battleId == 77u &&
+                       guest.snapshot()->revision == 1u;
+            }));
+            auto forgedUpdate = validSnapshot;
+            forgedUpdate[1] = "2";
+            forgedUpdate[6] = "lainly"; // A battle snapshot cannot rewrite the roster.
+            CHECK_TRUE(fakeHost.send({net::Msg::Snapshot, forgedUpdate}));
+        }
+
+        for (int i = 0; i < 500 && !disconnected; ++i) {
+            for (const auto& notice : pump())
+                disconnected = disconnected || notice.kind == net::Notice::Disconnected;
+            if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(disconnected);
+        CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+        CHECK_FALSE(guest.room().peerConnected);
+        if (scenario == 0) {
+            CHECK_FALSE(guest.snapshot().has_value());
+        } else {
+            CHECK_TRUE(guest.snapshot().has_value());
+            if (guest.snapshot()) {
+                CHECK_EQ(guest.snapshot()->battleId, 77u);
+                CHECK_EQ(guest.snapshot()->revision, 1u);
+                CHECK_EQ(guest.snapshot()->players[0].characterId, "hayek");
+            }
+        }
+        guest.leave();
+        fakeHost.close();
+    }
+}
+
+// ===========================================================================
 // N19 (Two queued commands with one revision: first commits, duplicate is stale)
 // ===========================================================================
 void testN19_SequentialGuestActionsRejectDuplicateRevision() {
@@ -1993,4 +2082,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N17", "guest rejects unknown room characters and ready empty slots", &testN17_GuestRejectsInvalidRoomRoster, "N");
     sts_test::registerTest("N18", "guest rejects lobby/battle commands in the wrong phase and stale revisions", &testN18_GuestCommandsRespectRoomPhaseAndRevision, "N");
     sts_test::registerTest("N19", "sequential duplicate guest actions commit once and reject the reused revision", &testN19_SequentialGuestActionsRejectDuplicateRevision, "N");
+    sts_test::registerTest("N20", "guest rejects start and update snapshots that mutate the lobby player roster", &testN20_GuestRejectsSnapshotRosterMutation, "N");
 }
