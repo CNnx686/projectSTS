@@ -118,6 +118,22 @@ void capacity() {
     for(std::size_t i=0;i<200;++i)assert(log.entries()[i].sequence==i+6);
     std::cout<<"200-entry bounded log PASS\n";
 }
+void restoredCursorGap() {
+    BattleEventLog restored(500);
+    assert(restored.entries().empty());
+    assert(restored.hasGapSince(0));
+    assert(restored.hasGapSince(499));
+    assert(!restored.hasGapSince(500));
+    assert(restored.hasGapSince(501));
+
+    BattleEventLog rolled;
+    for (int i = 0; i < 205; ++i) assert(rolled.push(CoreBattleEvent{}));
+    assert(rolled.hasGapSince(4));
+    assert(!rolled.hasGapSince(5));
+    assert(!rolled.hasGapSince(205));
+    assert(rolled.hasGapSince(206));
+    std::cout << "Restored empty cursor and retained suffix gap detection PASS\\n";
+}
 void sequenceExhaustion() {
     const auto max = (std::numeric_limits<std::uint64_t>::max)();
     BattleEventLog log(max - 1);
@@ -132,4 +148,4 @@ void sequenceExhaustion() {
     assert(log.lastSequence() == max);
     std::cout<<"Event sequence exhaustion does not wrap PASS\n";
 }
-int main(){damageAndDeath();poisonAndChain();powerAndRelic();multiEnemyPoisonSettlement();multiEnemyTurnEndRelicSettlement();capacity();sequenceExhaustion();std::cout<<"All Battle event tests passed!\n";}
+int main(){damageAndDeath();poisonAndChain();powerAndRelic();multiEnemyPoisonSettlement();multiEnemyTurnEndRelicSettlement();capacity();restoredCursorGap();sequenceExhaustion();std::cout<<"All Battle event tests passed!\n";}
