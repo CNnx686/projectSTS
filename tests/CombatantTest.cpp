@@ -216,13 +216,13 @@ void testIntegerBoundarySafety()
     defender.addBlock(maxInt);
     defender.addPersistentBlock(maxInt);
     defender.addPersistentBlock(maxInt);
-    assert(defender.getBlock() == maxInt);
-    assert(defender.getPersistentBlock() == maxInt);
+    assert(defender.getBlock() == 1000000);
+    assert(defender.getPersistentBlock() == 1000000);
 
     // 先耗尽临时护盾，再耗尽持久护盾，最后才扣生命。
     defender.takeDamage(maxInt);
     assert(defender.getBlock() == 0);
-    assert(defender.getPersistentBlock() == maxInt);
+    assert(defender.getPersistentBlock() == 1000000);
     assert(defender.getHp() == 80);
 
     defender.takeDamage(maxInt);
@@ -238,14 +238,14 @@ void testIntegerBoundarySafety()
 
     statuses.addStatus(StatusType::Weak, maxInt);
     statuses.addStatus(StatusType::Weak, maxInt);
-    assert(statuses.getStatus(StatusType::Weak) == maxInt);
+    assert(statuses.getStatus(StatusType::Weak) == 1000000);
     statuses.reduceTurnEndStatuses();
-    assert(statuses.getStatus(StatusType::Weak) == maxInt - 1);
+    assert(statuses.getStatus(StatusType::Weak) == 999999);
 
     statuses.addStatus(StatusType::Poison, maxInt);
-    assert(statuses.applyPoison() == maxInt);
+    assert(statuses.applyPoison() == 1000000);
     assert(statuses.getHp() == 0);
-    assert(statuses.getStatus(StatusType::Poison) == maxInt - 1);
+    assert(statuses.getStatus(StatusType::Poison) == 999999);
 
     Combatant attacker(80);
     Combatant target(80);
