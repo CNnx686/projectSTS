@@ -112,6 +112,18 @@ void testDraw()
     assert(deck.findHandIndex(id) == -1);
     assert(!deck.isResolving());
 
+    // Large draw effects are bounded by the battle-wide ten-card hand cap.
+    Card excessiveDraw = makeCard(TargetType::None,
+        {makeEffect(EffectKind::Draw, 1000000)});
+    Battle capped(43);
+    assert(capped.addPlayer(80, std::vector<Card>(20, excessiveDraw)));
+    assert(capped.addEnemy(std::make_unique<Combatant>(40)));
+    assert(capped.startBattle());
+    const auto drawId = capped.getPlayer(0).deck.getHand()[0].instance;
+    assert(capped.playCardByInstance(0, drawId) == PlayCardResult::Success);
+    assert(capped.getPlayer(0).deck.getHandCount() == 10);
+    assert(capped.getPlayer(0).deck.getDrawPileCount() == 9);
+
     // 只有一张抽牌卡时，不得把正在使用的牌抽回来
     Battle single(42);
     assert(single.addPlayer(80, {card}));
