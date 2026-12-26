@@ -1296,6 +1296,23 @@ void testN7_NetProtocolFramingBoundaries() {
         const std::string cut = full.substr(0, full.size() - 5);
         expectBadFrameRejected(cut, true);
     }
+    // 3f. Field count above the protocol ceiling.
+    {
+        std::string bad;
+        putBigEndian(bad, 3u, 4);
+        putBigEndian(bad, static_cast<std::uint32_t>(net::Msg::Ping), 1);
+        putBigEndian(bad, 4097u, 2);
+        expectBadFrameRejected(bad, false);
+    }
+    // 3g. A field declares bytes that are not present in the frame.
+    {
+        std::string bad;
+        putBigEndian(bad, 7u, 4);
+        putBigEndian(bad, static_cast<std::uint32_t>(net::Msg::Ping), 1);
+        putBigEndian(bad, 1u, 2);
+        putBigEndian(bad, 1u, 4);
+        expectBadFrameRejected(bad, false);
+    }
 }
 
 // ===========================================================================
