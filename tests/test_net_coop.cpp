@@ -1868,9 +1868,14 @@ void testN24_GuestAcceptsSupportedIntentVariants() {
         }));
 
         auto snapshot = baseSnapshot;
+        if (scenario == 0) {
+            snapshot[13] = "4";
+            snapshot.insert(snapshot.begin() + 14,
+                {"strength", "-3", "weak", "1", "vulnerable", "2", "poison", "3"});
+        }
         const auto intent = snapshot.size() - 6;
         switch (scenario) {
-        case 0: break; // Attack
+        case 0: break; // Attack plus all valid unit status keys
         case 1:
             snapshot[intent] = "1"; snapshot[intent + 1] = "0";
             snapshot[intent + 2] = "0"; snapshot[intent + 3] = "5";
