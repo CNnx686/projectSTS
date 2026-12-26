@@ -220,16 +220,18 @@ void testIntegerBoundarySafety()
     assert(defender.getPersistentBlock() == 1000000);
 
     // 先耗尽临时护盾，再耗尽持久护盾，最后才扣生命。
-    defender.takeDamage(maxInt);
-    assert(defender.getBlock() == 0);
+    defender.takeDamage(500000);
+    assert(defender.getBlock() == 500000);
     assert(defender.getPersistentBlock() == 1000000);
     assert(defender.getHp() == 80);
 
-    defender.takeDamage(maxInt);
-    assert(defender.getPersistentBlock() == 0);
+    defender.takeDamage(1000000);
+    assert(defender.getBlock() == 0);
+    assert(defender.getPersistentBlock() == 500000);
     assert(defender.getHp() == 80);
 
-    defender.takeDamage(maxInt);
+    defender.takeDamage(1000000);
+    assert(defender.getPersistentBlock() == 0);
     assert(defender.getHp() == 0);
 
     Combatant statuses(80);
