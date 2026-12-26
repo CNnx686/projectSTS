@@ -1838,7 +1838,7 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
     };
     // Unknown card, duplicate hand instance, and a relic not equipped by this
     // character must all be rejected before a snapshot becomes observable.
-    for (int scenario = 0; scenario != 3; ++scenario) {
+    for (int scenario = 0; scenario != 4; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -1877,9 +1877,12 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
             forged[18] = "2";
             forged.insert(forged.begin() + 19,
                           {"1", "strike", "1", "defend"});
-        } else {
+        } else if (scenario == 2) {
             forged[19] = "1"; // one relic, but not part of Hayek's loadout
             forged.insert(forged.begin() + 20, "star_poker");
+        } else {
+            forged[18] = "1";
+            forged.insert(forged.begin() + 19, {"1", "light_strike"});
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forged}));
         bool disconnected = false;
@@ -2271,7 +2274,7 @@ void registerNetCoopTests() {
     sts_test::registerTest("N17", "guest rejects unknown room characters and ready empty slots", &testN17_GuestRejectsInvalidRoomRoster, "N");
     sts_test::registerTest("N18", "guest rejects lobby/battle commands in the wrong phase and stale revisions", &testN18_GuestCommandsRespectRoomPhaseAndRevision, "N");
     sts_test::registerTest("N19", "sequential duplicate guest actions commit once and reject the reused revision", &testN19_SequentialGuestActionsRejectDuplicateRevision, "N");
-    sts_test::registerTest("N21", "guest rejects unknown cards, duplicate hand instances, and foreign relics", &testN21_GuestRejectsInvalidSnapshotContent, "N");
+    sts_test::registerTest("N21", "guest rejects unknown cards, duplicate instances, foreign relics, and another character's cards", &testN21_GuestRejectsInvalidSnapshotContent, "N");
     sts_test::registerTest("N22", "guest requires terminal room reset and rejects unknown event kinds", &testN22_GuestRequiresTerminalRoomResetAndKnownEvents, "N");
     sts_test::registerTest("N20", "guest rejects start and update snapshots that mutate the lobby player roster", &testN20_GuestRejectsSnapshotRosterMutation, "N");
 }
