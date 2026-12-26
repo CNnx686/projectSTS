@@ -603,6 +603,13 @@ struct CoopSession::Impl {
                     e.kind == "revive";
                 require(knownKind);
                 require(e.amount >= 0 || (e.kind == "debuff" && e.detail == "strength"));
+                // Outcome/revival events must agree with the exact snapshot paired
+                // with this batch; otherwise a stale log could contradict combat state.
+                if (e.kind == "victory") require(pending->won == std::optional<bool>(true));
+                if (e.kind == "defeat") require(pending->won == std::optional<bool>(false));
+                if (e.kind == "revive")
+                    require(pending->won == std::optional<bool>(true) &&
+                            e.source >= 0 && e.source <= 1 && e.target == e.source);
                 // Only direct damage events carry shield absorption metadata.
                 require(e.kind == "damage" || e.absorbed == 0);
                 batch.push_back(std::move(e));
