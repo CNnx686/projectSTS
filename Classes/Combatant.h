@@ -69,8 +69,7 @@ public:
         }
 
         const long long total = static_cast<long long>(block_) + amount;
-        block_ = static_cast<int>((std::min)(total,
-            static_cast<long long>((std::numeric_limits<int>::max)())));
+        block_ = static_cast<int>((std::min)(total, 1000000LL));
     }
 
     // 增加持久护盾
@@ -82,8 +81,7 @@ public:
         }
 
         const long long total = static_cast<long long>(persistentBlock_) + amount;
-        persistentBlock_ = static_cast<int>((std::min)(total,
-            static_cast<long long>((std::numeric_limits<int>::max)())));
+        persistentBlock_ = static_cast<int>((std::min)(total, 1000000LL));
     }
 
     // 受到伤害
@@ -143,21 +141,13 @@ public:
             return;
         }
 
-        // Use a wider intermediate so extreme custom effects cannot overflow
-        // the signed status counter before the Strength lower bound is applied.
+        // Battle snapshots and wire events share a one-million magnitude cap.
+        // Keep the wider intermediate so even extreme custom values cannot overflow.
         int& current = statuses_[type];
         const long long total = static_cast<long long>(current) + amount;
-        const long long bounded = (std::max)(
-            static_cast<long long>((std::numeric_limits<int>::min)()),
-            (std::min)(total,
-                static_cast<long long>((std::numeric_limits<int>::max)())));
+        const long long minimum = type == StatusType::Strength ? -3LL : 0LL;
+        const long long bounded = (std::max)(minimum, (std::min)(total, 1000000LL));
         current = static_cast<int>(bounded);
-
-        // 力量最低不能低于 -3
-        if (type == StatusType::Strength && current < -3)
-        {
-            current = -3;
-        }
 
         // 层数为 0 时移除状态
         if (current == 0)
