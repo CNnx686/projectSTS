@@ -511,6 +511,8 @@ public:
             if (!scaled) return false;
             hp = *scaled;
         }
+        // Cooperative scaling must not escape the same content/wire limit.
+        if (hp <= 0 || hp > wireCap) return false;
         if (hp != slot.unit->getMaxHp()) slot.unit = std::make_unique<Combatant>(hp);
         enemies_.push_back(std::move(slot));
         return true;
