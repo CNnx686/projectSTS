@@ -1466,6 +1466,34 @@ static void testValidationFailures() {
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "cost");
     }
+    // Card effect values share the bounded integer domain used by battle/network events.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("cards.json"));
+        replaceFirst(json, "\"kind\": \"damage\", \"value\": 6",
+                     "\"kind\": \"damage\", \"value\": 1000001");
+        writeText(temp.file("cards.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "cards.json");
+    }
+    // Character HP is bounded before a provider can expose it to the battle core.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("characters.json"));
+        replaceFirst(json, "\"maxHp\": 80", "\"maxHp\": 1000001");
+        writeText(temp.file("characters.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "characters.json");
+    }
+    // Relic magnitudes must fit the same bounded gameplay domain.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("relics.json"));
+        replaceFirst(json, "\"value\": 6", "\"value\": 1000001");
+        writeText(temp.file("relics.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "relics.json");
+    }
     // Damage repetition count is bounded in the card content contract.
     temp.reset();
     {
