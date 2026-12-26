@@ -104,7 +104,32 @@ int main() {
         ranged.stacksMin=-2; ranged.stacksMax=-1; ranged.stacks=-1;
         content->customPattern={ranged};
         assert(host.beginBattle(input(15)).code == Error::Ok);
+        const auto signedIntent = host.snapshot().enemies[0].intent;
+        assert(signedIntent && signedIntent->status=="strength" &&
+               signedIntent->stacks>=-2 && signedIntent->stacks<=-1);
         assert(host.abandonBattle(15).code==Error::Ok);
+
+        ranged=CoreEnemyIntent{}; ranged.kind=CoreIntentKind::Attack; ranged.damage=8;
+        ranged.damageMin=10; ranged.damageMax=12;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(16)).code==Error::BadResult);
+        ranged=CoreEnemyIntent{}; ranged.kind=CoreIntentKind::Attack; ranged.damage=8;
+        ranged.blockMin=9; ranged.blockMax=7;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(17)).code==Error::BadResult);
+        ranged=CoreEnemyIntent{}; ranged.kind=CoreIntentKind::Debuff;
+        ranged.status=StatusType::Strength; ranged.stacks=-2;
+        ranged.stacksMin=-1; ranged.stacksMax=-3;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(18)).code==Error::BadResult);
+        ranged.stacksMin=-2; ranged.stacksMax=-1;
+        ranged.strengthCap=1000001;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(19)).code==Error::BadResult);
+        ranged=CoreEnemyIntent{}; ranged.kind=CoreIntentKind::Attack; ranged.damage=8;
+        ranged.stacksMin=-2; ranged.stacksMax=-1; ranged.stacks=-1;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(20)).code==Error::BadResult);
         content->customPattern.clear();
         assert(host.snapshot().battleId == 0);
         content->hits = 16;
