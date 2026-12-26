@@ -2139,7 +2139,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         "0", "3", "1", "0", "0", ""
     };
     // Scenario 10 covers the real post-victory revive contract; scenario 11
-    // ensures a non-gap victory cannot omit a required revive event.
+    // rejects a revive amount that contradicts the terminal snapshot.
     for (int scenario = 0; scenario != 12; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
@@ -2183,8 +2183,8 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             snapshot[4] = "-1";
             snapshot[5] = "1";
             snapshot[39] = "0";
-            if (scenario == 10 || scenario == 11)
-                snapshot[10] = "0"; // Player 0 died; player 1 survived.
+            if (scenario == 4 || scenario == 10 || scenario == 11)
+                snapshot[10] = "40"; // Post-battle HP after revival.
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
         if (scenario == 7) {
@@ -2204,8 +2204,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
                 "system", "0", "-1", "1", "0", "unexpected-after-outcome"
             }}));
         } else if (scenario == 10) {
-            // The dead combatant stays at 0 HP in the snapshot. The revive
-            // event reports the post-battle carry-over HP (80 / 2 = 40).
+            // The wire snapshot already contains post-battle HP (80 / 2 = 40).
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
                 "77", "1", "2",
                 "victory", "-1", "-1", "0", "0", "战斗胜利",
@@ -2214,10 +2213,12 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             CHECK_TRUE(fakeHost.send({net::Msg::BattleEnd, {"77", "1", "1"}}));
             CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
         } else if (scenario == 11) {
-            // Player 0 is dead in the snapshot, so omitting the revive event
-            // from an otherwise complete (non-gap) victory batch is invalid.
+            // A revive event must report the same post-battle HP as the
+            // terminal snapshot and the core's half-max-HP carry-over rule.
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
-                "77", "1", "1", "victory", "-1", "-1", "0", "0", "战斗胜利"
+                "77", "1", "2",
+                "victory", "-1", "-1", "0", "0", "战斗胜利",
+                "revive", "0", "0", "39", "0", ""
             }}));
         } else if (scenario == 5) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
@@ -2240,8 +2241,8 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
                 "77", "1", "3",
                 "victory", "-1", "-1", "0", "0", "战斗胜利",
-                "revive", "0", "0", "80", "0", "",
-                "revive", "0", "0", "80", "0", ""
+                "revive", "0", "0", "40", "0", "",
+                "revive", "0", "0", "40", "0", ""
             }}));
         } else {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList,
@@ -2279,7 +2280,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             CHECK_EQ(guest.room().phase, net::RoomPhase::Lobby);
             CHECK_TRUE(guest.snapshot() && guest.snapshot()->won == std::optional<bool>(true));
             if (scenario == 10) {
-                CHECK_EQ(guest.snapshot()->players[0].unit.hp, 0);
+                CHECK_EQ(guest.snapshot()->players[0].unit.hp, 40);
                 CHECK_EQ(guest.snapshot()->players[0].unit.maxHp, 80);
             }
         } else {
