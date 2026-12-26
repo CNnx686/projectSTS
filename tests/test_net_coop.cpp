@@ -1836,8 +1836,6 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    const net::Message events{net::Msg::EventList, {"77", "1", "0"}};
-
     // Unknown card, duplicate hand instance, and a relic not equipped by this
     // character must all be rejected before a snapshot becomes observable.
     for (int scenario = 0; scenario != 3; ++scenario) {
