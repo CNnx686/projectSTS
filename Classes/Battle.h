@@ -184,10 +184,9 @@ struct BattlePlayer
             return;
         }
 
-        // Energy is represented as int throughout the battle core. Saturate
-        // instead of allowing malformed/custom content to trigger signed overflow.
-        const int room = (std::numeric_limits<int>::max)() - energy_;
-        energy_ += (std::min)(amount, room);
+        // Keep player snapshots inside the same bounded numeric domain as the wire protocol.
+        const int room = 1000000 - energy_;
+        if (room > 0) energy_ += (std::min)(amount, room);
     }
 
     // 判断是否有足够的能量
