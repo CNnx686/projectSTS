@@ -2138,9 +2138,9 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    // Scenario 10 covers the real post-victory revive contract: the combat
-    // snapshot retains 0 HP, while the separate outcome revives the player.
-    for (int scenario = 0; scenario != 11; ++scenario) {
+    // Scenario 10 covers the real post-victory revive contract; scenario 11
+    // ensures a non-gap victory cannot omit a required revive event.
+    for (int scenario = 0; scenario != 12; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2212,6 +2212,12 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             }}));
             CHECK_TRUE(fakeHost.send({net::Msg::BattleEnd, {"77", "1", "1"}}));
             CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+        } else if (scenario == 11) {
+            // Player 0 is dead in the snapshot, so omitting the revive event
+            // from an otherwise complete (non-gap) victory batch is invalid.
+            CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
+                "77", "1", "1", "victory", "-1", "-1", "0", "0", "战斗胜利"
+            }}));
         } else if (scenario == 5) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
                 "77", "1", "1",
