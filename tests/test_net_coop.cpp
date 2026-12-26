@@ -2057,7 +2057,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    for (int scenario = 0; scenario != 3; ++scenario) {
+    for (int scenario = 0; scenario != 5; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2096,11 +2096,30 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
             kind = "defeat";
         } else if (scenario == 2) {
             kind = "revive";
+        } else if (scenario >= 3) {
+            snapshot[4] = "-1";
+            snapshot[5] = "1";
+            snapshot[39] = "0";
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
-        CHECK_TRUE(fakeHost.send({net::Msg::EventList,
-            {"77", "1", "1", kind, scenario == 2 ? "0" : "-1",
-             scenario == 2 ? "0" : "-1", "0", "0", ""}}));
+        if (scenario == 3) {
+            CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
+                "77", "1", "2",
+                "victory", "-1", "-1", "0", "0", "战斗胜利",
+                "revive", "0", "0", "1", "0", ""
+            }}));
+        } else if (scenario == 4) {
+            CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
+                "77", "1", "3",
+                "victory", "-1", "-1", "0", "0", "战斗胜利",
+                "revive", "0", "0", "80", "0", "",
+                "revive", "0", "0", "80", "0", ""
+            }}));
+        } else {
+            CHECK_TRUE(fakeHost.send({net::Msg::EventList,
+                {"77", "1", "1", kind, scenario == 2 ? "0" : "-1",
+                 scenario == 2 ? "0" : "-1", "0", "0", ""}}));
+        }
         bool disconnected = false;
         for (int i = 0; i < 500 && !disconnected; ++i) {
             for (const auto& notice : pump())
