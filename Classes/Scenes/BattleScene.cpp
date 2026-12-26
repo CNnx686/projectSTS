@@ -304,16 +304,22 @@ void BattleScene::render()
     }
 
     const auto center = MenuUI::center();
+    constexpr float headerY = 309.f;
+    constexpr float playerX = -500.f;
+    // Each co-op view spans +/-68 from its origin, including two lines of statuses.
+    // Keep 10 units between views and clear the identity and energy labels.
+    constexpr float coopPlayerY = 216.f;
+    constexpr float coopRowPitch = 146.f;
     auto turn = u8"回合 " + std::to_string(battle.turn);
     if (coop_)
     {
         turn += coop_->activeSlot() < 0 ? u8" · 战斗结束" :
             u8" · 玩家 " + std::to_string(coop_->activeSlot() + 1) + u8" 行动";
         MenuUI::addLabel(*panel_, u8"你是玩家 " + std::to_string(coop_->slot + 1), 18.f,
-            center + Vec2(-489.f, 270.f));
+            center + Vec2(playerX, headerY));
         if (coop_->peerDead())
         {
-            MenuUI::addLabel(*panel_, u8"队友已倒下", 20.f, center + Vec2(-23.f, 199.f));
+            MenuUI::addLabel(*panel_, u8"队友已倒下", 20.f, center + Vec2(-335.f, headerY));
         }
         if (coop_->localDead() && !data_->outcome())
         {
@@ -322,7 +328,7 @@ void BattleScene::render()
             auto shade = LayerColor::create(Color4B(130, 130, 130, 110), size.width, size.height);
             shade->setPosition(director->getVisibleOrigin());
             panel_->addChild(shade, 2);
-            auto status = MenuUI::addLabel(*panel_, u8"你已倒下，等待队友", 25.f, center + Vec2(0.f, 233.f));
+            auto status = MenuUI::addLabel(*panel_, u8"你已倒下，等待队友", 25.f, center + Vec2(0.f, 258.f));
             status->setLocalZOrder(3);
         }
     }
@@ -330,15 +336,16 @@ void BattleScene::render()
     {
         turn += battle.playerTurn ? u8" · 玩家" : u8" · 敌方";
     }
-    MenuUI::addLabel(*panel_, turn, 28.f, center + Vec2(0.f, 309.f))->setLocalZOrder(3);
-    auto player = CombatantView::create(battle.player);
-    player->setPosition(center + Vec2(-500.f, coop_ ? 162.f : 119.f));
+    MenuUI::addLabel(*panel_, turn, 28.f, center + Vec2(0.f, headerY))->setLocalZOrder(3);
+    const auto layout = coop_ ? CombatantView::Layout::CoopPlayer : CombatantView::Layout::Standard;
+    auto player = CombatantView::create(battle.player, layout);
+    player->setPosition(center + Vec2(playerX, coop_ ? coopPlayerY : 119.f));
     panel_->addChild(player);
     units_.emplace(battle.player.id, player);
     if (coop_)
     {
-        auto peer = CombatantView::create(coop_->peerUnit());
-        peer->setPosition(center + Vec2(-500.f, 49.f));
+        auto peer = CombatantView::create(coop_->peerUnit(), layout);
+        peer->setPosition(center + Vec2(playerX, coopPlayerY - coopRowPitch));
         panel_->addChild(peer);
         units_.emplace(coop_->peerUnit().id, peer);
     }
