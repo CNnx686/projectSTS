@@ -573,7 +573,10 @@ bool parseCard(const Json& value, CardDefinition& definition, std::string& error
 
 CoreEnemyIntent parseIntent(const Json& value) {
     CoreEnemyIntent intent;
-    intentType(text(value, "type"), intent.kind);
+    // Never let an unrecognized string inherit the default Unknown no-op.
+    // Unknown is an explicit legacy intent; malformed input gets an invalid enum.
+    if (!intentType(text(value, "type"), intent.kind))
+        intent.kind = static_cast<CoreIntentKind>(-1);
     // Missing required values use an invalid sentinel instead of silently
     // becoming zero through integer(..., fallback=0).
     intent.damage = value.HasMember("damage") ? integer(value, "damage", -1) : -1;
@@ -584,10 +587,13 @@ CoreEnemyIntent parseIntent(const Json& value) {
         ((intent.kind == CoreIntentKind::Attack ||
           (intent.kind == CoreIntentKind::Debuff && value.HasMember("shieldLoss"))) ? 0 : -1);
     intent.strengthCap = integer(value, "strengthCap", 4);
-    if (value.HasMember("status")) statusType(text(value, "status"), intent.status);
-    else if (intent.kind == CoreIntentKind::Buff || intent.kind == CoreIntentKind::Debuff ||
-             (intent.kind == CoreIntentKind::Attack && intent.stacks > 0))
+    if (value.HasMember("status")) {
+        if (!statusType(text(value, "status"), intent.status))
+            intent.status = static_cast<StatusType>(-1);
+    } else if (intent.kind == CoreIntentKind::Buff || intent.kind == CoreIntentKind::Debuff ||
+               (intent.kind == CoreIntentKind::Attack && intent.stacks > 0)) {
         intent.status = static_cast<StatusType>(-1);
+    }
     intent.damageMin = integer(value, "damageMin", -1);
     intent.damageMax = integer(value, "damageMax", -1);
     intent.blockMin = integer(value, "blockMin", -1);
