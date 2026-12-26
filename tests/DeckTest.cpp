@@ -2,6 +2,8 @@
 
 #include <cassert>
 #include <iostream>
+#include <limits>
+#include <stdexcept>
 
 // T11：弃牌堆洗回
 void testT11()
@@ -90,6 +92,31 @@ void testT14()
     assert(deck.getDrawPileCount() == 1);
     assert(deck.getDrawPile().front().instance == 500);
     std::cout << "Deck reinitialization and invalid-input preservation PASS\n";
+}
+
+// T16：实例编号区间包含 UINT64_MAX，但不得发生回绕分配
+void testT16()
+{
+    Deck deck;
+    Card last; last.id = "last-valid-id";
+    const CardInstanceId maxId =
+        (std::numeric_limits<CardInstanceId>::max)();
+
+    deck.initialize({last}, 123, maxId);
+    assert(deck.getDrawPileCount() == 1);
+    assert(deck.getDrawPile().front().instance == maxId);
+
+    Card another; another.id = "out-of-range";
+    bool threw = false;
+    try { deck.initialize({last, another}, 456, maxId); }
+    catch (const std::invalid_argument&) { threw = true; }
+    assert(threw);
+
+    // Failed initialization must leave the previous valid deck intact.
+    assert(deck.getDrawPileCount() == 1);
+    assert(deck.getDrawPile().front().instance == maxId);
+    assert(deck.getDrawPile().front().card.id == "last-valid-id");
+    std::cout << "Deck UINT64_MAX instance boundary PASS\\n";
 }
 
 // T15：能力牌进入消耗堆
