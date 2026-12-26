@@ -2165,8 +2165,8 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    // Unknown cards, duplicate hand instances, foreign relics, and another
-    // character's exclusive cards must not enter a published snapshot.
+    // Unknown cards, duplicate hand instances, missing/duplicate/foreign relics,
+    // and another character's exclusive cards must not enter a published snapshot.
     for (int scenario = 0; scenario != 6; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
