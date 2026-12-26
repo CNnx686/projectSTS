@@ -767,7 +767,11 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
             auto source = e.actor < 0 ? nullptr : actors_->getChildByTag(e.actor);
             auto target = e.target < 0 ? nullptr : actors_->getChildByTag(e.target);
             if (source && e.kind == K::CardPlayed)
-                combatfx::card(effects_, source, target, combatfx::spell(e.detail));
+            {
+                const auto spell = combatfx::spell(e.detail);
+                combatfx::card(effects_, source, target, spell,
+                    spell == combatfx::Spell::Twin && combatfx::secondStrike(events, i));
+            }
             if (target && combatfx::tick(e))
                 combatfx::clip(effects_, combatfx::heart(target), .33f, [](DrawNode& d, float t) {
                     d.drawCircle(Vec2::ZERO, 39.f - 31.f*t, 0, 24, false, combatfx::jade);

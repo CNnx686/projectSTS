@@ -109,5 +109,17 @@ int main()
     assert(times.size() == 5 && times.at(2) == times.at(3) && times.at(3) == times.at(4));
     assert(times.at(5) == times.at(6) && times.at(5) > times.at(4));
     assert(!times.count(1) && !times.count(7));
+    auto play = e, dead = e;
+    play.kind = K::CardPlayed;
+    dead.kind = K::Death;
+    e.value = 0;
+    assert(secondStrike({play, loss, e, loss, e}, 0));
+    assert(!secondStrike({play, e, dead, e}, 0));
+    assert(!secondStrike({play, e, play, e}, 0));
+    auto other = e;
+    other.target++;
+    assert(!secondStrike({play, e, other}, 0));
+    e.detail = "poison; tick";
+    assert(!secondStrike({play, e, e}, 0));
     std::cout << "Combat cues PASS: 21 cards, poison, burrow, cursor, gap, final hits, split targets\n";
 }

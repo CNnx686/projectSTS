@@ -95,7 +95,7 @@ template <class Paint> inline void clip(Node *layer, Vec2 origin, float seconds,
     d->runAction(Sequence::create(DelayTime::create(delay), frame, RemoveSelf::create(), nullptr));
 }
 
-inline void card(Node *layer, Node *caster, Node *target, Spell s)
+inline void card(Node *layer, Node *caster, Node *target, Spell s, bool second)
 {
     auto h = heart(caster);
     Vec2 p = target ? heart(target) : h;
@@ -132,7 +132,7 @@ inline void card(Node *layer, Node *caster, Node *target, Spell s)
             break;
         case Spell::Twin:
             slash(d, {-5, 0}, brass, t, .79f, 47);
-            if (t > .32f) slash(d, {4, 0}, ice, (t - .32f) * 1.5f, -.79f, 46);
+            if (second && t > .32f) slash(d, {4, 0}, ice, (t - .32f) * 1.5f, -.79f, 46);
             break;
         case Spell::Shatter:
             shield(d, o, 35, red);

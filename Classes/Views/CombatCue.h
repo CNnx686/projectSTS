@@ -65,6 +65,25 @@ inline bool burrows(const sts::BattleEvent &e)
     return e.kind == sts::EventKind::Block && e.actor == e.target && e.value > 0 && e.detail == "persistentBlock";
 }
 
+// The core stops a multi-hit action at lethal damage. A fully absorbed
+// hit still emits Damage(0); a poison tick never counts as a sword strike.
+inline bool secondStrike(const std::vector<sts::BattleEvent> &v, std::size_t index)
+{
+    using K = sts::EventKind;
+    const auto &play = v.at(index);
+    int hits = 0;
+    for (++index; index < v.size(); ++index)
+    {
+        const auto &e = v[index];
+        if (e.kind == K::CardPlayed || e.kind == K::ChainCast || e.kind == K::TurnEnd ||
+            e.revision != play.revision || e.battleId != play.battleId) break;
+        if (e.target != play.target) continue;
+        if (e.kind == K::Death) break;
+        if (e.actor == play.actor && e.kind == K::Damage && !tick(e) && ++hits == 2) return true;
+    }
+    return false;
+}
+
 // Both adapters emit loss of temporary / persistent block immediately
 // before Damage, including Damage(0). A standalone corrosion loss or a
 // turn reset has no paired hit. Use the original order before popups merge.
