@@ -254,6 +254,23 @@ int main() {
         bad.pattern={{IntentKind::Debuff,0,0,0,-2,"weak"}};
         assert(bridge.start(input(3),bad).code==Error::BadResult && !bridge.snapshot());
         bad.pattern={{IntentKind::Debuff,0,0,0,-2,"strength"}};
+        assert(bridge.start(input(3),bad).code==Error::BadResult && !bridge.snapshot());
+        // Reject fields that a given intent kind would otherwise silently ignore.
+        const std::vector<sts::Intent> malformedIntents={
+            {IntentKind::Attack,3,1,4,0,{}},
+            {IntentKind::Attack,3,1,0,0,"strength"},
+            {IntentKind::Defend,1,0,0,0,{}},
+            {IntentKind::Burrow,0,0,4,0,"weak"},
+            {IntentKind::Stunned,0,0,1,0,{}},
+            {IntentKind::Unknown,1,0,0,0,{}},
+            {IntentKind::Buff,0,0,1,2,"strength"},
+            {IntentKind::Debuff,1,0,0,2,"weak"}
+        };
+        for(const auto& intent:malformedIntents) {
+            bad.pattern={intent};
+            assert(bridge.start(input(3),bad).code==Error::BadResult && !bridge.snapshot());
+        }
+        bad.pattern={{IntentKind::Debuff,0,0,0,-2,"strength"}};
         assert(bridge.start(input(3),bad).code==Error::Ok);
         assert(bridge.start(input(4),bad).code==Error::WrongPhase);
         assert(bridge.endTurn(0,3,1).code==Error::Ok);assert(bridge.endTurn(1,3,2).code==Error::Ok);
