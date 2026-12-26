@@ -243,12 +243,20 @@ static void testBattleNumericSaturation() {
     Card ignoredDamageStatus = damageCard(5);
     ignoredDamageStatus.effects[0].status = StatusType::Weak;
     CHECK_TRUE(!Battle::canResolveCard(ignoredDamageStatus));
-    Card ignoredBlockTimes = makeCard(TargetType::Self,
-        {makeEffect(EffectKind::Block, 5)});
+    Card ignoredBlockTimes;
+    ignoredBlockTimes.id = "ignored_block_times";
+    ignoredBlockTimes.name = ignoredBlockTimes.id;
+    ignoredBlockTimes.type = CardType::Skill;
+    ignoredBlockTimes.target = TargetType::Self;
+    ignoredBlockTimes.effects.push_back({EffectKind::Block, 5});
     ignoredBlockTimes.effects[0].times = 2;
     CHECK_TRUE(!Battle::canResolveCard(ignoredBlockTimes));
-    Card ignoredDrawPower = makeCard(TargetType::None,
-        {makeEffect(EffectKind::Draw, 1)});
+    Card ignoredDrawPower;
+    ignoredDrawPower.id = "ignored_draw_power";
+    ignoredDrawPower.name = ignoredDrawPower.id;
+    ignoredDrawPower.type = CardType::Skill;
+    ignoredDrawPower.target = TargetType::None;
+    ignoredDrawPower.effects.push_back({EffectKind::Draw, 1});
     ignoredDrawPower.effects[0].powerId = "metallicize";
     CHECK_TRUE(!Battle::canResolveCard(ignoredDrawPower));
 
