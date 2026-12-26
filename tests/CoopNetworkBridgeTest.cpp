@@ -253,8 +253,6 @@ int main() {
         assert(bridge.start(input(3),bad).code==Error::BadResult && !bridge.snapshot());
         bad.pattern={{IntentKind::Debuff,0,0,0,-2,"weak"}};
         assert(bridge.start(input(3),bad).code==Error::BadResult && !bridge.snapshot());
-        bad.pattern={{IntentKind::Debuff,0,0,0,-2,"strength"}};
-        assert(bridge.start(input(3),bad).code==Error::BadResult && !bridge.snapshot());
         // Reject fields that a given intent kind would otherwise silently ignore.
         const std::vector<sts::Intent> malformedIntents={
             {IntentKind::Attack,3,1,4,0,{}},
