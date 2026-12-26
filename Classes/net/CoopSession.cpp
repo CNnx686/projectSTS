@@ -592,9 +592,13 @@ struct CoopSession::Impl {
             require(pending && r.id() == pending->battleId && r.id() == pending->revision);
             std::vector<CoopEvent> batch;
             const int maxId = pending->enemies.back().id;
+            int outcomeEvents = 0;
+            bool sawVictory = false;
+            bool sawRevive = false;
             for (int n=r.integer(0,256); n>0; --n) {
                 CoopEvent e{r.str(),r.integer(-1,maxId),r.integer(-1,maxId),
                             r.integer(-cap,cap),r.integer(0,2*cap),r.str(true)};
+                require(!sawRevive || e.kind == "revive");
                 const bool knownKind =
                     e.kind == "card" || e.kind == "damage" || e.kind == "poison" ||
                     e.kind == "block_loss" || e.kind == "block" || e.kind == "debuff" ||
@@ -607,11 +611,25 @@ struct CoopSession::Impl {
                 require(e.amount >= 0 || (e.kind == "debuff" && e.detail == "strength"));
                 // Outcome/revival events must agree with the exact snapshot paired
                 // with this batch; otherwise a stale log could contradict combat state.
-                if (e.kind == "victory") require(pending->won == std::optional<bool>(true));
-                if (e.kind == "defeat") require(pending->won == std::optional<bool>(false));
-                if (e.kind == "revive")
-                    require(pending->won == std::optional<bool>(true) &&
-                            e.source >= 0 && e.source <= 1 && e.target == e.source);
+                if (e.kind == "victory" || e.kind == "defeat") {
+                    ++outcomeEvents;
+                    require(outcomeEvents == 1 && e.source == -1 && e.target == -1 &&
+                            e.amount == 0 && e.absorbed == 0);
+                    if (e.kind == "victory") {
+                        require(pending->won == std::optional<bool>(true));
+                        sawVictory = true;
+                    } else {
+                        require(pending->won == std::optional<bool>(false));
+                    }
+                }
+                if (e.kind == "revive") {
+                    require(pending->won == std::optional<bool>(true) && sawVictory &&
+                            e.source >= 0 && e.source <= 1 && e.target == e.source &&
+                            e.amount > 0 &&
+                            e.amount == pending->players[e.source].unit.hp &&
+                            e.absorbed == 0 && e.detail.empty());
+                    sawRevive = true;
+                }
                 // Only direct damage events carry shield absorption metadata.
                 require(e.kind == "damage" || e.absorbed == 0);
                 batch.push_back(std::move(e));
