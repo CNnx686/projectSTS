@@ -1,6 +1,6 @@
 # #37 敌人内容 ID 与候选包校验 · AI 使用报告
 
-2026-12-26 · [Issue #37](https://github.com/CNnx686/projectSTS/issues/37) · [关联 PR](https://github.com/CNnx686/projectSTS/pulls?q=is%3Apr+head%3Afeat%2F37-enemy-content-id-and-packaging) · [台账](usage-log/issue-37.md) · [查询契约、协议决策及复跑步骤](../issue-37-enemy-content-id.md)
+2026-12-26 · [Issue #37](https://github.com/CNnx686/projectSTS/issues/37) · [PR #42](https://github.com/CNnx686/projectSTS/pull/42) · [台账](usage-log/issue-37.md) · [查询契约、协议决策及复跑步骤](../issue-37-enemy-content-id.md)
 
 ## 使用范围与边界
 
@@ -63,7 +63,7 @@ PASS 8 pairs, 5 malformed/unsupported extensions
 
 工程和 filters 对齐，29 个编译项含 Classes 下全部 28 个 .cpp 和 Win32 main，42 个头文件项均存在，无重复。隔离构建源与提交中的 69 个 Classes 文件、22 个资源和工程文件逐字节一致。
 
-Win32 从 `proj.win32/projectSTS.sln` 进入，隔离副本使用原样 D 盘 SDK。构建参数为 `/t:Rebuild /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0.26100.0 /p:CL_MPCount=4 /m:1`。本次全量重建及对应二进制复测结果见关联 PR。
+Win32 从 `proj.win32/projectSTS.sln` 进入，隔离副本使用原样 D 盘 SDK。构建参数为 `/t:Rebuild /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0.26100.0 /p:CL_MPCount=4 /m:1`。多项并行构建占用内存，全量重建在引擎编译阶段主动停止，退出 1（MSB6006）。随后单独从空目录编译本项目，复用 W3 同版的 26 个库与 15 个 DLL，逐一核对副本 SHA-256。命令改为直接构建 `projectSTS.vcxproj`，`/p:BuildProjectReferences=false /p:CL_MPCount=1`，其余平台和工具集不变。独立构建结果见关联 PR。
 
 [打包回归](../../tests/test_release_package.py)使用与 #38 约定相同的路径，六个 1×1 RGBA PNG 和嵌套 credits 在临时目录创建。使用工程现有 xcopy 参数，依次构造三份干净输出和三份独立候选包，逐树校验像素解码和完整文件摘要。初跑时测试在检查第二项前已删掉第一项源文件，校验正确报出残留。调整夹具的删除顺序后复跑。已有候选包复核未变，错误 libuv 导致校验失败且没有留下失败包。
 
@@ -80,6 +80,23 @@ PASS isolated add/update/delete, stale files, damaged copies, PNG decode, missin
 
 原始日志保存在验证机 `D:\sts37-8694b1f3`。两套命令与返回码见 `ms/commands.log`、`gcc/commands.log`，运行输出在各自的 `suite-*.txt` 或 `*-run.txt`。独立 TCP 见 `interop-cl.log`、`interop-g++.log`，打包和工程核对见 `package-test-old.log`、`project_audit.log`。
 
+### 与 #38 真实素材的隔离预验
+
+后续从前端 #38 工作树读到 27 个成品 PNG 和 `credits/ART_CREDITS.md`。验收时工作树 HEAD 为 `fccf8d9`，美术尚未随提交发布，以下摘要标识本次实际读到的文件。27 条路径和 `ArtManifest.cpp` 一一对应，27 个文件名均见于 `docs/art/assets.md` 与署名文件。未改动前端工作树。仅 #37 自身的资源树没有六张正式图和署名，正式校验按预期拒绝该不完整输入并退出 1。
+
+在隔离目录 `art38-check` 中，从既有 W3 Release.win32 复制程序和 DLL，按工程的 `xcopy /D /E /I /F /Y` 将前端 Resources 复制至空的输出资源目录。使用工具 [package_release.py](../../tools/package_release.py) 指定该输出与前端源码目录，制作全新候选包，随后单独传 `--verify-only` 检查。两次均退出 0。三处完整资源 50/50、art 和 credits 28/28 的路径与 SHA-256 均相同，候选包共 67 个文件。另对候选内所有 27 个 PNG 进行像素解码。六个核心文件均为 RGBA，Alpha 极值 0 和 255。
+
+| 内容键 | 宽 × 高 | 三处一致的 SHA-256 |
+| --- | --- | --- |
+| hayek | 512 × 768 | `460f3817f066cb407011d5c577cd7b90f13e9612f1ba672f0e8ce8c226e277a3` |
+| lainly | 512 × 768 | `8dcb99bae20dd2b73bc91054a15a33d31f29bbdb2cbcc7384846d5eb00172d87` |
+| gatekeeper | 768 × 768 | `3d9f812a8fa3766d38da7a7a935713be8dab1c63b5891161d5cc3688400e130f` |
+| rock_beast | 512 × 512 | `1a426ee682f4beff8135ce532902e1e7fe6ef0812b0830291c932c3913aaf25a` |
+| skeleton_mage | 512 × 512 | `24465c47ae2a74b189c91a41dc95f1d499400109b24b1a31193801b7c57a3a14` |
+| slime | 512 × 512 | `01c811587fc36e94221a19574bf9e370dd1d3f2a5766e35f2d9e710b9b745d46` |
+
+署名文件 SHA-256 为 `e9f780ebf62e17d78fd1ddba5670d7da92fe99e869d17a1c31e8d1738f2c9725`。本地 `art38-check.txt` 和 `art38-check/manifest.json` 对应本轮，后者的 SHA-256 为 `56b23bc82df64d551a6ed8462b4dd16cce510066de42be5eafebe7f54df69bf7`。这是用实际资源做的预验，正式发布仍须使用最终提交的程序和资源。
+
 ### 人工复核与未验项
 
-组内确认了查询入口和资源路径，本轮尚无非作者对代码的正式人工评审或人工修正记录。请复核能力识别、跨批缺键、资源完整性和 libuv 来源。#37 树不含 #38 正式图和署名，直接运行正式校验按预期退出 1，未创建候选包。真实美术文件的三处摘要与像素、引擎渲染、视觉边缘及授权说明需在合入 #38 的候选树复验。未做 Debug 客户端重建、图形界面操作、物理双机或发行操作。无自行合并或发布。
+组内确认了查询入口和资源路径，本轮尚无非作者对代码的正式人工评审或人工修正记录。请复核能力识别、跨批缺键、资源完整性和 libuv 来源。实际合入 #38 的最终候选树需重新验证，包括引擎渲染、视觉边缘及授权说明。未做 Debug 客户端重建、图形界面操作、物理双机或发行操作。无自行合并或发布。
