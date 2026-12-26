@@ -243,11 +243,12 @@ int main() {
     }
     {
         // Exercise the real host cursor after the bounded 200-event log rolls over.
-        // Unknown intents are deliberate no-ops, keeping the encounter alive while
-        // turn-start, draw, and turn-end events advance the log deterministically.
+        // A zero-block Defend intent is a valid no-op, keeping the encounter alive
+        // while turn-start, draw, and turn-end events advance the log deterministically.
         source->enemyCount = 1;
         CoreEnemyIntent wait;
-        wait.kind = CoreIntentKind::Unknown;
+        wait.kind = CoreIntentKind::Defend;
+        wait.block = 0;
         source->customPattern = {wait};
         CoopBattleHost host(source);
         constexpr std::uint64_t battleId = 23;
