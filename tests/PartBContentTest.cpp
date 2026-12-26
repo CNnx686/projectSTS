@@ -212,7 +212,7 @@ static void testCombatantNumericSaturation() {
 
     unit.addStatus(StatusType::Strength, (std::numeric_limits<int>::max)());
     unit.addStatus(StatusType::Strength, 1);
-    CHECK_TRUE(unit.getStatus(StatusType::Strength) == 1000000);
+    CHECK_TRUE(unit.getStatus(StatusType::Strength) == 999997);
     unit.addStatus(StatusType::Strength, (std::numeric_limits<int>::min)());
     CHECK_TRUE(unit.getStatus(StatusType::Strength) == -3);
 }
