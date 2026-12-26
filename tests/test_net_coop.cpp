@@ -1773,6 +1773,34 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
     }));
     CHECK_FALSE(guest.snapshot()->won.has_value());
 
+    // A delayed rejection for battle 77 must not be displayed as a verdict
+    // for the now-active battle 78. A matching rejection for 78 remains visible.
+    CHECK_TRUE(fakeHost.send({net::Msg::ActionRejected, {
+        to_string(static_cast<int>(sts::Error::Stale)), "old battle request", "77", "1"
+    }}));
+    bool sawOldRejection = false;
+    for (int i = 0; i < 50; ++i) {
+        for (const auto& notice : guest.poll())
+            sawOldRejection = sawOldRejection || notice.kind == net::Notice::Rejected;
+        if (sawOldRejection) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_FALSE(sawOldRejection);
+    CHECK_TRUE(fakeHost.send({net::Msg::ActionRejected, {
+        to_string(static_cast<int>(sts::Error::Stale)), "current battle request", "78", "1"
+    }}));
+    bool sawCurrentRejection = false;
+    for (int i = 0; i < 500 && !sawCurrentRejection; ++i) {
+        for (const auto& notice : guest.poll()) {
+            if (notice.kind == net::Notice::Rejected &&
+                notice.battleId == 78u && notice.revision == 1u &&
+                notice.result.message == "current battle request")
+                sawCurrentRejection = true;
+        }
+        if (!sawCurrentRejection) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_TRUE(sawCurrentRejection);
+
     // A late BattleEnd from battle 77 is a protocol violation, not a command
     // that may terminate battle 78. close() must retain the last good snapshot.
     CHECK_TRUE(fakeHost.send({net::Msg::BattleEnd, {"77", "1", "1"}}));

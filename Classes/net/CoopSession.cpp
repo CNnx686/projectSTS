@@ -383,6 +383,10 @@ struct CoopSession::Impl {
         }
         require(room.peerConnected);
         Result result;
+        // Rejection metadata identifies the request, not whatever battle happens
+        // to be current when the request is finally processed.
+        U64 rejectedBattleId = published ? published->battleId : 0;
+        U64 rejectedRevision = published ? published->revision : 0;
         if (m.type == Msg::SelectCharacter || m.type == Msg::Ready) {
             const auto value = m.type == Msg::Ready ? to_string(r.integer(0,1)) : r.str();
             r.done(); result = lobbyAction(1,m.type,value);
@@ -390,6 +394,8 @@ struct CoopSession::Impl {
             require(m.type == Msg::PlayCard || m.type == Msg::EndTurn);
             const U64 id = r.number(U64{0},std::numeric_limits<U64>::max());
             const U64 rev = r.number(U64{0},std::numeric_limits<U64>::max());
+            rejectedBattleId = id;
+            rejectedRevision = rev;
             U64 instance = 0; std::optional<int> target;
             if (m.type == Msg::PlayCard) {
                 instance = r.number(U64{0},std::numeric_limits<U64>::max());
@@ -400,7 +406,7 @@ struct CoopSession::Impl {
         }
         if (result.code != Error::Ok && room.peerConnected)
             send(Msg::ActionRejected,{to_string(static_cast<int>(result.code)),result.message,
-                to_string(published ? published->battleId : 0),to_string(published ? published->revision : 0)});
+                to_string(rejectedBattleId),to_string(rejectedRevision)});
     }
     void onGuest(Msg type,Reader& r) {
         if (type == Msg::Room) {
@@ -462,7 +468,13 @@ struct CoopSession::Impl {
         auto why = r.str();
         const auto id = r.number(U64{0},std::numeric_limits<U64>::max());
         const auto rev = r.number(U64{0},std::numeric_limits<U64>::max());
-        r.done(); notices.push_back({Notice::Rejected,id,rev,{code,std::move(why)},{}});
+        r.done();
+        // TCP preserves order, but a delayed rejection can still refer to an
+        // earlier battle (for example, a buffered request processed after restart).
+        // Do not surface that old verdict as if it belonged to the active battle.
+        if (published && id != published->battleId) return;
+        if (!published && id != 0) return;
+        notices.push_back({Notice::Rejected,id,rev,{code,std::move(why)},{}});
     }
     void tick() {
         if (room.phase == RoomPhase::Offline) return;
