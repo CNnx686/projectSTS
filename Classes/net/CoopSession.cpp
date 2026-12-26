@@ -650,10 +650,6 @@ struct CoopSession::Impl {
                     // terminal snapshot. A revived player therefore has the same
                     // positive HP in both the snapshot and this presentation event.
                     const auto& revived = pending->players[e.source].unit;
-                    // The network terminal snapshot is already post-revival:
-                    // CoopNetworkBridge applies CoreBattleOutcome::playerHp
-                    // before serializing it. The raw battle snapshot remains
-                    // at 0 HP, but that raw state is never sent to the guest.
                     require(!pending->players[e.source].isDead &&
                             revived.hp == e.amount &&
                             e.amount == (std::max)(1, revived.maxHp / 2) &&
