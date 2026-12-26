@@ -86,6 +86,15 @@ int main() {
         assert(host.beginBattle(input(11)).code == Error::Ok);
         assert(host.snapshot().enemies[0].intent->damage==8);
         assert(host.abandonBattle(11).code==Error::Ok);
+
+        // The wire boundary uses the same semantic validator as Battle:
+        // a Defend carrying an ignored damage field is not a valid encounter.
+        CoreEnemyIntent malformedDefend;
+        malformedDefend.kind=CoreIntentKind::Defend;
+        malformedDefend.block=5;
+        malformedDefend.damage=1;
+        content->customPattern={malformedDefend};
+        assert(host.beginBattle(input(111)).code == Error::BadResult);
         ranged.damageMin=-1; ranged.damageMax=9;
         content->customPattern={ranged};
         assert(host.beginBattle(input(12)).code == Error::BadResult);
