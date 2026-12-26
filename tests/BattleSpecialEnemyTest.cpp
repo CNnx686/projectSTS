@@ -104,4 +104,49 @@ static void testSeed() {
     for(int i=0;i<8;++i){auto x=*a.getEnemyIntent(0),y=*b.getEnemyIntent(0);assert(x.kind==y.kind && x.damage==y.damage);assert(a.getEnemyIntent(0)->damage==x.damage); nextRound(a);nextRound(b);assert(a.getPlayer(0).unit.getHp()==b.getPlayer(0).unit.getHp());}
     std::cout<<"Seeded intent and read-only queries PASS\n";
 }
-int main(){testBurrow();testRoar();testBoss();testSkeleton();testSlime();testKilledAndHooks();testSeed();std::cout<<"All special enemy tests passed!\n";}
+static bool loadDualThresholdEnemy(const void*, CoreEnemyKind kind, EnemySlot& slot) {
+    if (kind != CoreEnemyKind::Generic) return false;
+    slot.kind = kind;
+    slot.unit = std::make_unique<Combatant>(100);
+    CoreEnemyIntent wait; wait.kind = CoreIntentKind::Defend; wait.block = 0;
+    slot.pattern = {wait};
+    slot.burrowAtPercent = 80;
+    slot.burrowIntent.kind = CoreIntentKind::Burrow;
+    slot.burrowIntent.block = 5;
+    slot.burrowText = "测试遁地";
+    slot.stunAtPercent = 60;
+    slot.stunIntent.kind = CoreIntentKind::Stunned;
+    slot.stunText = "测试眩晕";
+    CoreEnemyIntent phaseTwo; phaseTwo.kind = CoreIntentKind::Attack;
+    phaseTwo.damage = 1; phaseTwo.hits = 1;
+    slot.phaseTwoPattern = {phaseTwo};
+    return true;
+}
+static void testSimultaneousSpecialThresholds() {
+    auto& provider = ruleEnemyProvider();
+    const RuleEnemyProvider previous = provider;
+    provider = {nullptr, &loadDualThresholdEnemy};
+    Battle b(10);
+    assert(b.addPlayer(500, {strike(50)}));
+    assert(b.addRuleEnemy(CoreEnemyKind::Generic));
+    assert(b.startBattle());
+    assert(b.playCard(0, 0, 0) == PlayCardResult::Success);
+    assert(b.getEnemy(0).getHp() == 50);
+    assert(b.getEnemyIntent(0)->kind == CoreIntentKind::Stunned);
+    nextRound(b);
+    // The stun resolves first and transitions to phase two; the crossed burrow
+    // remains pending rather than being marked as consumed and discarded.
+    assert(b.getEnemyIntent(0)->kind == CoreIntentKind::Burrow);
+    nextRound(b);
+    assert(b.getEnemy(0).getPersistentBlock() == 5);
+    assert(b.getEnemyIntent(0)->kind == CoreIntentKind::Attack);
+    int burrowEvents = 0, stunEvents = 0;
+    for (const auto& event : b.getEventLog().entries()) {
+        if (event.text == "测试遁地") ++burrowEvents;
+        if (event.text == "测试眩晕") ++stunEvents;
+    }
+    assert(burrowEvents == 1 && stunEvents == 1);
+    provider = previous;
+    std::cout << "Simultaneous stun/burrow thresholds queue and resolve exactly once PASS\n";
+}
+int main(){testSimultaneousSpecialThresholds();testBurrow();testRoar();testBoss();testSkeleton();testSlime();testKilledAndHooks();testSeed();std::cout<<"All special enemy tests passed!\n";}
