@@ -191,8 +191,12 @@ public:
         battle_->setEventRevision(revision_+1);
         auto result=BattleGameData::translate(battle_->endTurn(slot));
         if(result.code!=Error::Ok) return result;
-        if(battle_->getPhase()==::BattlePhase::EnemyTurn && !battle_->resolveEnemyTurn())
-            return {Error::BadResult,"敌人回合结算失败"};
+        if(battle_->getPhase()==::BattlePhase::EnemyTurn && !battle_->resolveEnemyTurn()) {
+            // endTurn has already committed; advance the revision so the client
+            // can detect the failed transition and recover from a full snapshot.
+            ++revision_;
+            return {Error::BadResult,"敌人回合结算失败，请重新获取战斗快照"};
+        }
         ++revision_; return {};
     }
     EventBatch eventsAfter(std::uint64_t id,std::uint64_t lastSeen) const {
@@ -203,8 +207,7 @@ public:
         batch.code=Error::Ok;
         const auto& log=battle_->getEventLog(); const auto& entries=log.entries();
         batch.nextCursor=log.lastSequence(); batch.firstAvailable=entries.empty()?0:entries.front().sequence;
-        batch.gap=battle_->eventLogExhausted() || lastSeen>batch.nextCursor ||
-            (batch.firstAvailable>0 && lastSeen<batch.firstAvailable-1);
+        batch.gap=battle_->eventLogExhausted() || log.hasGapSince(lastSeen);
         // A gap means the retained suffix is not a complete delta. Force the
         // caller to recover from snapshot instead of accidentally applying it.
         if(batch.gap) return batch;
