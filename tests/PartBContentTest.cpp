@@ -134,7 +134,7 @@ static void testRuleEnemyProviderValidation() {
         CHECK_TRUE(!battle.addRuleEnemy(CoreEnemyKind::RockBeast));
     }
     ruleEnemyProvider() = previous;
-    std::cout << "Custom rule-enemy providers reject invalid phase intents, fallback values, HP ranges and thresholds PASS\\n";
+    std::cout << "Custom rule-enemy providers reject invalid phase intents, fallback values, HP ranges and thresholds PASS\n";
 }
 
 static Card damageCard(int amount) {
@@ -1408,6 +1408,6 @@ int main() {
     testCoopHostUsesCharacterChainData();
     testStrictSemanticContracts();
     testValidationFailures();
-    std::cout << "All Part B content tests passed (14 groups).\n";
+    std::cout << "All Part B content tests passed (15 groups).\n";
     return 0;
 }
