@@ -50,7 +50,18 @@ struct Unit {
     std::string name;
     std::unordered_map<std::string, int> statuses;
     std::optional<Intent> intent;
+    std::string enemyContentId{}; // Optional catalog key, never a display name or file path.
 };
+namespace detail {
+template<class Enemy>
+std::string lookupEnemy(std::uint64_t current, const std::vector<Enemy>& enemies,
+                        std::uint64_t battleId, int unitId) {
+    if (current && current == battleId)
+        for (const auto& enemy : enemies)
+            if (enemy.id == unitId) return enemy.enemyContentId;
+    return {};
+}
+} // namespace detail
 struct HandCard { std::uint64_t instance; CardId card; };
 enum class EventKind {
     TurnStart, TurnEnd, CardPlayed, Damage, Block, Heal, StatusApplied, StatusTick,
@@ -82,6 +93,9 @@ struct BattleView {
     std::vector<HandCard> hand;
     int drawCount = 0, discardCount = 0, exhaustCount = 0;
     std::uint64_t lastEventSeq = 0;
+    std::string enemyContentId(std::uint64_t id, int unitId) const {
+        return detail::lookupEnemy(battleId, enemies, id, unitId);
+    }
 };
 struct BattleInput {
     std::uint64_t battleId = 0;
@@ -109,6 +123,7 @@ public:
     // Replaying identical active input is idempotent; a completed ID is stale.
     virtual Result beginBattle(const BattleInput&) = 0;
     virtual BattleView battleView() const = 0;
+    virtual std::string enemyContentId(std::uint64_t, int) const { return {}; }
     virtual Result playCard(std::uint64_t battleId, std::uint64_t revision,
                             std::uint64_t instance, std::optional<int> targetId) = 0;
     virtual Result endTurn(std::uint64_t battleId, std::uint64_t revision) = 0;

@@ -20,6 +20,11 @@ constexpr int cap = 1000000;
 static_assert(maxBaseDamage == cap);
 constexpr int firstEnemyId = 2;
 constexpr int maxEnemies = 4;
+// Legacy hosts read and discard exactly one nonempty Hello string. Legacy
+// guests reject any trailing snapshot fields. Require an exact capability.
+constexpr char contentHello[] = "Player 2|enemyContentId/1";
+constexpr char contentMarker[] = "enemyContentId/1";
+constexpr std::size_t maxStringBytes = 256;
 bool signedStrength(const Intent& i) {
     return i.kind == IntentKind::Debuff && i.status == "strength";
 }
@@ -44,7 +49,7 @@ struct Reader {
     U64 id() { return number(U64{1}, std::numeric_limits<U64>::max()); }
     std::string str(bool allowEmpty = false) {
         const auto& s = next();
-        if ((!allowEmpty && s.empty()) || s.size() > 256) throw BadMessage{};
+        if ((!allowEmpty && s.empty()) || s.size() > maxStringBytes) throw BadMessage{};
         return s;
     }
     void done() const { if (pos != fields.size()) throw BadMessage{}; }
@@ -87,7 +92,7 @@ Unit readEnemy(Reader& r, int id) {
     enemy.intent = std::move(i);
     return enemy;
 }
-Fields pack(const CoopSnapshot& s) {
+Fields pack(const CoopSnapshot& s, bool sendContentIds) {
     Fields f{to_string(s.battleId), to_string(s.revision), to_string(s.seed),
         to_string(s.round), to_string(s.activeSlot), s.won ? (*s.won ? "1" : "0") : "-1"};
     for (const auto& p : s.players) {
@@ -103,6 +108,14 @@ Fields pack(const CoopSnapshot& s) {
     if (s.enemies.size() > 1) {
         f.push_back(to_string(s.enemies.size()-1));
         for (std::size_t i=1; i<s.enemies.size(); ++i) putEnemy(f,s.enemies[i]);
+    }
+    if (sendContentIds && std::any_of(s.enemies.begin(), s.enemies.end(),
+            [](const Unit& u) { return !u.enemyContentId.empty(); })) {
+        f.emplace_back(contentMarker);
+        for (const auto& u : s.enemies) {
+            // Unrepresentable optional metadata must not prevent a battle.
+            f.push_back(u.enemyContentId.size() <= maxStringBytes ? u.enemyContentId : std::string{});
+        }
     }
     return f;
 }
@@ -128,13 +141,17 @@ CoopSnapshot unpack(Reader& r) {
         for (int n = r.integer(0,10); n > 0; --n) p.hand.push_back({r.id(), r.str()});
         for (int n = r.integer(0,16); n > 0; --n) p.relics.push_back(r.str());
     }
-    s.enemy = readEnemy(r,firstEnemyId);
-    s.enemies.push_back(s.enemy);
-    if (r.pos < r.fields.size()) {
+    s.enemies.push_back(readEnemy(r,firstEnemyId));
+    if (r.pos < r.fields.size() && r.fields[r.pos] != contentMarker) {
         const int extra = r.integer(1,maxEnemies-1);
         for (int i=1; i<=extra; ++i) s.enemies.push_back(readEnemy(r,firstEnemyId+i));
     }
+    if (r.pos < r.fields.size()) {
+        require(r.next() == contentMarker);
+        for (auto& u : s.enemies) u.enemyContentId = r.str(true);
+    }
     r.done();
+    s.enemy = s.enemies.front();
     return s;
 }
 // The session borrows the lobby catalog for its entire lifetime. Keep custom
@@ -187,6 +204,7 @@ struct CoopSession::Impl {
     std::optional<CoopSnapshot> published, pending;
     U64 activeBattle = 0, cursor = 0;
     bool pendingStart = false, connected = false;
+    bool peerReadsContentIds = false;
     TcpServer server;
     TcpClient client;
     U64 lastRx = 0, lastPing = 0;
@@ -206,7 +224,7 @@ struct CoopSession::Impl {
         if (activeBattle) bridge.abandonBattle(activeBattle);
         activeBattle = 0;
         server.close(); client.close();
-        room = {}; pending.reset(); connected = false;
+        room = {}; pending.reset(); connected = false; peerReadsContentIds = false;
     }
     void lost(Notice kind, const char* why) {
         // The previous complete publication remains available for display.
@@ -270,7 +288,7 @@ struct CoopSession::Impl {
 
         // send() only queues. The single-threaded transport cannot pump between
         // these calls. On any failure send() closes it and discards the queue.
-        if (!send(start ? Msg::StartBattle : Msg::Snapshot, pack(s)) ||
+        if (!send(start ? Msg::StartBattle : Msg::Snapshot, pack(s, peerReadsContentIds)) ||
             !send(Msg::EventList, std::move(events)))
             return fail(Error::BadResult, "Connection closed");
         const bool finished = s.won.has_value();
@@ -333,7 +351,9 @@ struct CoopSession::Impl {
 
     void onHost(const Message& m, Reader& r) {
         if (m.type == Msg::Hello) {
-            require(!room.peerConnected); r.str(); r.done();
+            require(!room.peerConnected);
+            peerReadsContentIds = r.str() == contentHello;
+            r.done();
             room.peerConnected = true; syncRoom(); return;
         }
         require(room.peerConnected);
@@ -416,7 +436,7 @@ struct CoopSession::Impl {
         const U64 now = clock();
         if (link == Link::Connected && !connected) {
             lastRx = lastPing = now; connected = true;
-            if (!room.isHost && !send(Msg::Hello,{"Player 2"})) return;
+            if (!room.isHost && !send(Msg::Hello,{contentHello})) return;
         }
         try {
             for (const auto& m : incoming) {
@@ -481,6 +501,10 @@ Result CoopSession::playCard(U64 id,U64 rev,U64 instance,std::optional<int> targ
 Result CoopSession::endTurn(U64 id,U64 rev) { return impl_->local(Msg::EndTurn,id,rev,0,{}); }
 const RoomView& CoopSession::room() const { return impl_->room; }
 const std::optional<CoopSnapshot>& CoopSession::snapshot() const { return impl_->published; }
+std::string CoopSession::enemyContentId(U64 id, int unitId) const {
+    const auto& s = snapshot();
+    return s ? s->enemyContentId(id, unitId) : std::string{};
+}
 std::vector<CoopNotice> CoopSession::poll() {
     impl_->tick();
     std::vector<CoopNotice> out; out.swap(impl_->notices); return out;

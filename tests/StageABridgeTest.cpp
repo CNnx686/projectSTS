@@ -1,6 +1,7 @@
 // Standalone stage A checks. Compile separately from the existing C/D runner.
 #include "adapters/DefaultContentSource.h"
 #include "adapters/BattleGameData.h"
+#include "adapters/CoopBattleHost.h"
 #include "adventure/RunState.h"
 #include "net/CoopSession.h"
 #include "net/TcpServer.h"
@@ -180,6 +181,111 @@ struct Pair {
     }
 };
 
+void contentFromJson() {
+    // main() owns an isolated working directory. Change only copies, without art.
+    const auto root = fs::current_path() / "catalog";
+    assert(fs::create_directory(root));
+    for (const auto& entry : fs::directory_iterator(defaultContentDirectory()))
+        if (entry.path().extension() == ".json") fs::copy_file(entry, root / entry.path().filename());
+    const auto file = root / "enemies.json";
+    std::ifstream input(file, std::ios::binary);
+    std::string json{std::istreambuf_iterator<char>(input), {}};
+    input.close();
+    for (const std::string name : {"史莱姆", "岩甲兽", "骷髅法师"}) {
+        const auto pos = json.find(name);
+        assert(pos != std::string::npos);
+        json.replace(pos, name.size(), "same");
+    }
+    std::ofstream(file, std::ios::binary) << json;
+    const auto source = makeContentSource(root.u8string());
+    BattleGameData data(source);
+    const GameData& api = data;
+    CoopBattleHost host(source);
+    assert(api.enemyContentId(0, 1).empty() && host.enemyContentId(1, 2).empty());
+    BattleInput in;
+    in.character = data.characters().front();
+    in.hp = in.character.maxHp;
+    in.deck = in.character.deck;
+    in.battleId = 42;
+    in.kind = NodeKind::Elite;
+    CoopBattleInput coop{42, 0, NodeKind::Elite, {"hayek", "lainly"}, 0};
+    ok(data.beginBattle(in));
+    ok(host.beginBattle(coop));
+    const auto solo = api.battleView();
+    const auto duo = host.snapshot();
+    assert(solo.enemies.at(0).name == "same" && solo.enemies.at(1).name == "same");
+    assert(duo.enemies.at(0).name == "same" && duo.enemies.at(1).name == "same");
+    assert(api.enemyContentId(42, 1) == "rock_beast" && api.enemyContentId(42, 2) == "slime");
+    assert(host.enemyContentId(42, 2) == "rock_beast" && host.enemyContentId(42, 3) == "slime");
+    for (int id : {-1, 0, 99}) {
+        assert(api.enemyContentId(42, id).empty());
+        assert(host.enemyContentId(42, id).empty());
+    }
+    assert(host.enemyContentId(42, 1).empty() && api.enemyContentId(0, 1).empty());
+    ok(data.abandonBattle(42));
+    ok(host.abandonBattle(42));
+    assert(api.enemyContentId(42, 1).empty() && host.enemyContentId(42, 2).empty());
+    in.battleId = coop.battleId = 43;
+    in.kind = coop.kind = NodeKind::Boss;
+    ok(data.beginBattle(in));
+    ok(host.beginBattle(coop));
+    assert(api.enemyContentId(43, 1) == "gatekeeper" && host.enemyContentId(43, 2) == "gatekeeper");
+    assert(api.enemyContentId(42, 1).empty() && host.enemyContentId(42, 2).empty());
+    assert(solo.enemyContentId(42, 1) == "rock_beast" && duo.enemyContentId(42, 3) == "slime");
+    assert(solo.enemyContentId(43, 1).empty() && duo.enemyContentId(43, 3).empty());
+    Pair pair(data, "hayek", "lainly");
+    ok(pair.host.startBattle(1));
+    const auto notice = pair.sync(1);
+    assert(notice.snapshot->enemy.name == "same");
+    assert(notice.snapshot->enemyContentId(notice.battleId, 2) == "skeleton_mage");
+    fs::remove_all(root);
+    std::cout << "PASS ID1 renamed same-name JSON, solo, host, guest, abandoned and replaced battles\n";
+}
+
+class CustomSource final : public BattleContentSource {
+    const std::shared_ptr<const BattleContentSource> base = makeDefaultContentSource();
+public:
+    std::vector<Character> characters() const override { return base->characters(); }
+    std::optional<sts::Card> card(const CardId& id) const override { return base->card(id); }
+    Pools rewardPools(const std::string& id) const override { return base->rewardPools(id); }
+    std::optional<::Card> coreCard(const CardId& id) const override { return base->coreCard(id); }
+    const BattleCatalog* battleCatalog() const override { return base->battleCatalog(); }
+    std::optional<std::vector<CoreEncounterEnemy>> encounter(const BattleInput&) const override {
+        std::vector<CoreEncounterEnemy> out(4, {"slime", 20, {CoreEnemyIntent{}}});
+        out[0].enemyContentId = "addon_b";
+        out[2].enemyContentId = std::string(256, 'a');
+        out[3].enemyContentId = std::string(257, 'b');
+        return out;
+    }
+};
+
+void contentOnWire() {
+    BattleGameData data(std::make_shared<CustomSource>());
+    Pair pair(data, "hayek", "lainly");
+    assert(pair.guest.enemyContentId(1, 2).empty());
+    ok(pair.host.startBattle(0));
+    const auto first = pair.sync(1);
+    const auto id = first.battleId;
+    assert(pair.host.enemyContentId(id, 5).size() == 257);
+    assert(first.snapshot->enemy.enemyContentId == "addon_b");
+    assert(pair.guest.enemyContentId(id, 3).empty());
+    assert(pair.guest.enemyContentId(id, 4) == std::string(256, 'a'));
+    assert(pair.guest.enemyContentId(id, 5).empty());
+    assert(pair.guest.enemyContentId(id, 1).empty() && pair.guest.enemyContentId(id, 6).empty());
+    assert(first.snapshot->enemyContentId(id + 1, 2).empty());
+    assert(pair.end().snapshot->enemyContentId(id, 2) == "addon_b");
+    pair.host.leave();
+    pair.guest.leave();
+    assert(pair.guest.enemyContentId(id, 2).empty() && pair.host.enemyContentId(id, 2).empty());
+    assert(first.snapshot->enemyContentId(id, 2) == "addon_b");
+    Pair fixed(data, "hayek", "lainly");
+    ok(fixed.host.startBattle(0, CoopEncounter{}));
+    const auto n = fixed.sync(1);
+    assert(n.snapshot->enemyContentId(n.battleId, 2).empty());
+    assert(fixed.host.enemyContentId(n.battleId, 2).empty());
+    std::cout << "PASS ID2 custom IDs, 4 enemies, mixed missing keys, byte limits, fixed encounter\n";
+}
+
 void ruleAndDisconnect() {
     auto data = makeBattleGameData();
     Pair pair(*data, "hayek", "lainly");
@@ -358,7 +464,7 @@ Message snapshotFrame(int revision) {
     }};
 }
 
-void emptyGap() {
+void emptyGap(bool withKey = false) {
     auto data = makeBattleGameData();
     TcpServer server;
     CoopSession guest(*data);
@@ -378,10 +484,13 @@ void emptyGap() {
         }
         return false;
     });
-    assert(server.send(snapshotFrame(2)));
+    auto keyed = snapshotFrame(2);
+    if (withKey) keyed.fields.insert(keyed.fields.end(), {"enemyContentId/1", "addon"});
+    assert(server.send(keyed));
     server.poll(incoming);
     std::this_thread::sleep_for(80ms);
     assert(guest.poll().empty() && guest.snapshot()->revision == 1);
+    assert(guest.enemyContentId(99, 2).empty());
     assert(server.send({Msg::EventList, {"99","2","0","1"}}));
     assert(server.send(snapshotFrame(3)));
     assert(server.send({Msg::EventList, {"99","3","1","damage","2","0","1","0","hit"}}));
@@ -393,11 +502,15 @@ void emptyGap() {
     assert(batches[0].snapshot->players[0].unit.hp == 77);
     assert(!batches[1].gap && batches[1].events.size() == 1 && batches[1].snapshot->revision == 3);
     assert(batches[1].snapshot->players[0].unit.hp == 76);
+    assert(batches[0].snapshot->enemyContentId(99, 2) == (withKey ? "addon" : ""));
+    assert(batches[1].snapshot->enemyContentId(99, 2).empty());
+    assert(guest.enemyContentId(99, 2).empty());
     assert(server.send(snapshotFrame(4)));
     assert(server.send({Msg::EventList, {"99","5","0","1"}}));
     until([&]{ server.poll(incoming); guest.poll(); return guest.room().phase == RoomPhase::Offline; });
     assert(guest.snapshot()->revision == 3);
-    std::cout << "PASS legacy EventList, staged snapshot, empty gap + increment in one poll, revision mismatch\n";
+    if (withKey) std::cout << "PASS ID3 pending key hidden, paired gap, later legacy snapshot has no key\n";
+    else std::cout << "PASS legacy EventList, staged snapshot, empty gap + increment in one poll, revision mismatch\n";
 }
 
 std::string slot() {
@@ -422,6 +535,9 @@ int main() {
     reviveAndRollback();
     deliveryBoundary();
     emptyGap();
+    contentFromJson();
+    contentOnWire();
+    emptyGap(true);
     assert(slot() == saved);
     fs::current_path(previous);
     fs::remove(tmp / "save_slot1.json");

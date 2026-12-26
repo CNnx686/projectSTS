@@ -16,6 +16,13 @@ struct CoreEncounterEnemy {
     int maxHp = 0;
     std::vector<::CoreEnemyIntent> pattern;
     ::CoreEnemyKind kind = ::CoreEnemyKind::Generic;
+    std::string enemyContentId{};
+};
+
+// Capture the instance and both presentation fields together at successful spawn.
+struct EnemyIdentity {
+    int id;
+    std::string name, enemyContentId;
 };
 
 class BattleContentSource {
@@ -110,7 +117,7 @@ public:
             for (const auto& id : in.relics)
                 if (!candidate->addRelic(0, id, source_->battleCatalog()))
                     return {Error::BadResult, "未知或重复遗物：" + id};
-            std::vector<std::string> names;
+            std::vector<EnemyIdentity> identities;
             for (const auto& e : *enemies) {
                 const bool added = e.kind == ::CoreEnemyKind::Generic
                     ? (e.maxHp > 0 && !e.pattern.empty() &&
@@ -118,7 +125,7 @@ public:
                     : (e.pattern.empty() && candidate->addRuleEnemy(e.kind, e.maxHp, false, source_->battleCatalog()));
                 if (!added)
                     return {Error::BadResult, "敌人配置非法"};
-                names.push_back(e.name);
+                identities.push_back({candidate->getEnemyCount(), e.name, e.enemyContentId});
             }
             if (!candidate->startBattle()) return {Error::BadResult, "开战失败"};
             BattleInput saved = in;
@@ -128,7 +135,7 @@ public:
             // 以上可能分配内存的准备工作已完成，以下提交新战斗。
             input_ = std::move(saved);
             playerName_ = std::move(name);
-            enemyNames_ = std::move(names);
+            identities_ = std::move(identities);
             battle_ = std::move(candidate);
             revision_ = 1;
             registered->second = battle_->isFinished();
@@ -136,6 +143,10 @@ public:
         } catch (const std::exception&) {
             return {Error::BadResult, "初始化异常，未启动新战斗"};
         }
+    }
+
+    std::string enemyContentId(std::uint64_t id, int unitId) const override {
+        return detail::lookupEnemy(input_.battleId, identities_, id, unitId);
     }
 
     BattleView battleView() const override {
@@ -149,7 +160,9 @@ public:
         view.energy = p.getEnergy();
         view.player = toUnit(p.unit, playerId, playerName_);
         for (int i = 0; i < battle_->getEnemyCount(); ++i) {
-            auto unit = toUnit(battle_->getEnemy(i), i + 1, enemyNames_.at(i));
+            const auto& enemy = identities_.at(i);
+            auto unit = toUnit(battle_->getEnemy(i), enemy.id, enemy.name);
+            unit.enemyContentId = enemy.enemyContentId;
             auto intent = battle_->getEnemyIntent(i);
             if (intent) unit.intent = toIntent(*intent);
             view.enemies.push_back(std::move(unit));
@@ -213,7 +226,7 @@ public:
             input_ = {};
             revision_ = 0;
             playerName_.clear();
-            enemyNames_.clear();
+            identities_.clear();
         }
         return {};
     }
@@ -360,7 +373,7 @@ private:
     std::unique_ptr<::Battle> battle_;
     BattleInput input_;
     std::string playerName_;
-    std::vector<std::string> enemyNames_;
+    std::vector<EnemyIdentity> identities_;
     std::uint64_t revision_ = 0;
     // false: 已登记、尚未退役；true: 已完成或放弃（永不复用）
     std::map<std::uint64_t, bool> ids_;
