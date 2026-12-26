@@ -59,11 +59,12 @@ void validateWireUnit(const Unit& u, int expectedId) {
     if (u.id != expectedId || u.name.empty() || u.name.size() > 256 ||
         u.maxHp < 1 || u.maxHp > cap || u.hp < 0 || u.hp > u.maxHp ||
         u.block < 0 || u.block > cap || u.persistentBlock < 0 ||
-        u.persistentBlock > cap || u.statuses.size() > 512)
+        u.persistentBlock > cap || u.statuses.size() > 4)
         throw std::invalid_argument("Invalid unit for network snapshot");
     for (const auto& status : u.statuses) {
         if (!validStatusKey(status.first) ||
-            status.second < (status.first == "strength" ? -3 : 0) ||
+            status.second == 0 ||
+            status.second < (status.first == "strength" ? -3 : 1) ||
             status.second > cap)
             throw std::invalid_argument("Invalid unit status for network snapshot");
     }
@@ -136,10 +137,11 @@ Unit readUnit(Reader& r, int id) {
     u.hp = r.integer(0, u.maxHp);
     u.block = r.integer();
     u.persistentBlock = r.integer();
-    for (int n = r.integer(0, 512); n > 0; --n) {
+    for (int n = r.integer(0, 4); n > 0; --n) {
         auto key = r.str();
         require(validStatusKey(key));
-        require(u.statuses.emplace(key, r.integer(key == "strength" ? -3 : 0, cap)).second);
+        const int value = r.integer(key == "strength" ? -3 : 1, cap);
+        require(value != 0 && u.statuses.emplace(key, value).second);
     }
     return u;
 }
