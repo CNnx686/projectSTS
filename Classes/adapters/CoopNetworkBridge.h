@@ -131,7 +131,10 @@ private:
             CoreEncounterEnemy e; e.name=spec.name; e.maxHp=spec.baseHp;
             for(const auto& i:spec.pattern) {
                 if(i.status.size()>CoopBattleHost::maxWireBytes)return std::nullopt;
-                CoreEnemyIntent c; c.damage=i.damage; c.hits=i.hits; c.block=i.block; c.stacks=i.stacks;
+                // Start from CoreEnemyIntent's canonical neutral defaults. The
+                // network DTO uses zero for unused hits, while the core requires
+                // hits=1 for non-attack tagged-union variants.
+                CoreEnemyIntent c;
                 const bool noAttackFields = i.damage==0 && i.hits==0;
                 const bool noBlock = i.block==0;
                 const bool noStacks = i.stacks==0;
@@ -142,15 +145,18 @@ private:
                     if(!i.hits || !noBlock || i.stacks<0 ||
                        (noStacks ? !noStatus : i.status!="vulnerable")) return std::nullopt;
                     c.kind=CoreIntentKind::Attack;
+                    c.damage=i.damage; c.hits=i.hits; c.stacks=i.stacks;
                     if(i.stacks)c.status=StatusType::Vulnerable;
                     break;
                 case IntentKind::Defend:
                     if(!noAttackFields || !noStacks || !noStatus) return std::nullopt;
                     c.kind=CoreIntentKind::Defend;
+                    c.block=i.block;
                     break;
                 case IntentKind::Burrow:
                     if(!noAttackFields || !noStacks || !noStatus) return std::nullopt;
                     c.kind=CoreIntentKind::Burrow;
+                    c.block=i.block;
                     break;
                 case IntentKind::Stunned:
                 case IntentKind::Unknown:
@@ -161,6 +167,7 @@ private:
                     if(!noAttackFields || !noBlock || i.status!="strength" || i.stacks<0)
                         return std::nullopt;
                     c.kind=CoreIntentKind::Buff;
+                    c.stacks=i.stacks; c.status=StatusType::Strength;
                     break;
                 case IntentKind::Debuff:
                     if(!noAttackFields || !noBlock) return std::nullopt;
@@ -172,7 +179,7 @@ private:
                         auto s=status(i.status);
                         if(!s || (i.status=="strength" ? i.stacks>0 : i.stacks<0))
                             return std::nullopt;
-                        c.status=*s;
+                        c.status=*s; c.stacks=i.stacks;
                     }
                     break;
                 default:return std::nullopt;
