@@ -415,7 +415,13 @@ struct CoopSession::Impl {
             require(selected.has_value());
             // CoopBattleHost copies the selected character's equipped relic IDs
             // into every authoritative snapshot; they cannot change mid-battle.
-            require(player.relics == selected->relics);
+            std::unordered_set<std::string> allowedRelics(
+                selected->relics.begin(), selected->relics.end());
+            std::unordered_set<std::string> receivedRelics;
+            for (const auto& relic : player.relics) {
+                require(allowedRelics.count(relic) != 0);
+                require(receivedRelics.insert(relic).second);
+            }
 
             std::unordered_set<U64> instances;
             for (const auto& handCard : player.hand) {
