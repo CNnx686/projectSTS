@@ -132,21 +132,43 @@ private:
             for(const auto& i:spec.pattern) {
                 if(i.status.size()>CoopBattleHost::maxWireBytes)return std::nullopt;
                 CoreEnemyIntent c; c.damage=i.damage; c.hits=i.hits; c.block=i.block; c.stacks=i.stacks;
+                const bool noAttackFields = i.damage==0 && i.hits==0;
+                const bool noBlock = i.block==0;
+                const bool noStacks = i.stacks==0;
+                const bool noStatus = i.status.empty();
                 switch(i.kind) {
                 case IntentKind::Attack:
-                    if(!i.hits || i.stacks<0 || (i.stacks && i.status!="vulnerable"))return std::nullopt;
-                    c.kind=CoreIntentKind::Attack; if(i.stacks)c.status=StatusType::Vulnerable; break;
-                case IntentKind::Defend: c.kind=CoreIntentKind::Defend; break;
-                case IntentKind::Burrow: c.kind=CoreIntentKind::Burrow; break;
-                case IntentKind::Stunned: c.kind=CoreIntentKind::Stunned; break;
-                case IntentKind::Unknown: c.kind=CoreIntentKind::Unknown; break;
+                    // An attack may optionally apply Vulnerable after all hits.
+                    if(!i.hits || !noBlock || i.stacks<0 ||
+                       (noStacks ? !noStatus : i.status!="vulnerable")) return std::nullopt;
+                    c.kind=CoreIntentKind::Attack;
+                    if(i.stacks)c.status=StatusType::Vulnerable;
+                    break;
+                case IntentKind::Defend:
+                    if(!noAttackFields || !noStacks || !noStatus) return std::nullopt;
+                    c.kind=CoreIntentKind::Defend;
+                    break;
+                case IntentKind::Burrow:
+                    if(!noAttackFields || !noStacks || !noStatus) return std::nullopt;
+                    c.kind=CoreIntentKind::Burrow;
+                    break;
+                case IntentKind::Stunned:
+                case IntentKind::Unknown:
+                    if(!noAttackFields || !noBlock || !noStacks || !noStatus) return std::nullopt;
+                    c.kind=i.kind==IntentKind::Stunned?CoreIntentKind::Stunned:CoreIntentKind::Unknown;
+                    break;
                 case IntentKind::Buff:
-                    if(i.status!="strength" || i.stacks<0)return std::nullopt;
-                    c.kind=CoreIntentKind::Buff; break;
+                    if(!noAttackFields || !noBlock || i.status!="strength" || i.stacks<0)
+                        return std::nullopt;
+                    c.kind=CoreIntentKind::Buff;
+                    break;
                 case IntentKind::Debuff:
+                    if(!noAttackFields || !noBlock) return std::nullopt;
                     c.kind=CoreIntentKind::Debuff;
-                    if(i.status=="corrosion") {if(i.stacks<=0)return std::nullopt; c.shieldLoss=i.stacks;c.stacks=0;}
-                    else {
+                    if(i.status=="corrosion") {
+                        if(i.stacks<=0)return std::nullopt;
+                        c.shieldLoss=i.stacks;c.stacks=0;
+                    } else {
                         auto s=status(i.status);
                         if(!s || (i.status=="strength" ? i.stacks>0 : i.stacks<0))
                             return std::nullopt;
