@@ -157,6 +157,9 @@ private:
                 if (!added) return {Error::BadResult,"敌人配置错误"};
                 names.push_back(e.name);
             }
+            // Startup hooks and initial TurnStart events belong to the
+            // first published revision just like the opening snapshot.
+            candidate->setEventRevision(1);
             if (!candidate->startBattle()) return {Error::BadResult,"开战失败"};
             CoopBattleInput saved=in;
             // 开战成功后才替换旧战斗；已使用 ID 保留，禁止重用。
