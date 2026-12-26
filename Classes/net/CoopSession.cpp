@@ -646,10 +646,9 @@ struct CoopSession::Impl {
                 if (e.kind == "revive") {
                     require(pending->won == std::optional<bool>(true) && sawVictory &&
                             e.source >= 0 && e.source <= 1 && e.target == e.source);
-                    // Battle::getOutcome() computes a post-battle revival value
-                    // without mutating the combat snapshot: the fallen unit must
-                    // remain at 0 HP here, while the presentation event carries
-                    // max(1, maxHp / 2).
+                    // The adapter serializes post-battle playerHp into the
+                    // terminal snapshot. A revived player therefore has the same
+                    // positive HP in both the snapshot and this presentation event.
                     const auto& revived = pending->players[e.source].unit;
                     // The network terminal snapshot is already post-revival:
                     // CoopNetworkBridge applies CoreBattleOutcome::playerHp
