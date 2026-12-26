@@ -1212,9 +1212,10 @@ public:
     // 共用卡牌静态校验，适配器无需重复实现。
     static bool canResolveCard(const Card& card)
     {
-        if (card.cost < 0 ||
+        const int contentCap = 1000000;
+        if (card.cost < 0 || card.cost > contentCap ||
             (card.type != CardType::Attack && card.type != CardType::Skill &&
-             card.type != CardType::Power) || card.effects.empty())
+             card.type != CardType::Power) || card.effects.empty() || card.effects.size() > 32)
         {
             return false;
         }
@@ -1228,6 +1229,10 @@ public:
 
         for (const CardEffect& effect : card.effects)
         {
+            if (effect.value < -contentCap || effect.value > contentCap ||
+                effect.lowHpDamage < 0 || effect.lowHpDamage > contentCap ||
+                effect.times < 1 || effect.times > 100)
+                return false;
             switch (effect.kind)
             {
             case EffectKind::Damage:
