@@ -1776,7 +1776,7 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
     // A delayed rejection for battle 77 must not be displayed as a verdict
     // for the now-active battle 78. A matching rejection for 78 remains visible.
     CHECK_TRUE(fakeHost.send({net::Msg::ActionRejected, {
-        to_string(static_cast<int>(sts::Error::Stale)), "old battle request", "77", "1"
+        std::to_string(static_cast<int>(sts::Error::Stale)), "old battle request", "77", "1"
     }}));
     bool sawOldRejection = false;
     for (int i = 0; i < 50; ++i) {
@@ -1787,7 +1787,7 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
     }
     CHECK_FALSE(sawOldRejection);
     CHECK_TRUE(fakeHost.send({net::Msg::ActionRejected, {
-        to_string(static_cast<int>(sts::Error::Stale)), "current battle request", "78", "1"
+        std::to_string(static_cast<int>(sts::Error::Stale)), "current battle request", "78", "1"
     }}));
     bool sawCurrentRejection = false;
     for (int i = 0; i < 500 && !sawCurrentRejection; ++i) {
