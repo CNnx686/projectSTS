@@ -245,6 +245,12 @@ static void testBattleNumericSaturation() {
     CHECK_TRUE(!Battle::canResolveCard(tooManyEffects));
 
     // Enemy multi-hit intents are capped to prevent unbounded per-turn work.
+    Battle hpBounds(1);
+    CHECK_TRUE(!hpBounds.addPlayer(1000001, std::vector<Card>{}));
+    CHECK_TRUE(hpBounds.addPlayer(1000000, std::vector<Card>{}));
+    CHECK_TRUE(!hpBounds.addEnemy(std::make_unique<Combatant>(1000001),
+        {[] { CoreEnemyIntent i; i.kind = CoreIntentKind::Attack; i.damage = 1; return i; }()}));
+
     Battle intentBattle(1);
     CHECK_TRUE(intentBattle.addPlayer(10, std::vector<Card>{}));
     CoreEnemyIntent excessiveHits;
