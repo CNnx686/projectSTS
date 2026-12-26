@@ -9,25 +9,66 @@
       "items": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "enum": ["hayek", "lainly"] },
-          "name": { "type": "string", "minLength": 1 },
-          "description": { "type": "string", "minLength": 1 },
-          "maxHp": { "type": "integer", "minimum": 1 },
-          "energy": { "type": "integer", "minimum": 0 },
-          "chainChance": { "type": "number", "minimum": 0, "maximum": 1 },
-          "maxChain": { "type": "integer", "minimum": 0, "maximum": 3 },
+          "id": {
+            "type": "string",
+            "enum": [
+              "hayek",
+              "lainly"
+            ],
+            "maxLength": 256
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "maxHp": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "energy": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "chainChance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "maxChain": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
           "initialDeck": {
             "type": "array",
             "minItems": 1,
-            "items": { "type": "string", "minLength": 1 }
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 128
           },
           "relics": {
             "type": "array",
-            "items": { "type": "string", "minLength": 1 }
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 16
           },
           "rewardExclusions": {
             "type": "array",
-            "items": { "type": "string", "minLength": 1 }
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 128
           }
         },
         "required": [
@@ -46,6 +87,8 @@
       }
     }
   },
-  "required": ["characters"],
+  "required": [
+    "characters"
+  ],
   "additionalProperties": false
 }
