@@ -194,6 +194,44 @@ void testPlayerPoisonDeath()
     std::cout << "Player poison death before draw PASS\n";
 }
 
+void testCoopPlayersBothDieFromPoisonBeforeDraw()
+{
+    Battle b(43);
+    const Card guardCard = guard();
+    assert(b.addPlayer(80, 3, std::vector<Card>(10, guardCard)));
+    assert(b.addPlayer(65, 3, std::vector<Card>(10, guardCard)));
+    assert(b.addEnemy(std::make_unique<Combatant>(40),
+        {statusIntent(CoreIntentKind::Debuff, StatusType::Poison, 4)}));
+    assert(b.startBattle());
+    assert(b.getPlayer(0).deck.getHandCount() == 5);
+    assert(b.endTurn(0) == PlayCardResult::Success);
+    assert(b.getPlayer(1).deck.getHandCount() == 5);
+    assert(b.endTurn(1) == PlayCardResult::Success);
+    assert(b.resolveEnemyTurn());
+    assert(b.getPhase() == BattlePhase::Defeat);
+    assert(!b.getPlayer(0).unit.isAlive());
+    assert(!b.getPlayer(1).unit.isAlive());
+    assert(b.getPlayer(0).deck.getHandCount() == 0);
+    assert(b.getPlayer(1).deck.getHandCount() == 0);
+
+    std::uint64_t firstDeath = 0, secondDeath = 0, defeat = 0;
+    int deaths = 0, playerDrawsAfterPoison = 0;
+    for (const auto& event : b.getEventLog().entries()) {
+        if (event.kind == CoreEventKind::Death) {
+            if (deaths++ == 0) firstDeath = event.sequence;
+            else secondDeath = event.sequence;
+        }
+        if (event.kind == CoreEventKind::Defeat) defeat = event.sequence;
+        if (event.kind == CoreEventKind::System && event.text == "抽牌" &&
+            event.turn > 1) ++playerDrawsAfterPoison;
+    }
+    assert(deaths == 2);
+    assert(firstDeath != 0 && secondDeath > firstDeath);
+    assert(defeat > secondDeath);
+    assert(playerDrawsAfterPoison == 0);
+    std::cout << "Co-op players both die to poison before either next-turn draw PASS\n";
+}
+
 void testBuffCapAndValidation()
 {
     Battle b(42);
@@ -223,6 +261,7 @@ int main()
     testSkipDeadEnemy();
     testSurvivorAndDefeat();
     testPlayerPoisonDeath();
+    testCoopPlayersBothDieFromPoisonBeforeDraw();
     testBuffCapAndValidation();
     std::cout << "\nAll Battle enemy tests passed!\n";
 }
