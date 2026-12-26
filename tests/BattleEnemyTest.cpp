@@ -289,6 +289,11 @@ void testStrictIntentFieldValidation()
     intent.damageMax = 2;
     rejected(intent);
 
+    intent = statusIntent(CoreIntentKind::Debuff, StatusType::Strength, -1);
+    intent.stacksMin = 1;
+    intent.stacksMax = 2;
+    rejected();
+
     // Legitimate defaults and supported intent-specific fields remain valid.
     Battle valid(10);
     assert(valid.addPlayer(30, {}));
@@ -304,6 +309,13 @@ void testStrictIntentFieldValidation()
     Battle randomized(11);
     assert(randomized.addPlayer(30, {}));
     assert(randomized.addEnemy(std::make_unique<Combatant>(20), {attackWithRandomVulnerable}));
+    CoreEnemyIntent randomStrengthCurse =
+        statusIntent(CoreIntentKind::Debuff, StatusType::Strength, -2);
+    randomStrengthCurse.stacksMin = -2;
+    randomStrengthCurse.stacksMax = -1;
+    Battle strengthRange(12);
+    assert(strengthRange.addPlayer(30, {}));
+    assert(strengthRange.addEnemy(std::make_unique<Combatant>(20), {randomStrengthCurse}));
     std::cout << "Strict intent-specific field validation PASS\\n";
 }
 
