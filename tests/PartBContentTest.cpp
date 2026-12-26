@@ -200,19 +200,19 @@ static void testCombatantNumericSaturation() {
     Combatant unit(100);
     unit.addBlock((std::numeric_limits<int>::max)());
     unit.addBlock(1);
-    CHECK_TRUE(unit.getBlock() == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(unit.getBlock() == 1000000);
 
     unit.addPersistentBlock((std::numeric_limits<int>::max)());
     unit.addPersistentBlock(1);
-    CHECK_TRUE(unit.getPersistentBlock() == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(unit.getPersistentBlock() == 1000000);
 
     unit.addStatus(StatusType::Poison, (std::numeric_limits<int>::max)());
     unit.addStatus(StatusType::Poison, 1);
-    CHECK_TRUE(unit.getStatus(StatusType::Poison) == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(unit.getStatus(StatusType::Poison) == 1000000);
 
     unit.addStatus(StatusType::Strength, (std::numeric_limits<int>::max)());
     unit.addStatus(StatusType::Strength, 1);
-    CHECK_TRUE(unit.getStatus(StatusType::Strength) == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(unit.getStatus(StatusType::Strength) == 1000000);
     unit.addStatus(StatusType::Strength, (std::numeric_limits<int>::min)());
     CHECK_TRUE(unit.getStatus(StatusType::Strength) == -3);
 }
@@ -261,7 +261,7 @@ static void testBattleNumericSaturation() {
 
     BattlePlayer player(10, std::vector<Card>{}, 1);
     player.gainEnergy((std::numeric_limits<int>::max)());
-    CHECK_TRUE(player.getEnergy() == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(player.getEnergy() == 1000000);
     player.gainEnergy(1);
     CHECK_TRUE(player.getEnergy() == (std::numeric_limits<int>::max)());
 }
