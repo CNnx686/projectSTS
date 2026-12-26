@@ -23,10 +23,14 @@ public:
         CardInstanceId firstInstance = 1)
     {
         // 检查编号范围是否合法
+        const CardInstanceId maxInstance =
+            (std::numeric_limits<CardInstanceId>::max)();
+        // The inclusive range contains maxInstance - firstInstance + 1 IDs.
+        // firstInstance is non-zero, so this addition cannot overflow.
+        const CardInstanceId available =
+            firstInstance == 0 ? 0 : maxInstance - firstInstance + 1;
         if (firstInstance == 0 ||
-            initialDeck.size() >
-            (std::numeric_limits<CardInstanceId>::max)()
-            - firstInstance)
+            initialDeck.size() > available)
         {
             throw std::invalid_argument("Invalid instance range");
         }
