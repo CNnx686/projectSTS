@@ -127,6 +127,7 @@ void sequenceExhaustion() {
     assert(log.entries().size() == 1);
     assert(log.entries().front().sequence == max);
     assert(!log.push(event));
+    assert(log.exhausted());
     assert(log.entries().size() == 1);
     assert(log.lastSequence() == max);
     std::cout<<"Event sequence exhaustion does not wrap PASS\n";
