@@ -1836,8 +1836,8 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    // Unknown card, duplicate hand instance, and a relic not equipped by this
-    // character must all be rejected before a snapshot becomes observable.
+    // Unknown cards, duplicate hand instances, foreign relics, and another
+    // character's exclusive cards must not enter a published snapshot.
     for (int scenario = 0; scenario != 4; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
