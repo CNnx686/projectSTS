@@ -3,6 +3,7 @@
 #include "Scenes/MenuUI.h"
 
 #include <algorithm>
+#include <map>
 
 using namespace cocos2d;
 
@@ -40,6 +41,38 @@ Label* rowLabel(const std::string& text, const Color4B& color, int fontSize)
 }
 
 } // namespace
+
+// Only share immutable pixels during a single rebuild. Each row owns a
+// separate sprite and, for damage, its own button and sequence callback.
+struct BattleLogView::RowTitles {
+    std::map<std::pair<sts::EventKind, std::string>, Texture2D*> textures;
+
+    Node* create(sts::EventKind kind, const std::string& text)
+    {
+        const auto color = eventColor(kind);
+        if (text.empty()) return rowLabel(text, color, 17);
+        auto& texture = textures[{kind, text}];
+        if (!texture)
+        {
+            FontDefinition font;
+            font._fontName = MenuUI::font;
+            font._fontSize = 17;
+            font._dimensions = Size(width - 4.f * margin, 0.f);
+            font._alignment = TextHAlignment::LEFT;
+            font._vertAlignment = TextVAlignment::TOP;
+            font._fontFillColor = Color3B(color);
+            font._fontAlpha = color.a;
+            auto pixels = new Texture2D();
+            pixels->autorelease();
+            if (!pixels->initWithString(text.c_str(), font)) return rowLabel(text, color, 17);
+            texture = pixels;
+        }
+        auto sprite = Sprite::createWithTexture(texture);
+        sprite->setAnchorPoint({0.f, 1.f});
+        sprite->setName(text);
+        return sprite;
+    }
+};
 
 bool BattleLogView::init()
 {
@@ -114,11 +147,10 @@ void BattleLogView::toggleDetail(std::uint64_t sequence)
     }, 0.f, "battle-log-detail");
 }
 
-BattleLogView::Row BattleLogView::createRow(const sts::BattleEvent& event, bool opened)
+BattleLogView::Row BattleLogView::createRow(const sts::BattleEvent& event, bool opened, RowTitles& titles)
 {
     const auto expandable = event.kind == sts::EventKind::Damage && !event.detail.empty();
-    auto label = rowLabel((expandable ? (opened ? u8"− " : u8"+ ") : "") + event.text,
-        eventColor(event.kind), 17);
+    auto label = titles.create(event.kind, (expandable ? (opened ? u8"− " : u8"+ ") : "") + event.text);
     Row row;
     row.node = label;
     row.height = std::max(23.f, label->getContentSize().height + 5.f);
@@ -155,6 +187,7 @@ void BattleLogView::rebuild(std::optional<std::uint64_t> keepVisible)
         return;
     }
 
+    RowTitles titles;
     float offset = margin;
     float keepBottom = height;
     for (std::size_t i = 0; i < events_.size(); ++i)
@@ -162,12 +195,12 @@ void BattleLogView::rebuild(std::optional<std::uint64_t> keepVisible)
         const auto& event = events_[i];
         const bool opened = expanded_ == event.sequence;
         if (i == rows_.size())
-            rows_.push_back(createRow(event, opened));
+            rows_.push_back(createRow(event, opened, titles));
         else if (opened != (rows_[i].detail != nullptr))
         {
             rows_[i].node->removeFromParent();
             if (rows_[i].detail) rows_[i].detail->removeFromParent();
-            rows_[i] = createRow(event, opened);
+            rows_[i] = createRow(event, opened, titles);
         }
         offset += rows_[i].height + rows_[i].detailHeight;
         if (keepVisible == event.sequence) keepBottom = offset + margin;

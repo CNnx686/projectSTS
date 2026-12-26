@@ -18,7 +18,8 @@ private:
         cocos2d::Label* detail = nullptr;
         float detailHeight = 0;
     };
-    Row createRow(const sts::BattleEvent& event, bool opened);
+    struct RowTitles;
+    Row createRow(const sts::BattleEvent& event, bool opened, RowTitles& titles);
     void rebuild(std::optional<std::uint64_t> keepVisible = std::nullopt);
     void toggleDetail(std::uint64_t sequence);
 
