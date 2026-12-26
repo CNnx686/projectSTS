@@ -1660,6 +1660,6 @@ int main() {
     testCoopHostUsesCharacterChainData();
     testStrictSemanticContracts();
     testValidationFailures();
-    std::cout << "All Part B content tests passed (15 groups).\n";
+    std::cout << "All Part B content tests passed (16 groups).\n";
     return 0;
 }
