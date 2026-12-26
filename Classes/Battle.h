@@ -1237,33 +1237,43 @@ public:
                 effect.lowHpDamage < 0 || effect.lowHpDamage > contentCap ||
                 effect.times < 1 || effect.times > 100)
                 return false;
+            const bool defaultStatus = effect.status == StatusType::Strength;
+            const bool noPowerId = effect.powerId.empty();
+            const bool noLowHpDamage = effect.lowHpDamage == 0;
             switch (effect.kind)
             {
             case EffectKind::Damage:
-                if (!enemyTarget || effect.value < 0 || effect.times <= 0 || effect.times > 100)
+                if (!enemyTarget || effect.value < 0 || !defaultStatus ||
+                    !noPowerId || !noLowHpDamage)
                     return false;
                 break;
             case EffectKind::ExecuteDamage:
                 if (card.type != CardType::Attack || card.target != TargetType::Enemy ||
-                    effect.value <= 0 || effect.lowHpDamage < effect.value || effect.times != 1)
+                    effect.value <= 0 || effect.lowHpDamage < effect.value || effect.times != 1 ||
+                    !defaultStatus || !noPowerId)
                     return false;
                 break;
             case EffectKind::DamageRandom:
                 // 随机伤害是单段，value 为随机基础伤害上限。
-                if (!enemyTarget || effect.value < 0 || effect.times != 1)
+                if (!enemyTarget || effect.value < 0 || effect.times != 1 ||
+                    !defaultStatus || !noPowerId || !noLowHpDamage)
                     return false;
                 break;
             case EffectKind::Poison:
-                if (!enemyTarget || effect.value < 0)
+                if (!enemyTarget || effect.value < 0 || effect.times != 1 ||
+                    !defaultStatus || !noPowerId || !noLowHpDamage)
                     return false;
                 break;
             case EffectKind::Block:
             case EffectKind::Draw:
             case EffectKind::GainEnergy:
-                if (effect.value < 0)
+                if (effect.value < 0 || effect.times != 1 ||
+                    !defaultStatus || !noPowerId || !noLowHpDamage)
                     return false;
                 break;
             case EffectKind::ApplyStatus:
+                if (effect.times != 1 || !noPowerId || !noLowHpDamage)
+                    return false;
                 switch (effect.status)
                 {
                 case StatusType::Strength:
@@ -1282,6 +1292,7 @@ public:
                 break;
             case EffectKind::AddPower:
                 if (card.type != CardType::Power || card.target != TargetType::Self ||
+                    effect.times != 1 || !defaultStatus || !noLowHpDamage ||
                     !isSupportedPower(effect.powerId, effect.value)) return false;
                 hasPower = true;
                 break;
