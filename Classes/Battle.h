@@ -857,7 +857,9 @@ public:
         for (auto& enemy : enemies_)
             if (enemy.unit->isAlive()) decayStatuses(*enemy.unit);
 
-        ++turn_;
+        // Turn is serialized as a signed int. Saturate instead of wrapping
+        // the authoritative snapshot to a negative round after extreme uptime.
+        if (turn_ < (std::numeric_limits<int>::max)()) ++turn_;
         for (int i = 0; i < getPlayerCount(); ++i)
         {
             if (startPlayerTurn(i)) return true;
