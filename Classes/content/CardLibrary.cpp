@@ -653,57 +653,6 @@ std::vector<CoreEnemyIntent> parsePattern(const Json& array) {
 }
 
 bool validIntent(const CoreEnemyIntent& intent) {
-    // Keep every data-driven enemy value inside the same bounded domain used
-    // by the cooperative wire protocol, including special/fallback intents.
-    const bool validStatus = intent.status == StatusType::Strength ||
-        intent.status == StatusType::Weak || intent.status == StatusType::Vulnerable ||
-        intent.status == StatusType::Poison;
-    if (!validStatus) return false;
-    const int cap = 1000000;
-    const auto bounded = [cap](int value) { return value >= -cap && value <= cap; };
-    if (!bounded(intent.damage) || !bounded(intent.hits) ||
-        !bounded(intent.block) || !bounded(intent.stacks) ||
-        !bounded(intent.shieldLoss) || !bounded(intent.strengthCap) ||
-        !bounded(intent.damageMin) || !bounded(intent.damageMax) ||
-        !bounded(intent.blockMin) || !bounded(intent.blockMax) ||
-        !bounded(intent.stacksMin) || !bounded(intent.stacksMax)) return false;
-    if ((intent.damageMin < 0) != (intent.damageMax < 0) ||
-        intent.damageMax < intent.damageMin) return false;
-    if ((intent.blockMin < 0) != (intent.blockMax < 0) ||
-        intent.blockMax < intent.blockMin) return false;
-    if ((intent.stacksMin < 0) != (intent.stacksMax < 0) ||
-        intent.stacksMax < intent.stacksMin) return false;
-    if (intent.damageMin >= 0 &&
-        (intent.damage < intent.damageMin || intent.damage > intent.damageMax)) return false;
-    if (intent.blockMin >= 0 &&
-        (intent.block < intent.blockMin || intent.block > intent.blockMax)) return false;
-    // -1 is the legacy "not randomized" sentinel; a negative range such as
-    // [-2, -1] is still a real range and must contain the configured base value.
-    if ((intent.stacksMin != -1 || intent.stacksMax != -1) &&
-        (intent.stacks < intent.stacksMin || intent.stacks > intent.stacksMax)) return false;
-    switch (intent.kind) {
-    case CoreIntentKind::Attack:
-        return intent.damage >= 0 && intent.hits > 0 && intent.hits <= 100 && intent.shieldLoss == 0 &&
-            (intent.stacks == 0 || (intent.status == StatusType::Vulnerable && intent.stacks > 0));
-    case CoreIntentKind::Defend:
-        return intent.block >= 0;
-    case CoreIntentKind::Buff:
-        return intent.status == StatusType::Strength && intent.stacks >= 0 && intent.strengthCap >= 0;
-    case CoreIntentKind::Debuff:
-        if (intent.shieldLoss != 0) return intent.shieldLoss > 0 && intent.stacks == 0;
-        if (intent.status == StatusType::Strength) return intent.stacks <= 0;
-        return (intent.status == StatusType::Weak || intent.status == StatusType::Vulnerable ||
-                intent.status == StatusType::Poison) && intent.stacks >= 0;
-    case CoreIntentKind::Burrow:
-        return intent.block >= 0;
-    case CoreIntentKind::Stunned:
-    case CoreIntentKind::Unknown:
-        return true;
-    default:
-        return false;
-    }
-}
-bool validIntent(const CoreEnemyIntent& intent) {
     return Battle::isValidEnemyIntent(intent);
 }
 
