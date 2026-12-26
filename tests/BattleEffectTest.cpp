@@ -93,6 +93,25 @@ void testSelfEffects()
     assert(battle.getPlayer(0).getEnergy() == 4);
     assert(battle.getPlayer(0).unit.getStatus(StatusType::Strength) == 1);
     std::cout << "Self effects PASS\n";
+
+    Card cappedEnergy = makeCard(TargetType::None,
+        {makeEffect(EffectKind::GainEnergy, 1000000)});
+    cappedEnergy.cost = 0;
+    Battle capped(43);
+    assert(capped.addPlayer(80, {cappedEnergy}));
+    assert(capped.addEnemy(std::make_unique<Combatant>(40)));
+    assert(capped.startBattle());
+    assert(capped.playCard(0, 0) == PlayCardResult::Success);
+    assert(capped.getPlayer(0).getEnergy() == 1000000);
+    bool foundActualGain = false;
+    for (const auto& event : capped.getEventLog().entries()) {
+        if (event.detail == "获得能量") {
+            assert(event.value == 999997);
+            foundActualGain = true;
+        }
+    }
+    assert(foundActualGain);
+    std::cout << "Energy event reports actual capped gain PASS\n";
 }
 
 void testDraw()
