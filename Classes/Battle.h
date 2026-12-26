@@ -960,6 +960,9 @@ private:
         // Keep every intent source inside the same bounded domain. In
         // particular, uniform_int_distribution requires an ordered range.
         const int cap = 1000000;
+        const bool validStatus = intent.status == StatusType::Strength ||
+            intent.status == StatusType::Weak || intent.status == StatusType::Vulnerable ||
+            intent.status == StatusType::Poison;
         const bool signedStrength = intent.kind == CoreIntentKind::Debuff &&
             intent.status == StatusType::Strength;
         const int minStacks = signedStrength ? -cap : 0;
@@ -967,7 +970,7 @@ private:
             return (low == -1 && high == -1) ||
                 (low >= minimum && high >= low && high <= cap);
         };
-        if (intent.damage < 0 || intent.damage > cap ||
+        if (!validStatus || intent.damage < 0 || intent.damage > cap ||
             intent.hits < 0 || intent.hits > 100 ||
             intent.block < 0 || intent.block > cap ||
             intent.stacks < minStacks || intent.stacks > cap ||
