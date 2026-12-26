@@ -2250,15 +2250,24 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         }
         bool disconnected = false;
         bool acceptedTerminalGap = false;
+        bool sawReviveNotice = false;
         bool acceptedTerminalRevive = false;
         for (int i = 0; i < 500 && !disconnected &&
              !acceptedTerminalGap && !acceptedTerminalRevive; ++i) {
-            for (const auto& notice : pump())
+            for (const auto& notice : pump()) {
                 disconnected = disconnected || notice.kind == net::Notice::Disconnected;
+                if (notice.kind == net::Notice::Started || notice.kind == net::Notice::Updated)
+                    sawReviveNotice = sawReviveNotice ||
+                        std::any_of(notice.events.begin(), notice.events.end(),
+                            [](const net::CoopEvent& event) {
+                                return event.kind == "revive" && event.source == 0 &&
+                                       event.target == 0 && event.amount == 40;
+                            });
+            }
             acceptedTerminalGap = scenario == 8 &&
                 guest.room().phase == net::RoomPhase::Lobby &&
                 guest.snapshot() && guest.snapshot()->won == std::optional<bool>(true);
-            acceptedTerminalRevive = scenario == 10 &&
+            acceptedTerminalRevive = scenario == 10 && sawReviveNotice &&
                 guest.room().phase == net::RoomPhase::Lobby &&
                 guest.snapshot() && guest.snapshot()->won == std::optional<bool>(true);
             if (!disconnected && !acceptedTerminalGap && !acceptedTerminalRevive)
