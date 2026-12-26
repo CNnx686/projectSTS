@@ -251,6 +251,14 @@ static void testBattleNumericSaturation() {
     CHECK_TRUE(!hpBounds.addEnemy(std::make_unique<Combatant>(1000001),
         {[] { CoreEnemyIntent i; i.kind = CoreIntentKind::Attack; i.damage = 1; return i; }()}));
 
+    Battle deckLimit(2);
+    CHECK_TRUE(!deckLimit.addPlayer(80, std::vector<Card>(129, damageCard(0))));
+    Battle enemyLimit(3);
+    CHECK_TRUE(enemyLimit.addPlayer(80, {}));
+    for (int i = 0; i < 4; ++i)
+        CHECK_TRUE(enemyLimit.addEnemy(std::make_unique<Combatant>(10)));
+    CHECK_TRUE(!enemyLimit.addEnemy(std::make_unique<Combatant>(10)));
+
     Battle intentBattle(1);
     CHECK_TRUE(intentBattle.addPlayer(10, std::vector<Card>{}));
     CoreEnemyIntent excessiveHits;
