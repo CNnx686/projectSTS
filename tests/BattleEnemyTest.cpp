@@ -252,6 +252,53 @@ void testBuffCapAndValidation()
     std::cout << "Buff cap and invalid intent rejection PASS\n";
 }
 
+void testStrictIntentFieldValidation()
+{
+    const auto rejected = [](CoreEnemyIntent intent) {
+        Battle battle(9);
+        assert(battle.addPlayer(30, {}));
+        assert(!battle.addEnemy(std::make_unique<Combatant>(20), {intent}));
+        assert(battle.getEnemyCount() == 0);
+    };
+
+    CoreEnemyIntent intent = attack(3);
+    intent.block = 1;
+    rejected(intent);
+
+    intent = defend(4);
+    intent.damage = 1;
+    rejected(intent);
+
+    intent = statusIntent(CoreIntentKind::Debuff, StatusType::Poison, 2);
+    intent.damage = 1;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{};
+    intent.kind = CoreIntentKind::Burrow;
+    intent.stacks = 1;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{};
+    intent.kind = CoreIntentKind::Stunned;
+    intent.block = 1;
+    rejected(intent);
+
+    intent = CoreEnemyIntent{};
+    intent.kind = CoreIntentKind::Unknown;
+    intent.damageMin = 1;
+    intent.damageMax = 2;
+    rejected(intent);
+
+    // Legitimate defaults and supported intent-specific fields remain valid.
+    Battle valid(10);
+    assert(valid.addPlayer(30, {}));
+    auto attackWithVulnerable = attack(5);
+    attackWithVulnerable.status = StatusType::Vulnerable;
+    attackWithVulnerable.stacks = 2;
+    assert(valid.addEnemy(std::make_unique<Combatant>(20), {attackWithVulnerable}));
+    std::cout << "Strict intent-specific field validation PASS\\n";
+}
+
 int main()
 {
     testRoundLoop();
@@ -263,5 +310,6 @@ int main()
     testPlayerPoisonDeath();
     testCoopPlayersBothDieFromPoisonBeforeDraw();
     testBuffCapAndValidation();
+    testStrictIntentFieldValidation();
     std::cout << "\nAll Battle enemy tests passed!\n";
 }
