@@ -595,6 +595,7 @@ struct CoopSession::Impl {
             int outcomeEvents = 0;
             bool sawVictory = false;
             bool sawRevive = false;
+            std::array<bool, 2> revivedPlayers{};
             for (int n=r.integer(0,256); n>0; --n) {
                 CoopEvent e{r.str(),r.integer(-1,maxId),r.integer(-1,maxId),
                             r.integer(-cap,cap),r.integer(0,2*cap),r.str(true)};
@@ -627,7 +628,9 @@ struct CoopSession::Impl {
                             e.source >= 0 && e.source <= 1 && e.target == e.source &&
                             e.amount > 0 &&
                             e.amount == pending->players[e.source].unit.hp &&
-                            e.absorbed == 0 && e.detail.empty());
+                            e.absorbed == 0 && e.detail.empty() &&
+                            !revivedPlayers[e.source]);
+                    revivedPlayers[e.source] = true;
                     sawRevive = true;
                 }
                 // Only direct damage events carry shield absorption metadata.
