@@ -1942,7 +1942,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
         }));
 
         auto terminal = baseSnapshot;
-        if (scenario == 2) terminal[5] = "-1";
+        if (scenario == 2) { terminal[4] = "0"; terminal[5] = "-1"; }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, terminal}));
         if (scenario == 2) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList,
@@ -1962,6 +1962,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
             if (scenario == 0) {
                 auto next = baseSnapshot;
                 next[0] = "78";
+                next[4] = "0";
                 next[5] = "-1";
                 CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, next}));
             } else {
@@ -1972,6 +1973,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
                 }));
                 auto next = baseSnapshot;
                 next[0] = "78";
+                next[4] = "0";
                 next[5] = "-1";
                 CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, next}));
                 CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"78", "1", "0"}}));
