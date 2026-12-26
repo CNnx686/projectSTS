@@ -1836,7 +1836,7 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
     secondSnapshot[0] = "78";
     secondSnapshot[4] = "0";
     secondSnapshot[5] = "-1";
-    secondSnapshot[41] = "31";
+    secondSnapshot[39] = "31";
     const net::Message firstEvents{net::Msg::EventList, {"77", "1", "0"}};
     const net::Message secondEvents{net::Msg::EventList, {"78", "1", "0"}};
 
@@ -2092,7 +2092,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         if (scenario == 1) {
             snapshot[4] = "-1";
             snapshot[5] = "1";
-            snapshot[41] = "0";
+            snapshot[39] = "0";
             kind = "defeat";
         } else if (scenario == 2) {
             kind = "revive";
@@ -2252,8 +2252,8 @@ void testN23_GuestRejectsMalformedIntentAndBattleState() {
         case 5: forged[intent] = "5"; forged[intent + 3] = "1"; break; // Stunned has no payload.
         case 6: forged[4] = "-1"; forged[5] = "1"; break; // Victory while an enemy remains alive.
         case 7: forged[4] = "-1"; forged[5] = "0"; break; // Defeat while both players remain alive.
-        case 8: forged[41] = "0"; break; // Nonterminal battle with no living enemy.
-        case 9: forged[4] = "1"; forged[26] = "0"; break; // Active player is dead.
+        case 8: forged[39] = "0"; break; // Nonterminal battle with no living enemy.
+        case 9: forged[4] = "1"; forged[25] = "0"; break; // Active player is dead.
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forged}));
         bool disconnected = false;
@@ -2403,7 +2403,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
         }));
 
         auto terminal = baseSnapshot;
-        if (scenario == 2) { terminal[4] = "0"; terminal[5] = "-1"; terminal[41] = "31"; }
+        if (scenario == 2) { terminal[4] = "0"; terminal[5] = "-1"; terminal[39] = "31"; }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, terminal}));
         if (scenario == 2) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList,
@@ -2427,7 +2427,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
                 next[0] = "78";
                 next[4] = "0";
                 next[5] = "-1";
-                next[41] = "31";
+                next[39] = "31";
                 CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, next}));
             } else {
                 CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
@@ -2439,7 +2439,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
                 next[0] = "78";
                 next[4] = "0";
                 next[5] = "-1";
-                next[41] = "31";
+                next[39] = "31";
                 CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, next}));
                 CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"78", "1", "0"}}));
                 CHECK_TRUE(waitFor([&]() {
