@@ -1337,6 +1337,16 @@ static void testValidationFailures() {
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "enemies.json");
     }
+    // An unknown status must not fall back to Strength on a Defend intent.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("enemies.json"));
+        replaceFirst(json, "\"type\": \"defend\", \"block\": 8",
+                     "\"type\": \"defend\", \"block\": 8, \"status\": \"freeze\"");
+        writeText(temp.file("enemies.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "enemies.json");
+    }
     // Damage repetition count is bounded in the card content contract.
     temp.reset();
     {
