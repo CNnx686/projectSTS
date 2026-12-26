@@ -96,6 +96,47 @@ static void expectFailureContaining(CardLibrary& library, const std::string& dir
     std::cout << "Expected rejection: " << error << '\n';
 }
 
+struct InvalidRuleEnemyFixture { int mode = 0; };
+static bool loadInvalidRuleEnemy(const void* context, CoreEnemyKind kind, EnemySlot& slot) {
+    if (kind != CoreEnemyKind::RockBeast) return false;
+    const auto* fixture = static_cast<const InvalidRuleEnemyFixture*>(context);
+    slot.unit = std::make_unique<Combatant>(20);
+    CoreEnemyIntent attack;
+    attack.kind = CoreIntentKind::Attack;
+    attack.damage = 5;
+    slot.pattern = {attack};
+    if (fixture->mode == 0) {
+        CoreEnemyIntent invalid = attack;
+        invalid.damageMin = 8;
+        invalid.damageMax = 3; // reversed range must never reach uniform_int_distribution
+        slot.phaseTwoPattern = {invalid};
+    } else if (fixture->mode == 1) {
+        slot.maxRoars = 1;
+        slot.roarFallback = attack;
+        slot.roarFallback.damage = 1000001;
+    } else if (fixture->mode == 2) {
+        slot.maxHpMax = 10; // lower than the provider's base HP
+    } else if (fixture->mode == 3) {
+        slot.burrowAtPercent = 101;
+    }
+    return true;
+}
+
+static void testRuleEnemyProviderValidation() {
+    const RuleEnemyProvider previous = ruleEnemyProvider();
+    InvalidRuleEnemyFixture fixture;
+    ruleEnemyProvider().context = &fixture;
+    ruleEnemyProvider().load = &loadInvalidRuleEnemy;
+    for (int mode = 0; mode < 4; ++mode) {
+        fixture.mode = mode;
+        Battle battle(7);
+        CHECK_TRUE(battle.addPlayer(30, {}));
+        CHECK_TRUE(!battle.addRuleEnemy(CoreEnemyKind::RockBeast));
+    }
+    ruleEnemyProvider() = previous;
+    std::cout << "Custom rule-enemy providers reject invalid phase intents, fallback values, HP ranges and thresholds PASS\\n";
+}
+
 static Card damageCard(int amount) {
     Card card;
     card.id = "test_strike";
@@ -1354,6 +1395,7 @@ static void testValidationFailures() {
 int main() {
     testCombatantNumericSaturation();
     testBattleNumericSaturation();
+    testRuleEnemyProviderValidation();
     testOfficialCatalog();
     testRewardPoolDataDriven();
     testEnemyJsonExecution();
