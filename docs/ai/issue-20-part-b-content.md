@@ -414,3 +414,11 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - 检查首局结算后双方准备标志均清零；第二局使用新的递增 battleId、revision 从 1 重新开始、won 为空、activeSlot 正确，并且双方都收到属于第二局的 Started 通知。
 - 该用例针对同一 TCP 消息流中的 Snapshot/EventList/BattleEnd/Room 顺序，以及旧战斗终局状态不得污染下一局的生命周期边界。
 - **验证状态：**N15 已添加并注册，尚未在 Windows/MSVC 环境编译或运行；需与 N8–N14 一并复测，不标记 PASS。
+
+
+## 2026-12-26：旧战斗终局通知不得污染新战斗
+
+- 新增网络测试 N16，使用真实 TCP loopback 与伪 Host，按协议顺序完成 battleId=77 的终局快照/事件配对、BattleEnd 和 Room 回大厅，再开始 battleId=78。
+- 在 Guest 已提交第二局 revision 1 后，注入属于第一局的延迟 BattleEnd，验证其被识别为非法消息并断开连接。
+- 同时验证断线后仍保留第二局最后一份完整快照（battleId=78、revision=1、未结算），不会被旧终局通知覆盖或错误结算。
+- **验证状态：**N16 已添加并注册，尚未在 Windows/MSVC 环境编译或运行；需与 N8–N15 一并复测，不标记 PASS。

@@ -1700,6 +1700,101 @@ void testN15_RestartBattleAfterTerminalRoomTransition() {
     CHECK_TRUE(sawSecondStart(pair.guestNotices));
 }
 
+
+// ===========================================================================
+// N16 (A delayed terminal notification from the previous battle cannot end the new battle)
+// ===========================================================================
+void testN16_RejectsStaleBattleEndAfterRestart() {
+    const std::vector<std::string> firstTerminalSnapshot{
+        "77", "1", "123", "1", "-1", "1",
+        "hayek", "0", "Player1", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "hayek", "1", "Player2", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "2", "Enemy", "31", "31", "0", "0", "0",
+        "0", "3", "1", "0", "0", ""
+    };
+    auto secondSnapshot = firstTerminalSnapshot;
+    secondSnapshot[0] = "78";
+    secondSnapshot[4] = "0";
+    secondSnapshot[5] = "-1";
+    const net::Message firstEvents{net::Msg::EventList, {"77", "1", "0"}};
+    const net::Message secondEvents{net::Msg::EventList, {"78", "1", "0"}};
+
+    auto catalog = sts::makeMock();
+    net::TcpServer fakeHost;
+    CHECK_TRUE(fakeHost.listen(0));
+    if (fakeHost.port() == 0) return;
+
+    net::CoopSession guest(*catalog);
+    CHECK_EQ(guest.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+    std::vector<net::Message> hostIncoming;
+    auto pump = [&]() {
+        fakeHost.poll(hostIncoming);
+        return guest.poll();
+    };
+    auto waitFor = [&](const std::function<bool()>& condition) {
+        for (int i = 0; i < 500 && !condition(); ++i) {
+            pump();
+            if (!condition()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return condition();
+    };
+
+    CHECK_TRUE(waitFor([&]() {
+        return std::any_of(hostIncoming.begin(), hostIncoming.end(),
+            [](const net::Message& m) { return m.type == net::Msg::Hello; });
+    }));
+    CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+    CHECK_TRUE(waitFor([&]() {
+        return guest.room().phase == net::RoomPhase::Lobby && guest.room().peerConnected;
+    }));
+
+    // Complete battle 77, including its terminal snapshot/event pair and room reset.
+    CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, firstTerminalSnapshot}));
+    CHECK_TRUE(fakeHost.send(firstEvents));
+    CHECK_TRUE(waitFor([&]() {
+        return guest.snapshot() && guest.snapshot()->battleId == 77u &&
+               guest.snapshot()->won == std::optional<bool>(true);
+    }));
+    CHECK_TRUE(fakeHost.send({net::Msg::BattleEnd, {"77", "1", "1"}}));
+    CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+    CHECK_TRUE(waitFor([&]() {
+        return guest.room().phase == net::RoomPhase::Lobby;
+    }));
+
+    // Start battle 78 and let the guest commit its complete first revision.
+    CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, secondSnapshot}));
+    CHECK_TRUE(fakeHost.send(secondEvents));
+    CHECK_TRUE(waitFor([&]() {
+        return guest.room().phase == net::RoomPhase::Battle &&
+               guest.snapshot() && guest.snapshot()->battleId == 78u &&
+               guest.snapshot()->revision == 1u;
+    }));
+    CHECK_FALSE(guest.snapshot()->won.has_value());
+
+    // A late BattleEnd from battle 77 is a protocol violation, not a command
+    // that may terminate battle 78. close() must retain the last good snapshot.
+    CHECK_TRUE(fakeHost.send({net::Msg::BattleEnd, {"77", "1", "1"}}));
+    bool disconnected = false;
+    for (int i = 0; i < 500 && !disconnected; ++i) {
+        for (const auto& notice : pump())
+            disconnected = disconnected || notice.kind == net::Notice::Disconnected;
+        if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_TRUE(disconnected);
+    CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+    CHECK_FALSE(guest.room().peerConnected);
+    CHECK_TRUE(guest.snapshot().has_value());
+    if (guest.snapshot()) {
+        CHECK_EQ(guest.snapshot()->battleId, 78u);
+        CHECK_EQ(guest.snapshot()->revision, 1u);
+        CHECK_FALSE(guest.snapshot()->won.has_value());
+    }
+    guest.leave();
+    fakeHost.close();
+}
+
 }  // namespace
 
 void registerNetCoopTests() {
@@ -1718,4 +1813,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N13", "backwards injected clock closes session before unsigned elapsed-time underflow", &testN13_BackwardsClockClosesSession, "N");
     sts_test::registerTest("N14", "guest rejects unpaired/duplicate snapshot-event notifications and disconnects mid-pair safely", &testN14_GuestRejectsInvalidSnapshotEventPairing, "N");
     sts_test::registerTest("N15", "completed battle returns to lobby and restarts cleanly on the same TCP pair", &testN15_RestartBattleAfterTerminalRoomTransition, "N");
+    sts_test::registerTest("N16", "stale BattleEnd from previous battle is rejected after restart", &testN16_RejectsStaleBattleEndAfterRestart, "N");
 }
