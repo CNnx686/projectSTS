@@ -1825,6 +1825,103 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
 }
 
 // ===========================================================================
+// N24 (Guest accepts every supported wire enemy-intent variant)
+// ===========================================================================
+void testN24_GuestAcceptsSupportedIntentVariants() {
+    const std::vector<std::string> baseSnapshot{
+        "77", "1", "123", "1", "0", "-1",
+        "hayek", "0", "Player1", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "hayek", "1", "Player2", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "2", "Enemy", "31", "31", "0", "0", "0",
+        "0", "3", "1", "0", "0", ""
+    };
+    for (int scenario = 0; scenario != 9; ++scenario) {
+        auto catalog = sts::makeMock();
+        net::TcpServer fakeHost;
+        CHECK_TRUE(fakeHost.listen(0));
+        if (fakeHost.port() == 0) continue;
+
+        net::CoopSession guest(*catalog);
+        CHECK_EQ(guest.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+        std::vector<net::Message> hostIncoming;
+        auto pump = [&]() {
+            fakeHost.poll(hostIncoming);
+            return guest.poll();
+        };
+        auto waitFor = [&](const std::function<bool()>& condition) {
+            for (int i = 0; i < 500 && !condition(); ++i) {
+                pump();
+                if (!condition()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return condition();
+        };
+        CHECK_TRUE(waitFor([&]() {
+            return std::any_of(hostIncoming.begin(), hostIncoming.end(),
+                [](const net::Message& m) { return m.type == net::Msg::Hello; });
+        }));
+        CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+        CHECK_TRUE(waitFor([&]() {
+            return guest.room().phase == net::RoomPhase::Lobby &&
+                   guest.room().peerConnected;
+        }));
+
+        auto snapshot = baseSnapshot;
+        const auto intent = snapshot.size() - 6;
+        switch (scenario) {
+        case 0: break; // Attack
+        case 1:
+            snapshot[intent] = "1"; snapshot[intent + 1] = "0";
+            snapshot[intent + 2] = "0"; snapshot[intent + 3] = "5";
+            break; // Defend
+        case 2:
+            snapshot[intent] = "2"; snapshot[intent + 1] = "0";
+            snapshot[intent + 2] = "0"; snapshot[intent + 4] = "2";
+            snapshot[intent + 5] = "strength";
+            break; // Buff strength
+        case 3:
+            snapshot[intent] = "3"; snapshot[intent + 1] = "0";
+            snapshot[intent + 2] = "0"; snapshot[intent + 4] = "-1";
+            snapshot[intent + 5] = "strength";
+            break; // Debuff strength
+        case 4:
+            snapshot[intent] = "3"; snapshot[intent + 1] = "0";
+            snapshot[intent + 2] = "0"; snapshot[intent + 4] = "3";
+            snapshot[intent + 5] = "corrosion";
+            break; // Debuff shield loss
+        case 5:
+            snapshot[intent] = "3"; snapshot[intent + 1] = "0";
+            snapshot[intent + 2] = "0"; snapshot[intent + 4] = "2";
+            snapshot[intent + 5] = "weak";
+            break; // Debuff weak
+        case 6:
+            snapshot[intent] = "4"; snapshot[intent + 1] = "0";
+            snapshot[intent + 2] = "0"; snapshot[intent + 3] = "5";
+            break; // Burrow
+        case 7:
+            snapshot[intent] = "5"; snapshot[intent + 1] = "0";
+            snapshot[intent + 2] = "0";
+            break; // Stunned
+        case 8:
+            snapshot[intent] = "6"; snapshot[intent + 1] = "0";
+            snapshot[intent + 2] = "0";
+            break; // Unknown placeholder
+        }
+        CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
+        CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"77", "1", "0"}}));
+        CHECK_TRUE(waitFor([&]() {
+            return guest.room().phase == net::RoomPhase::Battle &&
+                   guest.snapshot() && guest.snapshot()->battleId == 77u &&
+                   guest.snapshot()->revision == 1u;
+        }));
+        CHECK_FALSE(guest.snapshot()->won.has_value());
+        guest.leave();
+        fakeHost.close();
+    }
+}
+
+// ===========================================================================
 // N23 (Guest validates enemy-intent variants and snapshot battle-state invariants)
 // ===========================================================================
 void testN23_GuestRejectsMalformedIntentAndBattleState() {
@@ -2353,6 +2450,7 @@ void registerNetCoopTests() {
     sts_test::registerTest("N17", "guest rejects unknown room characters and ready empty slots", &testN17_GuestRejectsInvalidRoomRoster, "N");
     sts_test::registerTest("N18", "guest rejects lobby/battle commands in the wrong phase and stale revisions", &testN18_GuestCommandsRespectRoomPhaseAndRevision, "N");
     sts_test::registerTest("N19", "sequential duplicate guest actions commit once and reject the reused revision", &testN19_SequentialGuestActionsRejectDuplicateRevision, "N");
+    sts_test::registerTest("N24", "guest accepts all supported enemy intent variants", &testN24_GuestAcceptsSupportedIntentVariants, "N");
     sts_test::registerTest("N23", "guest rejects malformed enemy intents and inconsistent battle states", &testN23_GuestRejectsMalformedIntentAndBattleState, "N");
     sts_test::registerTest("N21", "guest rejects unknown cards, duplicate instances, foreign relics, and another character's cards", &testN21_GuestRejectsInvalidSnapshotContent, "N");
     sts_test::registerTest("N22", "guest requires terminal room reset and rejects unknown event kinds", &testN22_GuestRequiresTerminalRoomResetAndKnownEvents, "N");
