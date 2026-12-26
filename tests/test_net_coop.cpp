@@ -1043,9 +1043,9 @@ void testN8_GuestGapPayloadMustBeEmpty() {
         // Minimal but structurally valid full snapshot, matching CoopSession::unpack.
         std::vector<std::string> snapshot{
             "77", "1", "123", "1", "0", "-1",
-            "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+            "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
             "3", "10", "0", "0", "0", "1", "veteran_gloves",
-            "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+            "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
             "3", "10", "0", "0", "0", "1", "veteran_gloves",
             "2", "Enemy", "31", "31", "0", "0", "0",
             "0", "3", "1", "0", "0", ""
@@ -1145,7 +1145,7 @@ void testN7_NetProtocolFramingBoundaries() {
         CHECK_TRUE(connected);
 
         const std::string binField("A\0B\xFF", 4);
-        CHECK_TRUE(client.send({net::Msg::Hello, {"战士·哈耶克"}}));
+        CHECK_TRUE(client.send({net::Msg::Hello, {u8"战士·哈耶克"}}));
         CHECK_TRUE(client.send({net::Msg::Snapshot, {"", binField, "rev1"}}));
         CHECK_TRUE(server.send({net::Msg::Pong, {}}));
 
@@ -1157,7 +1157,7 @@ void testN7_NetProtocolFramingBoundaries() {
         CHECK_EQ(sIn.size(), 2);
         if (sIn.size() == 2) {
             CHECK_EQ(sIn[0].type, net::Msg::Hello);
-            CHECK_TRUE(sIn[0].fields == std::vector<std::string>({"战士·哈耶克"}));
+            CHECK_TRUE(sIn[0].fields == std::vector<std::string>({u8"战士·哈耶克"}));
             CHECK_EQ(sIn[1].type, net::Msg::Snapshot);
             CHECK_EQ(sIn[1].fields.size(), 3);
             if (sIn[1].fields.size() == 3) {
@@ -1508,9 +1508,9 @@ void testN13_BackwardsClockClosesSession() {
 void testN14_GuestRejectsInvalidSnapshotEventPairing() {
     const std::vector<std::string> snapshot{
         "77", "1", "123", "1", "0", "-1",
-        "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
-        "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
@@ -1707,9 +1707,9 @@ void testN15_RestartBattleAfterTerminalRoomTransition() {
 void testN16_RejectsStaleBattleEndAfterRestart() {
     const std::vector<std::string> firstTerminalSnapshot{
         "77", "1", "123", "1", "-1", "1",
-        "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
-        "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "0", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
@@ -1830,9 +1830,9 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
 void testN24_GuestAcceptsSupportedIntentVariants() {
     const std::vector<std::string> baseSnapshot{
         "77", "1", "123", "1", "0", "-1",
-        "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
-        "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
@@ -1932,9 +1932,9 @@ void testN24_GuestAcceptsSupportedIntentVariants() {
 void testN26_GuestRejectsContradictoryOutcomeEvents() {
     const std::vector<std::string> liveSnapshot{
         "77", "1", "123", "1", "0", "-1",
-        "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
-        "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
@@ -2003,9 +2003,9 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
 void testN25_GuestRejectsInvalidUnitStatuses() {
     const std::vector<std::string> baseSnapshot{
         "77", "1", "123", "1", "0", "-1",
-        "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
-        "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
@@ -2084,9 +2084,9 @@ void testN25_GuestRejectsInvalidUnitStatuses() {
 void testN23_GuestRejectsMalformedIntentAndBattleState() {
     const std::vector<std::string> validSnapshot{
         "77", "1", "123", "1", "0", "-1",
-        "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
-        "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
@@ -2158,9 +2158,9 @@ void testN23_GuestRejectsMalformedIntentAndBattleState() {
 void testN21_GuestRejectsInvalidSnapshotContent() {
     const std::vector<std::string> validSnapshot{
         "77", "1", "123", "1", "0", "-1",
-        "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
-        "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
@@ -2245,9 +2245,9 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
 void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
     const std::vector<std::string> baseSnapshot{
         "77", "1", "123", "1", "-1", "1",
-        "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
-        "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "0", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
@@ -2365,9 +2365,9 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
 void testN20_GuestRejectsSnapshotRosterMutation() {
     const std::vector<std::string> validSnapshot{
         "77", "1", "123", "1", "0", "-1",
-        "hayek", "0", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
-        "hayek", "1", "战士·哈耶克", "80", "80", "0", "0", "0",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
         "3", "10", "0", "0", "0", "1", "veteran_gloves",
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
@@ -2411,7 +2411,7 @@ void testN20_GuestRejectsSnapshotRosterMutation() {
         if (scenario == 0) {
             auto forgedStart = validSnapshot;
             forgedStart[6] = "lainly"; // Valid catalog ID, but not the lobby selection.
-            forgedStart[8] = "赌徒·莱恩利";
+            forgedStart[8] = u8"赌徒·莱恩利";
             forgedStart[9] = "65"; forgedStart[10] = "65";
             forgedStart[15] = "9"; forgedStart[20] = "star_poker"; // Match Lainly metadata.
             CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forgedStart}));
@@ -2425,7 +2425,7 @@ void testN20_GuestRejectsSnapshotRosterMutation() {
             auto forgedUpdate = validSnapshot;
             forgedUpdate[1] = "2";
             forgedUpdate[6] = "lainly"; // A battle snapshot cannot rewrite the roster.
-            forgedUpdate[8] = "赌徒·莱恩利";
+            forgedUpdate[8] = u8"赌徒·莱恩利";
             forgedUpdate[9] = "65"; forgedUpdate[10] = "65";
             forgedUpdate[15] = "9"; forgedUpdate[20] = "star_poker"; // Pass content validation first.
             CHECK_TRUE(fakeHost.send({net::Msg::Snapshot, forgedUpdate}));
