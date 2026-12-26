@@ -189,8 +189,13 @@ public:
         const auto result = translate(battle_->endTurn(0));
         if (result.code != Error::Ok) return result;
         // 单次 UI 请求内完成敌人行动及下一回合的开始。
-        if (battle_->getPhase() == ::BattlePhase::EnemyTurn)
-            battle_->resolveEnemyTurn();
+        if (battle_->getPhase() == ::BattlePhase::EnemyTurn &&
+            !battle_->resolveEnemyTurn()) {
+            // The player's end-turn transition has already committed. Advance
+            // the revision and require the caller to recover from a snapshot.
+            commitAction();
+            return {Error::BadResult, "敌人回合结算失败，请重新获取战斗快照"};
+        }
         commitAction();
         return {};
     }
@@ -227,8 +232,7 @@ public:
         const auto& entries = log.entries();
         batch.nextCursor = log.lastSequence();
         batch.firstAvailable = entries.empty() ? 0 : entries.front().sequence;
-        batch.gap = lastSeen > batch.nextCursor ||
-            (batch.firstAvailable > 0 && lastSeen < batch.firstAvailable - 1);
+        batch.gap = log.exhausted() || log.hasGapSince(lastSeen);
         // A retained suffix is not a complete delta. Callers must replace
         // local state from battleView() before requesting newer events.
         if (batch.gap) return batch;
@@ -280,6 +284,8 @@ private:
     Result validateRequest(std::uint64_t id, std::uint64_t revision) const {
         if (!battle_ || id != input_.battleId || revision != revision_)
             return {Error::Stale, "战斗编号或状态版本已过期，请刷新"};
+        if (battle_->eventLogExhausted())
+            return {Error::BadResult, "事件序号已耗尽，请通过快照恢复并结束本场战斗"};
         if (battle_->isFinished() || battle_->getPhase() != ::BattlePhase::PlayerTurn)
             return {Error::WrongPhase, "当前不能操作"};
         if (revision_ == (std::numeric_limits<std::uint64_t>::max)())
