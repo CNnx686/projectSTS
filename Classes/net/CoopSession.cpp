@@ -67,13 +67,60 @@ void validateWireUnit(const Unit& u, int expectedId) {
             throw std::invalid_argument("Invalid unit status for network snapshot");
     }
 }
-void validateWireIntent(const Intent& i) {
-    const int kind = static_cast<int>(i.kind);
-    if (kind < 0 || kind > static_cast<int>(IntentKind::Unknown) ||
-        i.damage < 0 || i.damage > cap || i.hits < 0 || i.hits > 100 ||
+bool validWireIntent(const Intent& i) {
+    if (i.damage < 0 || i.damage > cap || i.hits < 0 || i.hits > 100 ||
         i.block < 0 || i.block > cap || i.stacks < -cap || i.stacks > cap ||
-        (i.stacks < 0 && !signedStrength(i)) || i.status.size() > 256)
+        i.status.size() > 256)
+        return false;
+
+    // Validate the complete tagged-union shape, not only numeric bounds.
+    // The bridge normalizes shield-loss debuffs to status="corrosion".
+    switch (i.kind) {
+    case IntentKind::Attack:
+        return i.hits > 0 && i.block == 0 &&
+            (i.stacks == 0 ? i.status.empty()
+                           : i.stacks > 0 && i.status == "vulnerable");
+    case IntentKind::Defend:
+        return i.damage == 0 && i.hits == 0 && i.stacks == 0 && i.status.empty();
+    case IntentKind::Buff:
+        return i.damage == 0 && i.hits == 0 && i.block == 0 &&
+            i.status == "strength" && i.stacks >= 0;
+    case IntentKind::Debuff:
+        if (i.damage != 0 || i.hits != 0 || i.block != 0) return false;
+        if (i.status == "strength") return i.stacks <= 0;
+        if (i.status == "corrosion") return i.stacks > 0;
+        return (i.status == "weak" || i.status == "vulnerable" ||
+                i.status == "poison") && i.stacks >= 0;
+    case IntentKind::Burrow:
+        return i.damage == 0 && i.hits == 0 && i.stacks == 0 && i.status.empty();
+    case IntentKind::Stunned:
+    case IntentKind::Unknown:
+        return i.damage == 0 && i.hits == 0 && i.block == 0 &&
+            i.stacks == 0 && i.status.empty();
+    }
+    return false;
+}
+void validateWireIntent(const Intent& i) {
+    if (!validWireIntent(i))
         throw std::invalid_argument("Invalid enemy intent for network snapshot");
+}
+bool validSnapshotState(const CoopSnapshot& s) {
+    bool anyPlayerAlive = false;
+    bool anyEnemyAlive = false;
+    for (const auto& player : s.players) {
+        if (player.isDead != (player.unit.hp == 0)) return false;
+        anyPlayerAlive = anyPlayerAlive || player.unit.hp > 0;
+    }
+    for (const auto& enemy : s.enemies)
+        anyEnemyAlive = anyEnemyAlive || enemy.hp > 0;
+
+    if (s.won.has_value()) {
+        if (s.activeSlot != -1) return false;
+        // The core gives defeat priority when both sides die simultaneously.
+        return *s.won ? (anyPlayerAlive && !anyEnemyAlive) : !anyPlayerAlive;
+    }
+    return s.activeSlot >= 0 && s.activeSlot < 2 &&
+        s.players[s.activeSlot].unit.hp > 0 && anyPlayerAlive && anyEnemyAlive;
 }
 void putUnit(Fields& f, const Unit& u) {
     f.insert(f.end(), {to_string(u.id), u.name, to_string(u.maxHp), to_string(u.hp),
@@ -118,6 +165,8 @@ Fields pack(const CoopSnapshot& s) {
         ((s.activeSlot < 0) != s.won.has_value()) ||
         s.enemies.empty() || s.enemies.size() > maxEnemies)
         throw std::invalid_argument("Invalid battle metadata for network snapshot");
+    if (!validSnapshotState(s))
+        throw std::invalid_argument("Inconsistent battle state for network snapshot");
     Fields f{to_string(s.battleId), to_string(s.revision), to_string(s.seed),
         to_string(s.round), to_string(s.activeSlot), s.won ? (*s.won ? "1" : "0") : "-1"};
     for (int slot = 0; slot < 2; ++slot) {
@@ -183,6 +232,7 @@ CoopSnapshot unpack(Reader& r) {
         for (int i=1; i<=extra; ++i) s.enemies.push_back(readEnemy(r,firstEnemyId+i));
     }
     r.done();
+    require(validSnapshotState(s));
     return s;
 }
 // The session borrows the lobby catalog for its entire lifetime. Keep custom

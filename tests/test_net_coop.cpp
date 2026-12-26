@@ -1512,7 +1512,7 @@ void testN14_GuestRejectsInvalidSnapshotEventPairing() {
         "3", "0", "0", "0", "0", "0",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
         "3", "0", "0", "0", "0", "0",
-        "2", "Enemy", "31", "31", "0", "0", "0",
+        "2", "Enemy", "31", "0", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
     const net::Message eventList{net::Msg::EventList, {"77", "1", "0"}};
@@ -1711,7 +1711,7 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
         "3", "0", "0", "0", "0", "0",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
         "3", "0", "0", "0", "0", "0",
-        "2", "Enemy", "31", "31", "0", "0", "0",
+        "2", "Enemy", "31", "0", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
     auto secondSnapshot = firstTerminalSnapshot;
@@ -1824,6 +1824,80 @@ void testN16_RejectsStaleBattleEndAfterRestart() {
 }
 
 // ===========================================================================
+// N23 (Guest validates enemy-intent variants and snapshot battle-state invariants)
+// ===========================================================================
+void testN23_GuestRejectsMalformedIntentAndBattleState() {
+    const std::vector<std::string> validSnapshot{
+        "77", "1", "123", "1", "0", "-1",
+        "hayek", "0", "Player1", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "hayek", "1", "Player2", "80", "80", "0", "0", "0",
+        "3", "0", "0", "0", "0", "0",
+        "2", "Enemy", "31", "0", "0", "0", "0",
+        "0", "3", "1", "0", "0", ""
+    };
+    // Every mutation is syntactically valid. It must still be rejected because
+    // its intent tag/fields or battle outcome cannot occur in the authoritative core.
+    for (int scenario = 0; scenario != 10; ++scenario) {
+        auto catalog = sts::makeMock();
+        net::TcpServer fakeHost;
+        CHECK_TRUE(fakeHost.listen(0));
+        if (fakeHost.port() == 0) continue;
+
+        net::CoopSession guest(*catalog);
+        CHECK_EQ(guest.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+        std::vector<net::Message> hostIncoming;
+        auto pump = [&]() {
+            fakeHost.poll(hostIncoming);
+            return guest.poll();
+        };
+        auto waitFor = [&](const std::function<bool()>& condition) {
+            for (int i = 0; i < 500 && !condition(); ++i) {
+                pump();
+                if (!condition()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return condition();
+        };
+        CHECK_TRUE(waitFor([&]() {
+            return std::any_of(hostIncoming.begin(), hostIncoming.end(),
+                [](const net::Message& m) { return m.type == net::Msg::Hello; });
+        }));
+        CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+        CHECK_TRUE(waitFor([&]() {
+            return guest.room().phase == net::RoomPhase::Lobby &&
+                   guest.room().peerConnected;
+        }));
+
+        auto forged = validSnapshot;
+        const auto intent = forged.size() - 6;
+        switch (scenario) {
+        case 0: forged[intent + 2] = "0"; break; // Attack must have at least one hit.
+        case 1: forged[intent + 4] = "1"; forged[intent + 5] = "poison"; break;
+        case 2: forged[intent] = "1"; forged[intent + 3] = "3"; break; // Defend cannot carry damage.
+        case 3: forged[intent] = "2"; forged[intent + 4] = "-1"; forged[intent + 5] = "strength"; break;
+        case 4: forged[intent] = "3"; forged[intent + 4] = "1"; forged[intent + 5] = "not_a_status"; break;
+        case 5: forged[intent] = "5"; forged[intent + 3] = "1"; break; // Stunned has no payload.
+        case 6: forged[4] = "-1"; forged[5] = "1"; break; // Victory while an enemy remains alive.
+        case 7: forged[4] = "-1"; forged[5] = "0"; break; // Defeat while both players remain alive.
+        case 8: forged[37] = "0"; break; // Nonterminal battle with no living enemy.
+        case 9: forged[4] = "1"; forged[24] = "0"; break; // Active player is dead.
+        }
+        CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forged}));
+        bool disconnected = false;
+        for (int i = 0; i < 500 && !disconnected; ++i) {
+            for (const auto& notice : pump())
+                disconnected = disconnected || notice.kind == net::Notice::Disconnected;
+            if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(disconnected);
+        CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+        CHECK_FALSE(guest.snapshot().has_value());
+        guest.leave();
+        fakeHost.close();
+    }
+}
+
+// ===========================================================================
 // N21 (Guest rejects unknown hand cards, duplicate instances, and foreign relics)
 // ===========================================================================
 void testN21_GuestRejectsInvalidSnapshotContent() {
@@ -1833,7 +1907,7 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
         "3", "0", "0", "0", "0", "0",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
         "3", "0", "0", "0", "0", "0",
-        "2", "Enemy", "31", "31", "0", "0", "0",
+        "2", "Enemy", "31", "0", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
     // Unknown cards, duplicate hand instances, foreign relics, and another
@@ -1909,7 +1983,7 @@ void testN22_GuestRequiresTerminalRoomResetAndKnownEvents() {
         "3", "0", "0", "0", "0", "0",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
         "3", "0", "0", "0", "0", "0",
-        "2", "Enemy", "31", "31", "0", "0", "0",
+        "2", "Enemy", "31", "0", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
 
@@ -2027,7 +2101,7 @@ void testN20_GuestRejectsSnapshotRosterMutation() {
         "3", "0", "0", "0", "0", "0",
         "hayek", "1", "Player2", "80", "80", "0", "0", "0",
         "3", "0", "0", "0", "0", "0",
-        "2", "Enemy", "31", "31", "0", "0", "0",
+        "2", "Enemy", "31", "0", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
     const net::Message firstEvents{net::Msg::EventList, {"77", "1", "0"}};
@@ -2276,6 +2350,7 @@ void registerNetCoopTests() {
     sts_test::registerTest("N17", "guest rejects unknown room characters and ready empty slots", &testN17_GuestRejectsInvalidRoomRoster, "N");
     sts_test::registerTest("N18", "guest rejects lobby/battle commands in the wrong phase and stale revisions", &testN18_GuestCommandsRespectRoomPhaseAndRevision, "N");
     sts_test::registerTest("N19", "sequential duplicate guest actions commit once and reject the reused revision", &testN19_SequentialGuestActionsRejectDuplicateRevision, "N");
+    sts_test::registerTest("N23", "guest rejects malformed enemy intents and inconsistent battle states", &testN23_GuestRejectsMalformedIntentAndBattleState, "N");
     sts_test::registerTest("N21", "guest rejects unknown cards, duplicate instances, foreign relics, and another character's cards", &testN21_GuestRejectsInvalidSnapshotContent, "N");
     sts_test::registerTest("N22", "guest requires terminal room reset and rejects unknown event kinds", &testN22_GuestRequiresTerminalRoomResetAndKnownEvents, "N");
     sts_test::registerTest("N20", "guest rejects start and update snapshots that mutate the lobby player roster", &testN20_GuestRejectsSnapshotRosterMutation, "N");
