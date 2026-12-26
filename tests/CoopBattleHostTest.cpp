@@ -135,7 +135,7 @@ int main() {
         ranged.stacksMin=-3; ranged.stacksMax=-1;
         content->customPattern={ranged};
         assert(host.beginBattle(input(21)).code==Error::BadResult);
-        ranged.strengthCap=-1;
+        ranged.stacks=-2; ranged.strengthCap=-1;
         content->customPattern={ranged};
         assert(host.beginBattle(input(22)).code==Error::BadResult);
         content->customPattern.clear();
