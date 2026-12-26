@@ -2167,7 +2167,7 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
     };
     // Unknown cards, duplicate hand instances, foreign relics, and another
     // character's exclusive cards must not enter a published snapshot.
-    for (int scenario = 0; scenario != 4; ++scenario) {
+    for (int scenario = 0; scenario != 6; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2208,9 +2208,15 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
                           {"1", "strike", "1", "defend"});
         } else if (scenario == 2) {
             forged[20] = "star_poker"; // replace the expected relic with a foreign one
-        } else {
+        } else if (scenario == 3) {
             forged[18] = "1";
             forged.insert(forged.begin() + 19, {"1", "light_strike"});
+        } else if (scenario == 4) {
+            forged[19] = "0";
+            forged.erase(forged.begin() + 20); // Omit the required equipped relic.
+        } else {
+            forged[19] = "2";
+            forged.insert(forged.begin() + 21, "veteran_gloves"); // Duplicate the relic.
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forged}));
         bool disconnected = false;
