@@ -1388,9 +1388,15 @@ private:
         case EffectKind::Block:
             changeBlock(player.unit, effect.value, true, unitId(player.unit));
             return;
-        case EffectKind::Draw:
-            emit(CoreEventKind::System, unitId(player.unit), -1, player.deck.drawCards(effect.value), -1, -1, "抽牌");
+        case EffectKind::Draw: {
+            // The network snapshot contract caps a hand at ten cards. Enforce
+            // that invariant in the core so oversized draw effects cannot make
+            // a valid battle impossible to publish.
+            const int room = (std::max)(0, 10 - player.deck.getHandCount());
+            const int drawn = player.deck.drawCards((std::min)(effect.value, room));
+            emit(CoreEventKind::System, unitId(player.unit), -1, drawn, -1, -1, "抽牌");
             return;
+        }
         case EffectKind::GainEnergy:
             player.gainEnergy(effect.value);
             emit(CoreEventKind::System, unitId(player.unit), -1, effect.value, -1, -1, "获得能量");
@@ -1500,8 +1506,10 @@ private:
         for (auto& power : player.powers)
             power->onTurnStart(*this, player.unit);
 
-        // 6. 抽取5张卡牌
-        emit(CoreEventKind::System, unitId(player.unit), -1, player.deck.drawCards(5), -1, -1, "抽牌");
+        // 6. 抽取5张卡牌；手牌上限与快照协议保持一致。
+        const int handRoom = (std::max)(0, 10 - player.deck.getHandCount());
+        emit(CoreEventKind::System, unitId(player.unit), -1,
+            player.deck.drawCards((std::min)(5, handRoom)), -1, -1, "抽牌");
 
         // 更新当前行动玩家
         currentPlayerIndex_ = playerIndex;
