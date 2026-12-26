@@ -25,7 +25,8 @@
           },
           "cost": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 1000000
           },
           "type": {
             "type": "string",
@@ -75,7 +76,8 @@
                 },
                 "value": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": -1000000,
+                  "maximum": 1000000
                 },
                 "times": {
                   "type": "integer",
@@ -96,7 +98,8 @@
                 },
                 "lowHpDamage": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 }
               },
               "required": [
@@ -179,7 +182,8 @@
                 },
                 "value": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": -1000000,
+                  "maximum": 1000000
                 },
                 "times": {
                   "type": "integer",
@@ -200,7 +204,8 @@
                 },
                 "lowHpDamage": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 }
               },
               "required": [
