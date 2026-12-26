@@ -2,6 +2,7 @@
 #include <cassert>
 #include <iostream>
 #include <algorithm>
+#include <limits>
 
 using K = CoreEventKind;
 Card card(EffectKind kind,int value,TargetType target=TargetType::Enemy,CardType type=CardType::Skill) {
@@ -112,9 +113,18 @@ void multiEnemyTurnEndRelicSettlement() {
     std::cout << "Multi-enemy end-turn relic kills settle before enemy phase PASS\n";
 }
 void capacity() {
-    BattleEventLog log; for(int i=0;i<205;++i){CoreBattleEvent e;e.value=i;log.push(e);}
+    BattleEventLog log; for(int i=0;i<205;++i){CoreBattleEvent e;e.value=i;assert(log.push(e));}
     assert(log.entries().size()==200&&log.entries().front().sequence==6&&log.lastSequence()==205);
     for(std::size_t i=0;i<200;++i)assert(log.entries()[i].sequence==i+6);
     std::cout<<"200-entry bounded log PASS\n";
 }
-int main(){damageAndDeath();poisonAndChain();powerAndRelic();multiEnemyPoisonSettlement();multiEnemyTurnEndRelicSettlement();capacity();std::cout<<"All Battle event tests passed!\n";}
+void sequenceExhaustion() {
+    const auto max = (std::numeric_limits<std::uint64_t>::max)();
+    BattleEventLog log(max);
+    CoreBattleEvent event;
+    assert(!log.push(event));
+    assert(log.entries().empty());
+    assert(log.lastSequence() == max);
+    std::cout<<"Event sequence exhaustion does not wrap PASS\n";
+}
+int main(){damageAndDeath();poisonAndChain();powerAndRelic();multiEnemyPoisonSettlement();multiEnemyTurnEndRelicSettlement();capacity();sequenceExhaustion();std::cout<<"All Battle event tests passed!\n";}
