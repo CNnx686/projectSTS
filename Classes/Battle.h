@@ -801,10 +801,10 @@ public:
                 else
                     enemy.intentIndex = (enemy.intentIndex + 1) % enemy.pattern.size();
             }
-            else if (executed == CoreIntentKind::Burrow)
+            else if (executed == CoreIntentKind::Burrow && enemy.burrowPending)
             {
-                // A special burrow is an inserted action and does not consume
-                // the ordinary pattern position, regardless of enemy kind.
+                // A threshold-triggered burrow is an inserted action and does
+                // not consume the ordinary pattern position.
                 enemy.burrowPending = false;
             }
             else
