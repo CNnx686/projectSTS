@@ -281,3 +281,12 @@
 - 时钟回退作为运行期时钟故障抛入既有异常边界，统一触发 `Disconnected`、关闭 transport 并复位房间状态。
 - 新增 N13：使用真实 TCP loopback listener，注入 join 初始化读数 100、首次 poll 读数 99，验证异常不向调用方泄漏、Session 回到 Offline 并产生断线通知。
 - **验证状态：**源码与测试已修改，尚未在 Windows/MSVC 环境编译运行；N11–N13 均待复测。
+
+
+## 2026-12-26：Host 战斗启动与发布异常回滚
+
+- 复核 CoopSession 的 start() / act() 与 publish() 调用链发现：publish() 会调用战斗桥接层快照/事件接口并进行协议打包；这些步骤若抛出异常，原先只有 tick() 的网络轮询入口具备统一异常边界，而本地 Host 的 startBattle() / playCard() / endTurn() 会直接向 UI 调用方泄漏异常。
+- start() 现将桥接层启动与首帧发布纳入同一异常边界。发生异常时先登记本次 battleId，再走 lost() / close()，确保即使核心战斗已经创建，也会尝试 abandon 对应战斗并关闭会话，不留下大厅状态与活动战斗错配。
+- act() 现将核心操作与后续发布纳入异常边界；若操作已改变核心状态但快照/事件打包失败，Session 会统一断线清理，而不是继续以旧 revision 接受下一条操作。
+- 标准异常与未知异常均返回 BadResult，并产生 Disconnected 通知；协议格式错误仍由 tick() 原有 BadMessage 路径处理。
+- 验证状态：完成源码差异检查与文档同步；当前环境未执行 Windows/MSVC 编译、网络测试或异常注入。该修复已提交、待目标环境复测，不标记 PASS。现有公开接口未提供可注入的 Bridge，故本轮没有伪造桥接层异常测试。

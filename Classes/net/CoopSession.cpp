@@ -317,10 +317,23 @@ struct CoopSession::Impl {
         in.characterIds = room.characters;
         in.seed = seed;
         // CoopBattleHost validates deck, roster, enemy and wire limits before starting.
-        auto result = config ? bridge.start(in, config) : bridge.start(in);
-        if (result.code != Error::Ok) return result;
-        activeBattle = in.battleId;
-        return publish(true);
+        // Treat adapter startup and the first publication as one session transition:
+        // if snapshot/event serialization throws after the core battle starts, close()
+        // must still know which battle to abandon.
+        try {
+            auto result = config ? bridge.start(in, config) : bridge.start(in);
+            if (result.code != Error::Ok) return result;
+            activeBattle = in.battleId;
+            return publish(true);
+        } catch (const std::exception&) {
+            activeBattle = in.battleId;
+            lost(Notice::Disconnected, "Battle startup or publication failed");
+            return fail(Error::BadResult, "Battle startup or publication failed");
+        } catch (...) {
+            activeBattle = in.battleId;
+            lost(Notice::Disconnected, "Battle startup or publication failed");
+            return fail(Error::BadResult, "Battle startup or publication failed");
+        }
     }
     Result act(int slot, Msg kind, U64 id, U64 rev, U64 instance, std::optional<int> target) {
         if (!published || id != published->battleId || rev != published->revision || published->won)
@@ -329,10 +342,18 @@ struct CoopSession::Impl {
             return fail(Error::WrongPhase, "Not in battle");
         if (slot != published->activeSlot || published->players[slot].isDead)
             return fail(Error::WrongActor, "Not your turn");
-        const auto result = kind == Msg::PlayCard ? bridge.playCard(slot, id, rev, instance, target)
-                                                  : bridge.endTurn(slot, id, rev);
-        if (result.code != Error::Ok) return result;
-        return publish(false);
+        try {
+            const auto result = kind == Msg::PlayCard ? bridge.playCard(slot, id, rev, instance, target)
+                                                      : bridge.endTurn(slot, id, rev);
+            if (result.code != Error::Ok) return result;
+            return publish(false);
+        } catch (const std::exception&) {
+            lost(Notice::Disconnected, "Battle action or publication failed");
+            return fail(Error::BadResult, "Battle action or publication failed");
+        } catch (...) {
+            lost(Notice::Disconnected, "Battle action or publication failed");
+            return fail(Error::BadResult, "Battle action or publication failed");
+        }
     }
     Result local(Msg kind,U64 id,U64 rev,U64 instance,std::optional<int> target) {
         if (target && *target < 0) return fail(Error::BadTarget,"Invalid target");
