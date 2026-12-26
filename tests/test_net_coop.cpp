@@ -2080,7 +2080,7 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         "2", "Enemy", "31", "31", "0", "0", "0",
         "0", "3", "1", "0", "0", ""
     };
-    for (int scenario = 0; scenario != 8; ++scenario) {
+    for (int scenario = 0; scenario != 9; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2127,8 +2127,13 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, snapshot}));
         if (scenario == 7) {
             // A terminal snapshot without an outcome event is invalid unless
-            // the batch explicitly carries gap=true (tested separately by N8).
+            // the batch explicitly carries gap=true.
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"77", "1", "0"}}));
+        } else if (scenario == 8) {
+            // An explicit empty gap batch may replace the missing terminal log.
+            CHECK_TRUE(fakeHost.send({net::Msg::EventList, {"77", "1", "0", "1"}}));
+            CHECK_TRUE(fakeHost.send({net::Msg::BattleEnd, {"77", "1", "1"}}));
+            CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
         } else if (scenario == 5) {
             CHECK_TRUE(fakeHost.send({net::Msg::EventList, {
                 "77", "1", "1",
@@ -2159,14 +2164,26 @@ void testN26_GuestRejectsContradictoryOutcomeEvents() {
                  scenario == 2 ? "0" : "-1", "0", "0", ""}}));
         }
         bool disconnected = false;
-        for (int i = 0; i < 500 && !disconnected; ++i) {
+        bool acceptedTerminalGap = false;
+        for (int i = 0; i < 500 && !disconnected && !acceptedTerminalGap; ++i) {
             for (const auto& notice : pump())
                 disconnected = disconnected || notice.kind == net::Notice::Disconnected;
-            if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            acceptedTerminalGap = scenario == 8 &&
+                guest.room().phase == net::RoomPhase::Lobby &&
+                guest.snapshot() && guest.snapshot()->won == std::optional<bool>(true);
+            if (!disconnected && !acceptedTerminalGap)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        CHECK_TRUE(disconnected);
-        CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
-        CHECK_FALSE(guest.snapshot().has_value());
+        if (scenario == 8) {
+            CHECK_TRUE(acceptedTerminalGap);
+            CHECK_FALSE(disconnected);
+            CHECK_EQ(guest.room().phase, net::RoomPhase::Lobby);
+            CHECK_TRUE(guest.snapshot() && guest.snapshot()->won == std::optional<bool>(true));
+        } else {
+            CHECK_TRUE(disconnected);
+            CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+            CHECK_FALSE(guest.snapshot().has_value());
+        }
         guest.leave();
         fakeHost.close();
     }
