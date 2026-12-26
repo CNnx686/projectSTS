@@ -26,8 +26,10 @@ public:
     // exhausted, reject further appends rather than wrapping to zero and
     // making old client cursors appear valid again.
     bool push(CoreBattleEvent e) {
-        if (lastSequence_ == (std::numeric_limits<std::uint64_t>::max)())
+        if (lastSequence_ == (std::numeric_limits<std::uint64_t>::max)()) {
+            exhausted_ = true;
             return false;
+        }
         e.sequence = lastSequence_ + 1;
         events_.push_back(std::move(e));
         ++lastSequence_;
@@ -36,7 +38,9 @@ public:
     }
     const std::deque<CoreBattleEvent>& entries() const { return events_; }
     std::uint64_t lastSequence() const { return lastSequence_; }
+    bool exhausted() const { return exhausted_; }
 private:
     std::deque<CoreBattleEvent> events_;
     std::uint64_t lastSequence_ = 0;
+    bool exhausted_ = false;
 };
