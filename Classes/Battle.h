@@ -1024,11 +1024,9 @@ private:
         case CoreIntentKind::Attack:
             return intent.damage >= 0 && intent.hits > 0 &&
                 intent.shieldLoss == 0 && noBlock && defaultStrengthCap &&
-                (intent.stacks == 0
-                    ? (intent.stacksMin == -1 && intent.stacksMax == -1 && noStatus)
-                    : intent.status == StatusType::Vulnerable) &&
-                (intent.stacksMin == -1 ||
-                    intent.status == StatusType::Vulnerable);
+                ((intent.stacks > 0 || intent.stacksMin != -1)
+                    ? intent.status == StatusType::Vulnerable
+                    : noStatus);
         case CoreIntentKind::Defend:
             return noDamage && noStacks && noStatus && defaultStrengthCap &&
                 intent.shieldLoss == 0;
