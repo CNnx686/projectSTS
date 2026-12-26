@@ -374,7 +374,7 @@ static void testRuleProviderBoundaryValidation() {
     assert(generic.addPlayer(40, {}));
     assert(!generic.addRuleEnemy(CoreEnemyKind::Generic));
     assert(!generic.addRuleEnemy(static_cast<CoreEnemyKind>(99)));
-    std::cout << "Custom rule-enemy provider cannot bypass core contracts PASS\\n";
+    std::cout << "Custom rule-enemy provider cannot bypass core contracts PASS\n";
 }
 
 int main()
