@@ -185,6 +185,7 @@ struct CoopSession::Impl {
     std::optional<CoopSnapshot> published, pending;
     U64 activeBattle = 0, cursor = 0;
     bool pendingStart = false, connected = false;
+    bool awaitingRoomAfterBattleEnd = false;
     TcpServer server;
     TcpClient client;
     U64 lastRx = 0, lastPing = 0;
@@ -211,6 +212,7 @@ struct CoopSession::Impl {
         room = {};
         pending.reset();
         pendingStart = false;
+        awaitingRoomAfterBattleEnd = false;
         connected = false;
         lastRx = lastPing = 0;
 
@@ -443,6 +445,14 @@ struct CoopSession::Impl {
                 require(ids[slot].empty() || character(ids[slot]).has_value());
                 require(!ready[slot] || !ids[slot].empty());
             }
+            if (awaitingRoomAfterBattleEnd) {
+                // BattleEnd is not the complete lobby transition. Require the
+                // authoritative post-battle roster reset before another start.
+                require(!ready[0] && !ready[1] && published &&
+                        ids[0] == published->players[0].characterId &&
+                        ids[1] == published->players[1].characterId);
+                awaitingRoomAfterBattleEnd = false;
+            }
             room.characters = std::move(ids); room.ready = ready;
             room.phase = RoomPhase::Lobby; room.peerConnected = true;
             notice(Notice::RoomChanged); return;
@@ -454,7 +464,7 @@ struct CoopSession::Impl {
             validateSnapshotContent(next);
             const bool start = type == Msg::StartBattle;
             if (start) {
-                require(room.phase == RoomPhase::Lobby && next.revision == 1 &&
+                require(room.phase == RoomPhase::Lobby && !awaitingRoomAfterBattleEnd && next.revision == 1 &&
                         (!published || next.battleId > published->battleId));
                 // The room roster is the authority for the player identities in
                 // the first snapshot; do not let a peer switch characters only
@@ -478,7 +488,18 @@ struct CoopSession::Impl {
             for (int n=r.integer(0,256); n>0; --n) {
                 CoopEvent e{r.str(),r.integer(-1,maxId),r.integer(-1,maxId),
                             r.integer(-cap,cap),r.integer(0,2*cap),r.str(true)};
+                const bool knownKind =
+                    e.kind == "card" || e.kind == "damage" || e.kind == "poison" ||
+                    e.kind == "block_loss" || e.kind == "block" || e.kind == "debuff" ||
+                    e.kind == "status" || e.kind == "status_tick" || e.kind == "turn" ||
+                    e.kind == "turn_end" || e.kind == "chain" || e.kind == "down" ||
+                    e.kind == "relic" || e.kind == "power" || e.kind == "heal" ||
+                    e.kind == "victory" || e.kind == "defeat" || e.kind == "system" ||
+                    e.kind == "revive";
+                require(knownKind);
                 require(e.amount >= 0 || (e.kind == "debuff" && e.detail == "strength"));
+                // Only direct damage events carry shield absorption metadata.
+                require(e.kind == "damage" || e.absorbed == 0);
                 batch.push_back(std::move(e));
             }
             const bool gap = r.pos < r.fields.size() && r.integer(0,1) != 0;
@@ -497,6 +518,7 @@ struct CoopSession::Impl {
             require(r.id() == published->battleId && r.id() == published->revision &&
                     (r.integer(0,1)!=0) == *published->won);
             r.done(); room.phase = RoomPhase::Lobby; room.ready = {};
+            awaitingRoomAfterBattleEnd = true;
             notice(Notice::Ended); return;
         }
         require(!pending && type == Msg::ActionRejected);
