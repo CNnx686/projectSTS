@@ -156,9 +156,10 @@ int main()
     std::cout << "T12 PASS\n";
 
     testT13();
+    std::cout << "T13 PASS\n";
 
     testT14();
-    std::cout << "T13 PASS\n";
+    testT16();
 
     testT15();
     std::cout << "T15 Deck-only PASS\n";
