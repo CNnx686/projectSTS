@@ -1584,6 +1584,17 @@ static void testValidationFailures() {
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "enemies.json");
     }
+    // A relic ID and its legacy alias resolve to one canonical relic and cannot
+    // be equipped twice under different names.
+    temp.reset();
+    {
+        std::string json = readText(temp.file("characters.json"));
+        replaceFirst(json, "\"relics\": [\"veteran_gloves\"]",
+                     "\"relics\": [\"relic_iron_wall\", \"iron_wall\"]");
+        writeText(temp.file("characters.json"), json);
+        CardLibrary library;
+        expectFailureContaining(library, temp.root.string(), "characters.json");
+    }
     // Duplicate relic ID (also collides with alias table).
     temp.reset();
     {
