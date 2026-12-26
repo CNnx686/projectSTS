@@ -1412,6 +1412,29 @@ void testN28_SendQueueByteLimit() {
     CHECK_TRUE(client.send(large));
     CHECK_FALSE(client.send(large));
 
+    // Byte-limit rejection is backpressure, not a transport failure. Drain the
+    // three accepted frames, then prove a small frame can be queued again.
+    for (int i = 0; i < 1000 && serverIncoming.size() < 3; ++i) {
+        client.poll(clientIncoming);
+        server.poll(serverIncoming);
+        if (serverIncoming.size() < 3)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_EQ(serverIncoming.size(), 3u);
+    CHECK_TRUE(client.send({net::Msg::Pong, {"after-byte-drain"}}));
+    for (int i = 0; i < 500 && serverIncoming.size() < 4; ++i) {
+        client.poll(clientIncoming);
+        server.poll(serverIncoming);
+        if (serverIncoming.size() < 4)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_EQ(serverIncoming.size(), 4u);
+    if (serverIncoming.size() == 4) {
+        CHECK_EQ(serverIncoming.back().type, net::Msg::Pong);
+        CHECK_TRUE(serverIncoming.back().fields ==
+                   std::vector<std::string>({"after-byte-drain"}));
+    }
+
     client.close();
     server.close();
 }
