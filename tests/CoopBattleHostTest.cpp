@@ -241,5 +241,48 @@ int main() {
         assert(host.snapshot().enemies.back().id==5);
         std::cout<<"Network encounter limit and retry PASS\n";
     }
+    {
+        // Exercise the real host cursor after the bounded 200-event log rolls over.
+        // Unknown intents are deliberate no-ops, keeping the encounter alive while
+        // turn-start, draw, and turn-end events advance the log deterministically.
+        source->enemyCount = 1;
+        CoreEnemyIntent wait;
+        wait.kind = CoreIntentKind::Unknown;
+        source->customPattern = {wait};
+        CoopBattleHost host(source);
+        constexpr std::uint64_t battleId = 23;
+        assert(host.beginBattle(input(battleId)).code == Error::Ok);
+        for (int turn = 0; turn < 30; ++turn) {
+            for (int slot = 0; slot < 2; ++slot) {
+                const auto before = host.snapshot();
+                assert(before.activeSlot == slot);
+                assert(host.endTurn(slot, battleId, before.revision).code == Error::Ok);
+            }
+        }
+        const auto snapshot = host.snapshot();
+        const auto& log = host.eventsAfter(battleId, 0);
+        assert(snapshot.lastEventSeq > 200);
+        assert(log.code == Error::Ok && log.gap && log.events.empty());
+        assert(log.firstAvailable > 1 && log.nextCursor == snapshot.lastEventSeq);
+
+        // The exact predecessor of the retained suffix is still a valid cursor.
+        const auto boundary = host.eventsAfter(battleId, log.firstAvailable - 1);
+        assert(boundary.code == Error::Ok && !boundary.gap);
+        assert(!boundary.events.empty());
+        assert(boundary.events.front().sequence == log.firstAvailable);
+        assert(boundary.nextCursor == snapshot.lastEventSeq);
+
+        // One event further behind requires snapshot recovery; a future cursor
+        // is also invalid and must not silently look like an empty delta.
+        const auto tooOld = host.eventsAfter(battleId, log.firstAvailable - 2);
+        assert(tooOld.code == Error::Ok && tooOld.gap && tooOld.events.empty());
+        const auto future = host.eventsAfter(battleId, log.nextCursor + 1);
+        assert(future.code == Error::Ok && future.gap && future.events.empty());
+        const auto caughtUp = host.eventsAfter(battleId, log.nextCursor);
+        assert(caughtUp.code == Error::Ok && !caughtUp.gap && caughtUp.events.empty());
+        source->customPattern.clear();
+        source->enemyCount = 1;
+        std::cout << "Co-op event cursor rollover, gap recovery and boundaries PASS\n";
+    }
     std::cout<<"All coop host tests passed!\n";
 }
