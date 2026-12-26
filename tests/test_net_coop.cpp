@@ -1299,6 +1299,70 @@ void testN7_NetProtocolFramingBoundaries() {
 }
 
 // ===========================================================================
+// N27 (Send queue rejects overflow and accepts messages again after draining)
+// ===========================================================================
+void testN27_SendQueueBoundedAndRecoversAfterDrain() {
+    net::TcpServer server;
+    net::TcpClient client;
+    CHECK_TRUE(server.listen(0));
+    const auto port = server.port();
+    CHECK_NE(port, 0u);
+    CHECK_TRUE(client.connect("127.0.0.1", port));
+
+    std::vector<net::Message> serverIncoming, clientIncoming;
+    bool connected = false;
+    for (int i = 0; i < 500; ++i) {
+        const auto serverLink = server.poll(serverIncoming);
+        const auto clientLink = client.poll(clientIncoming);
+        if (serverLink == net::Link::Connected &&
+            clientLink == net::Link::Connected) {
+            connected = true;
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_TRUE(connected);
+    if (!connected) return;
+
+    // Each frame is small enough that the byte limit is not reached first;
+    // this exercises the independent frame-count ceiling (2048).
+    const std::string payload(256, 'q');
+    for (int i = 0; i < 2048; ++i)
+        CHECK_TRUE(client.send({net::Msg::Ping, {payload}}));
+    CHECK_FALSE(client.send({net::Msg::Ping, {payload}}));
+
+    for (int i = 0; i < 1500 && serverIncoming.size() < 2048; ++i) {
+        client.poll(clientIncoming);
+        server.poll(serverIncoming);
+        if (serverIncoming.size() < 2048)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_EQ(serverIncoming.size(), 2048u);
+    if (serverIncoming.size() == 2048) {
+        CHECK_EQ(serverIncoming.front().type, net::Msg::Ping);
+        CHECK_EQ(serverIncoming.back().fields.size(), 1u);
+        if (!serverIncoming.back().fields.empty())
+            CHECK_EQ(serverIncoming.back().fields.front(), payload);
+    }
+
+    // Once poll() has flushed the bounded queue, the endpoint must recover
+    // instead of remaining permanently wedged after one rejected send.
+    CHECK_TRUE(client.send({net::Msg::Pong, {"after-drain"}}));
+    for (int i = 0; i < 500 && serverIncoming.size() < 2049; ++i) {
+        client.poll(clientIncoming);
+        server.poll(serverIncoming);
+        if (serverIncoming.size() < 2049)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_EQ(serverIncoming.size(), 2049u);
+    if (serverIncoming.size() == 2049) {
+        CHECK_EQ(serverIncoming.back().type, net::Msg::Pong);
+        CHECK_TRUE(serverIncoming.back().fields ==
+                   std::vector<std::string>({"after-drain"}));
+    }
+}
+
+// ===========================================================================
 // N9 (A CoopSession can be reused after leave without stale battle/lobby state)
 // ===========================================================================
 void testN9_RehostAndRejoinAfterLeave() {
@@ -2612,6 +2676,7 @@ void registerNetCoopTests() {
     sts_test::registerTest("N5", "B21: injected monotonic clock 4999ms/5000ms timeout & heartbeat reset", &testN5_InjectedClockTimeoutBoundaryAndHeartbeatReset, "N");
     sts_test::registerTest("N6", "active disconnect, leave() idempotency & single-player save slot isolation", &testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation, "N");
     sts_test::registerTest("N7", "NetProtocol framing: normal, 1-byte fragmented, sticky & invalid/truncated frames", &testN7_NetProtocolFramingBoundaries, "N");
+    sts_test::registerTest("N27", "send queue rejects overflow and recovers after draining", &testN27_SendQueueBoundedAndRecoversAfterDrain, "N");
     sts_test::registerTest("N8", "guest rejects non-empty EventList payloads marked as a gap", &testN8_GuestGapPayloadMustBeEmpty, "N");
     sts_test::registerTest("N9", "session rehost/rejoin after leave without stale battle/lobby state", &testN9_RehostAndRejoinAfterLeave, "N");
     sts_test::registerTest("N10", "session rehost/rejoin after unexpected peer disconnect without stale state", &testN10_RehostAfterUnexpectedDisconnect, "N");
