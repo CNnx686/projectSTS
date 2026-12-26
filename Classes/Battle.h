@@ -915,7 +915,7 @@ private:
         e.kind = kind; e.turn = turn_; e.actor = actor; e.target = target;
         e.value = value; e.before = before; e.after = after;
         e.text = std::move(text); e.detail = std::move(detail); e.revision = eventRevision_;
-        if (!eventLog_.push(std::move(e))) eventLogOverflowed_ = true;
+        eventLog_.push(std::move(e));
     }
     static std::string statusKey(StatusType type) {
         switch (type) {
@@ -1480,7 +1480,6 @@ private:
     }
 
     BattleEventLog eventLog_;
-    bool eventLogOverflowed_ = false;
     std::uint64_t eventRevision_ = 1;
 
     // 当前战斗阶段
