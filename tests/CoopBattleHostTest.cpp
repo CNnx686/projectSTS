@@ -10,6 +10,7 @@ public:
     int enemyCount=1;
     std::string playerId="hayek", strikeId="strike", relicId="veteran_gloves";
     int enemyHp=24, hits=1;
+    std::vector<CoreEnemyIntent> customPattern;
     CoreEnemyKind enemyKind=CoreEnemyKind::Generic;
     std::vector<sts::Character> characters() const override {
         sts::Character a; a.id=playerId; a.name="Warrior"; a.maxHp=80; a.energy=3;
@@ -39,7 +40,9 @@ public:
         if(!valid) return std::nullopt;
         if(enemyKind!=CoreEnemyKind::Generic) return std::vector<sts::CoreEncounterEnemy>{{"rule",0,{},enemyKind}};
         CoreEnemyIntent attack; attack.kind=CoreIntentKind::Attack;attack.damage=8;attack.hits=hits;
-        return std::vector<sts::CoreEncounterEnemy>(enemyCount, {"enemy",enemyHp,{attack}});
+        const auto pattern = customPattern.empty()
+            ? std::vector<CoreEnemyIntent>{attack} : customPattern;
+        return std::vector<sts::CoreEncounterEnemy>(enemyCount, {"enemy",enemyHp,pattern});
     }
 };
 static sts::CoopBattleInput input(std::uint64_t id=1, std::string a="hayek", std::string b="hayek") {
@@ -70,6 +73,38 @@ int main() {
         content->enemyHp = 500000;
         content->hits = 17;
         assert(host.beginBattle(input(10)).code == Error::BadResult);
+        content->hits = 16;
+
+        // Custom content sources must not bypass the JSON loader's range checks:
+        // malformed intervals can reach uniform_int_distribution during battle.
+        CoreEnemyIntent ranged; ranged.kind=CoreIntentKind::Attack;
+        ranged.damage=8; ranged.damageMin=9; ranged.damageMax=7;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(10)).code == Error::BadResult);
+        ranged.damageMin=7; ranged.damageMax=9;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(10)).code == Error::Ok);
+        assert(host.snapshot().enemies[0].intent->damage==8);
+        assert(host.abandonBattle(10).code==Error::Ok);
+        ranged.damageMin=-1; ranged.damageMax=9;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(10)).code == Error::BadResult);
+        ranged.damageMin=0; ranged.damageMax=1000001;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(10)).code == Error::BadResult);
+        ranged.damageMin=-1; ranged.damageMax=-1;
+        ranged.stacksMin=-2; ranged.stacksMax=-1;
+        ranged.stacks=-1;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(10)).code == Error::BadResult);
+        // The signed interval is legal only for Strength debuffs, not attacks.
+        ranged.stacksMin=-1; ranged.stacksMax=-1; ranged.stacks=0;
+        ranged.kind=CoreIntentKind::Debuff; ranged.status=StatusType::Strength;
+        ranged.stacksMin=-2; ranged.stacksMax=-1; ranged.stacks=-1;
+        content->customPattern={ranged};
+        assert(host.beginBattle(input(10)).code == Error::Ok);
+        assert(host.abandonBattle(10).code==Error::Ok);
+        content->customPattern.clear();
         assert(host.snapshot().battleId == 0);
         content->hits = 16;
         content->playerId = content->strikeId = limit;
