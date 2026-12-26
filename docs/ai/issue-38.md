@@ -1,6 +1,6 @@
 # AI 使用报告 · 前端素材与加载层
 
-2026-12-26 · M3-W4 · 负责人 CNnx686 · [Issue #38](https://github.com/CNnx686/projectSTS/issues/38) · [本分支 PR](https://github.com/CNnx686/projectSTS/pulls?q=is%3Apr+head%3Afeat%2F38-ai-art-assets-and-manifest)
+2026-12-26 · M3-W4 · 负责人 CNnx686 · [Issue #38](https://github.com/CNnx686/projectSTS/issues/38) · [PR #43](https://github.com/CNnx686/projectSTS/pull/43)
 
 ## 采用范围与人工复核
 
