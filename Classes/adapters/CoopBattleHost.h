@@ -191,7 +191,8 @@ public:
         battle_->setEventRevision(revision_+1);
         auto result=BattleGameData::translate(battle_->endTurn(slot));
         if(result.code!=Error::Ok) return result;
-        if(battle_->getPhase()==::BattlePhase::EnemyTurn) battle_->resolveEnemyTurn();
+        if(battle_->getPhase()==::BattlePhase::EnemyTurn && !battle_->resolveEnemyTurn())
+            return {Error::BadResult,"敌人回合结算失败"};
         ++revision_; return {};
     }
     EventBatch eventsAfter(std::uint64_t id,std::uint64_t lastSeen) const {
@@ -202,7 +203,8 @@ public:
         batch.code=Error::Ok;
         const auto& log=battle_->getEventLog(); const auto& entries=log.entries();
         batch.nextCursor=log.lastSequence(); batch.firstAvailable=entries.empty()?0:entries.front().sequence;
-        batch.gap=lastSeen>batch.nextCursor || (batch.firstAvailable>0 && lastSeen<batch.firstAvailable-1);
+        batch.gap=battle_->eventLogExhausted() || lastSeen>batch.nextCursor ||
+            (batch.firstAvailable>0 && lastSeen<batch.firstAvailable-1);
         // A gap means the retained suffix is not a complete delta. Force the
         // caller to recover from snapshot instead of accidentally applying it.
         if(batch.gap) return batch;
@@ -239,6 +241,7 @@ private:
     }
     Result validate(int slot,std::uint64_t id,std::uint64_t revision) const {
         if(!battle_ || id!=input_.battleId || revision!=revision_) return {Error::Stale,"战斗或版本过期"};
+        if(battle_->eventLogExhausted()) return {Error::BadResult,"事件序号已耗尽，请通过快照恢复并结束本场战斗"};
         if(battle_->getPhase()!=::BattlePhase::PlayerTurn) return {Error::WrongPhase,"当前不能操作"};
         if(slot<0 || slot>=2 || slot!=battle_->getCurrentPlayerIndex()) return {Error::WrongActor,"不是你的回合"};
         if(revision_==(std::numeric_limits<std::uint64_t>::max)()) return {Error::BadResult,"版本号已达上限"};
