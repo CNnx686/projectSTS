@@ -35,11 +35,13 @@
           },
           "maxHp": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 1000000
           },
           "maxHpMax": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 1000000
           },
           "pattern": {
             "type": "array",
@@ -61,7 +63,8 @@
                 },
                 "damage": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 },
                 "hits": {
                   "type": "integer",
@@ -70,10 +73,13 @@
                 },
                 "block": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 },
                 "stacks": {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": -1000000,
+                  "maximum": 1000000
                 },
                 "status": {
                   "type": "string",
@@ -86,33 +92,43 @@
                 },
                 "strengthCap": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 },
                 "shieldLoss": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 },
                 "damageMin": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 },
                 "damageMax": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 },
                 "blockMin": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 },
                 "blockMax": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 1000000
                 },
                 "stacksMin": {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": -1000000,
+                  "maximum": 1000000
                 },
                 "stacksMax": {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": -1000000,
+                  "maximum": 1000000
                 }
               },
               "required": [
@@ -127,7 +143,8 @@
             "properties": {
               "maxRoars": {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 1000000
               },
               "roarFallback": {
                 "type": "object",
@@ -146,7 +163,8 @@
                   },
                   "damage": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "hits": {
                     "type": "integer",
@@ -155,10 +173,13 @@
                   },
                   "block": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "stacks": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": -1000000,
+                    "maximum": 1000000
                   },
                   "status": {
                     "type": "string",
@@ -171,33 +192,43 @@
                   },
                   "strengthCap": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "shieldLoss": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "damageMin": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "damageMax": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "blockMin": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "blockMax": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1000000
                   },
                   "stacksMin": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": -1000000,
+                    "maximum": 1000000
                   },
                   "stacksMax": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": -1000000,
+                    "maximum": 1000000
                   }
                 },
                 "required": [
@@ -210,7 +241,7 @@
                 "properties": {
                   "hpPercent": {
                     "type": "integer",
-                    "minimum": 0,
+                    "minimum": 1,
                     "maximum": 100
                   },
                   "intent": {
@@ -230,7 +261,8 @@
                       },
                       "damage": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "hits": {
                         "type": "integer",
@@ -239,10 +271,13 @@
                       },
                       "block": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "stacks": {
-                        "type": "integer"
+                        "type": "integer",
+                        "minimum": -1000000,
+                        "maximum": 1000000
                       },
                       "status": {
                         "type": "string",
@@ -255,33 +290,43 @@
                       },
                       "strengthCap": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "shieldLoss": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "damageMin": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "damageMax": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "blockMin": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "blockMax": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "stacksMin": {
-                        "type": "integer"
+                        "type": "integer",
+                        "minimum": -1000000,
+                        "maximum": 1000000
                       },
                       "stacksMax": {
-                        "type": "integer"
+                        "type": "integer",
+                        "minimum": -1000000,
+                        "maximum": 1000000
                       }
                     },
                     "required": [
@@ -307,7 +352,7 @@
                 "properties": {
                   "hpPercent": {
                     "type": "integer",
-                    "minimum": 0,
+                    "minimum": 1,
                     "maximum": 100
                   },
                   "intent": {
@@ -327,7 +372,8 @@
                       },
                       "damage": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "hits": {
                         "type": "integer",
@@ -336,10 +382,13 @@
                       },
                       "block": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "stacks": {
-                        "type": "integer"
+                        "type": "integer",
+                        "minimum": -1000000,
+                        "maximum": 1000000
                       },
                       "status": {
                         "type": "string",
@@ -352,33 +401,43 @@
                       },
                       "strengthCap": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "shieldLoss": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "damageMin": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "damageMax": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "blockMin": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "blockMax": {
                         "type": "integer",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 1000000
                       },
                       "stacksMin": {
-                        "type": "integer"
+                        "type": "integer",
+                        "minimum": -1000000,
+                        "maximum": 1000000
                       },
                       "stacksMax": {
-                        "type": "integer"
+                        "type": "integer",
+                        "minimum": -1000000,
+                        "maximum": 1000000
                       }
                     },
                     "required": [
@@ -419,7 +478,8 @@
                     },
                     "damage": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "maximum": 1000000
                     },
                     "hits": {
                       "type": "integer",
@@ -428,10 +488,13 @@
                     },
                     "block": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "maximum": 1000000
                     },
                     "stacks": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -1000000,
+                      "maximum": 1000000
                     },
                     "status": {
                       "type": "string",
@@ -444,33 +507,43 @@
                     },
                     "strengthCap": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "maximum": 1000000
                     },
                     "shieldLoss": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "maximum": 1000000
                     },
                     "damageMin": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "maximum": 1000000
                     },
                     "damageMax": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "maximum": 1000000
                     },
                     "blockMin": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "maximum": 1000000
                     },
                     "blockMax": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "maximum": 1000000
                     },
                     "stacksMin": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -1000000,
+                      "maximum": 1000000
                     },
                     "stacksMax": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -1000000,
+                      "maximum": 1000000
                     }
                   },
                   "required": [
