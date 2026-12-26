@@ -202,7 +202,7 @@ static void testEveryWireIntentVariant() {
     const auto wrapped=bridge.snapshot();
     assert(wrapped && wrapped->enemies.front().intent->kind==sts::IntentKind::Attack);
     assert(bridge.abandonBattle(id).code==Error::Ok);
-    std::cout << "All valid wire intent variants survive conversion and core validation PASS\\n";
+    std::cout << "All valid wire intent variants survive conversion and core validation PASS\n";
 }
 static void testMultiEnemyNetworkIdMapping() {
     auto source=std::make_shared<CoopContent>();
