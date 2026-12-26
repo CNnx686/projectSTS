@@ -45,7 +45,7 @@ private:
     void portrait(const sts::Unit& unit, const std::string& key, bool enemy,
         cocos2d::Vec2 feet, cocos2d::Size bounds);
     void consumeEvents(const sts::BattleView& battle, sts::EventBatch batch);
-    void showEffect(const sts::BattleEvent& event);
+    void showEffect(const sts::BattleEvent& event, float impactDelay = 0);
     void cancelTarget();
     void completeBattle();
     void redraw();
