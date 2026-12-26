@@ -252,6 +252,13 @@ void testIntegerBoundarySafety()
     Combatant attacker(80);
     Combatant target(80);
     assert(Battle::calculateDamage(maxInt, attacker, target) == maxInt);
+
+    // Invalid enum values must never poison the status map or snapshots.
+    const auto invalidStatus = static_cast<StatusType>(999);
+    const std::size_t beforeInvalid = statuses.getStatuses().size();
+    statuses.addStatus(invalidStatus, 5);
+    assert(statuses.getStatus(invalidStatus) == 0);
+    assert(statuses.getStatuses().size() == beforeInvalid);
 }
 
 // ==================================================
