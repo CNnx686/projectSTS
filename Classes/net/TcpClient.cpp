@@ -17,9 +17,15 @@ bool TcpClient::connect(const std::string& ipv4, std::uint16_t port) {
     if (!openSocket()) return false;
     if (::connect(handle_, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0) {
         state_ = Link::Connected;
-    } else if (WSAGetLastError() != WSAEWOULDBLOCK) {
-        reset(Link::Error);
-        return false;
+    } else {
+        const int error = WSAGetLastError();
+        // Winsock reports an in-progress nonblocking connect with
+        // WSAEWOULDBLOCK on the usual path; accept WSAEINPROGRESS as well
+        // so providers that use the POSIX-compatible status remain pending.
+        if (error != WSAEWOULDBLOCK && error != WSAEINPROGRESS) {
+            reset(Link::Error);
+            return false;
+        }
     }
     return true;
 }
