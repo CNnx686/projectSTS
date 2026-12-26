@@ -29,11 +29,13 @@
           },
           "maxHp": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 1000000
           },
           "energy": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 3
           },
           "chainChance": {
             "type": "number",
