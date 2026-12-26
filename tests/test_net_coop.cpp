@@ -2819,7 +2819,7 @@ void registerNetCoopTests() {
     sts_test::registerTest("N18", "guest rejects lobby/battle commands in the wrong phase and stale revisions", &testN18_GuestCommandsRespectRoomPhaseAndRevision, "N");
     sts_test::registerTest("N19", "sequential duplicate guest actions commit once and reject the reused revision", &testN19_SequentialGuestActionsRejectDuplicateRevision, "N");
     sts_test::registerTest("N24", "guest accepts all supported enemy intent variants", &testN24_GuestAcceptsSupportedIntentVariants, "N");
-    sts_test::registerTest("N26", "guest rejects outcome events that contradict their snapshot", &testN26_GuestRejectsContradictoryOutcomeEvents, "N");
+    sts_test::registerTest("N26", "guest validates terminal outcome events and accepts explicit event-log gaps", &testN26_GuestRejectsContradictoryOutcomeEvents, "N");
     sts_test::registerTest("N25", "guest rejects unknown, negative, and duplicate unit statuses", &testN25_GuestRejectsInvalidUnitStatuses, "N");
     sts_test::registerTest("N23", "guest rejects malformed enemy intents and inconsistent battle states", &testN23_GuestRejectsMalformedIntentAndBattleState, "N");
     sts_test::registerTest("N21", "guest rejects unknown cards, duplicate instances, foreign relics, and another character's cards", &testN21_GuestRejectsInvalidSnapshotContent, "N");
