@@ -639,6 +639,10 @@ struct CoopSession::Impl {
             }
             const bool gap = r.pos < r.fields.size() && r.integer(0,1) != 0;
             r.done();
+            // A terminal snapshot must carry its matching outcome event unless
+            // the host explicitly reports an event-log gap. Without this check,
+            // an empty ordinary batch could silently skip victory/defeat UI.
+            require(gap || !pending->won.has_value() || outcomeEvents == 1);
             // A gap invalidates the retained event suffix. Never accept a
             // non-empty batch here: consumers must replace state from snapshot.
             require(!gap || batch.empty());
