@@ -2068,6 +2068,64 @@ void testN24_GuestAcceptsSupportedIntentVariants() {
 }
 
 // ===========================================================================
+// N29 (Guest rejects event IDs that do not match the event kind)
+// ===========================================================================
+void testN29_GuestRejectsInvalidEventActorsAndTargets() {
+    const std::vector<std::string> liveSnapshot{
+        "77", "1", "123", "1", "0", "-1",
+        "hayek", "0", u8"战士·哈耶克", "80", "80", "0", "0", "0",
+        "3", "10", "0", "0", "0", "1", "veteran_gloves",
+        "hayek", "1", u8"战士·哈耶克", "80", "80", "0", "0", "0",
+        "3", "10", "0", "0", "0", "1", "veteran_gloves",
+        "2", "Enemy", "31", "31", "0", "0", "0",
+        "0", "3", "1", "0", "0", ""
+    };
+    const std::vector<net::Message> malformed{
+        {net::Msg::EventList, {"77", "1", "1", "card", "2", "2", "1", "0", "strike"}},
+        {net::Msg::EventList, {"77", "1", "1", "turn", "0", "0", "0", "0", "turn"}},
+        {net::Msg::EventList, {"77", "1", "1", "poison", "0", "2", "1", "0", "poison"}}
+    };
+    for (const auto& eventList : malformed) {
+        auto catalog = sts::makeMock();
+        net::TcpServer fakeHost;
+        CHECK_TRUE(fakeHost.listen(0));
+        if (fakeHost.port() == 0) continue;
+        net::CoopSession guest(*catalog);
+        CHECK_EQ(guest.join("127.0.0.1", fakeHost.port()).code, sts::Error::Ok);
+        std::vector<net::Message> hostIncoming;
+        auto pump = [&]() { fakeHost.poll(hostIncoming); return guest.poll(); };
+        auto waitFor = [&](const std::function<bool()>& condition) {
+            for (int i = 0; i < 500 && !condition(); ++i) {
+                pump();
+                if (!condition()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return condition();
+        };
+        CHECK_TRUE(waitFor([&]() {
+            return std::any_of(hostIncoming.begin(), hostIncoming.end(),
+                [](const net::Message& m) { return m.type == net::Msg::Hello; });
+        }));
+        CHECK_TRUE(fakeHost.send({net::Msg::Room, {"hayek", "hayek", "0", "0"}}));
+        CHECK_TRUE(waitFor([&]() {
+            return guest.room().phase == net::RoomPhase::Lobby && guest.room().peerConnected;
+        }));
+        CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, liveSnapshot}));
+        CHECK_TRUE(fakeHost.send(eventList));
+        bool disconnected = false;
+        for (int i = 0; i < 500 && !disconnected; ++i) {
+            for (const auto& notice : pump())
+                disconnected = disconnected || notice.kind == net::Notice::Disconnected;
+            if (!disconnected) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK_TRUE(disconnected);
+        CHECK_EQ(guest.room().phase, net::RoomPhase::Offline);
+        CHECK_FALSE(guest.snapshot().has_value());
+        guest.leave();
+        fakeHost.close();
+    }
+}
+
+// ===========================================================================
 // N26 (Guest rejects outcome events that contradict their paired snapshot)
 // ===========================================================================
 void testN26_GuestRejectsContradictoryOutcomeEvents() {
@@ -2819,6 +2877,7 @@ void registerNetCoopTests() {
     sts_test::registerTest("N18", "guest rejects lobby/battle commands in the wrong phase and stale revisions", &testN18_GuestCommandsRespectRoomPhaseAndRevision, "N");
     sts_test::registerTest("N19", "sequential duplicate guest actions commit once and reject the reused revision", &testN19_SequentialGuestActionsRejectDuplicateRevision, "N");
     sts_test::registerTest("N24", "guest accepts all supported enemy intent variants", &testN24_GuestAcceptsSupportedIntentVariants, "N");
+    sts_test::registerTest("N29", "guest rejects event actor/target IDs inconsistent with event kind", &testN29_GuestRejectsInvalidEventActorsAndTargets, "N");
     sts_test::registerTest("N26", "guest validates terminal outcome events and accepts explicit event-log gaps", &testN26_GuestRejectsContradictoryOutcomeEvents, "N");
     sts_test::registerTest("N25", "guest rejects unknown, negative, and duplicate unit statuses", &testN25_GuestRejectsInvalidUnitStatuses, "N");
     sts_test::registerTest("N23", "guest rejects malformed enemy intents and inconsistent battle states", &testN23_GuestRejectsMalformedIntentAndBattleState, "N");
