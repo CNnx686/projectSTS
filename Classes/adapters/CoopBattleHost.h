@@ -56,10 +56,34 @@ private:
         return !value.empty() && value.size() <= maxWireBytes;
     }
     static bool validWireIntent(const ::CoreEnemyIntent& i) {
-        const bool signedStrength = i.kind == ::CoreIntentKind::Debuff && i.status == ::StatusType::Strength;
-        return i.damage >= 0 && i.damage <= wireCap && i.hits >= 0 && i.hits <= 100 &&
-               i.block >= 0 && i.block <= wireCap && i.shieldLoss >= 0 && i.shieldLoss <= wireCap &&
-               i.stacks >= (signedStrength ? -wireCap : 0) && i.stacks <= wireCap;
+        const bool signedStrength = i.kind == ::CoreIntentKind::Debuff &&
+            i.status == ::StatusType::Strength;
+        const int minStacks = signedStrength ? -wireCap : 0;
+        const auto validRange = [](int low, int high, int minimum) {
+            return (low == -1 && high == -1) ||
+                (low >= minimum && high >= low && high <= wireCap);
+        };
+        const bool validStatus = i.status == ::StatusType::Strength ||
+            i.status == ::StatusType::Weak || i.status == ::StatusType::Vulnerable ||
+            i.status == ::StatusType::Poison;
+        if (!validStatus || i.damage < 0 || i.damage > wireCap ||
+            i.hits < 0 || i.hits > 100 || i.block < 0 || i.block > wireCap ||
+            i.shieldLoss < 0 || i.shieldLoss > wireCap ||
+            i.stacks < minStacks || i.stacks > wireCap ||
+            i.strengthCap < 0 || i.strengthCap > wireCap)
+            return false;
+        if (!validRange(i.damageMin, i.damageMax, 0) ||
+            !validRange(i.blockMin, i.blockMax, 0) ||
+            !validRange(i.stacksMin, i.stacksMax, minStacks))
+            return false;
+        if (i.damageMin >= 0 && (i.damage < i.damageMin || i.damage > i.damageMax))
+            return false;
+        if (i.blockMin >= 0 && (i.block < i.blockMin || i.block > i.blockMax))
+            return false;
+        if ((i.stacksMin != -1 || i.stacksMax != -1) &&
+            (i.stacks < i.stacksMin || i.stacks > i.stacksMax))
+            return false;
+        return true;
     }
     // 显式遭遇仅在本次调用生效。两种来源共用下方的校验和提交步骤。
     Result beginBattleWithEncounter(const CoopBattleInput& in,
