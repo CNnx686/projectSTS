@@ -422,9 +422,17 @@ public:
     // 规则基准敌人；maxHp=0 采用默认生命，正数允许内容模块指定生命。
     bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false)
     {
-        if (phase_ != BattlePhase::NotStarted || kind == CoreEnemyKind::Generic ||
-            maxHp < 0 || maxHp > 1000000 ||
+        if (phase_ != BattlePhase::NotStarted || maxHp < 0 || maxHp > 1000000 ||
             (coopScale && getPlayerCount() != 2)) return false;
+        switch (kind) {
+        case CoreEnemyKind::RockBeast:
+        case CoreEnemyKind::SkeletonMage:
+        case CoreEnemyKind::Slime:
+        case CoreEnemyKind::Gatekeeper:
+            break;
+        default:
+            return false;
+        }
 
         EnemySlot slot;
         slot.kind = kind;
