@@ -122,6 +122,19 @@ static bool loadDualThresholdEnemy(const void*, CoreEnemyKind kind, EnemySlot& s
     slot.phaseTwoPattern = {phaseTwo};
     return true;
 }
+static void testOrdinaryBurrowAdvancesPattern() {
+    Battle b(11);
+    assert(b.addPlayer(500, {}));
+    CoreEnemyIntent burrow; burrow.kind = CoreIntentKind::Burrow; burrow.block = 3;
+    CoreEnemyIntent attack; attack.kind = CoreIntentKind::Attack; attack.damage = 2;
+    assert(b.addEnemy(std::make_unique<Combatant>(30), {burrow, attack}));
+    assert(b.startBattle());
+    assert(b.getEnemyIntent(0)->kind == CoreIntentKind::Burrow);
+    nextRound(b);
+    assert(b.getEnemy(0).getPersistentBlock() == 3);
+    assert(b.getEnemyIntent(0)->kind == CoreIntentKind::Attack);
+    std::cout << "Ordinary Burrow intent advances its configured pattern PASS\\n";
+}
 static void testSimultaneousSpecialThresholds() {
     auto& provider = ruleEnemyProvider();
     const RuleEnemyProvider previous = provider;
@@ -149,4 +162,4 @@ static void testSimultaneousSpecialThresholds() {
     provider = previous;
     std::cout << "Simultaneous stun/burrow thresholds queue and resolve exactly once PASS\n";
 }
-int main(){testSimultaneousSpecialThresholds();testBurrow();testRoar();testBoss();testSkeleton();testSlime();testKilledAndHooks();testSeed();std::cout<<"All special enemy tests passed!\n";}
+int main(){testOrdinaryBurrowAdvancesPattern();testSimultaneousSpecialThresholds();testBurrow();testRoar();testBoss();testSkeleton();testSlime();testKilledAndHooks();testSeed();std::cout<<"All special enemy tests passed!\n";}
