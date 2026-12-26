@@ -45,7 +45,8 @@ ui::Layout* face(BattleUI::PanelText& labels, const sts::Card& card, Size size, 
     std::string footer = selected ? u8"已选中" : reason;
     if (power) footer = footer.empty() ? u8"消耗" : u8"消耗 · " + footer;
     const float bottom = footer.empty() ? 11.f : 35.f;
-    labels.label(*view, card.text, 17.f, {x, (h - 68.f + bottom) / 2.f}, {inner, h - 68.f - bottom}, ink, true);
+    labels.label(*view, card.text, 17.f, {x, (h - 68.f + bottom) / 2.f}, {inner, h - 68.f - bottom},
+        ink, true, PanelText::Height::Refit);
     if (!footer.empty())
         labels.label(*view, footer, 16.f, {x, 21.f}, {inner, 22.f}, reason.empty() ? gold : Color4B(255, 168, 143, 255));
     return view;
