@@ -31,33 +31,31 @@ public:
             throw std::invalid_argument("Invalid instance range");
         }
 
-        // 设置随机种子
-        rng_.seed(seed);
+        // Build replacement state off to the side. Copying card definitions
+        // can allocate; preserve the current deck until preparation succeeds.
+        std::mt19937 candidateRng(seed);
+        std::vector<CardInstance> candidateDrawPile;
+        candidateDrawPile.reserve(initialDeck.size());
 
-        // 清空旧战斗数据
-        drawPile_.clear();
+        CardInstanceId nextInstance = firstInstance;
+        for (const Card& card : initialDeck)
+        {
+            CardInstance instance;
+            instance.instance = nextInstance;
+            instance.card = card;
+            candidateDrawPile.push_back(std::move(instance));
+            ++nextInstance;
+        }
+
+        std::shuffle(candidateDrawPile.begin(), candidateDrawPile.end(), candidateRng);
+
+        // Commit only after every potentially throwing preparation step.
+        drawPile_.swap(candidateDrawPile);
         hand_.clear();
         discardPile_.clear();
         exhaustPile_.clear();
         resolvingCard_.reset();
-
-        // 为每张卡牌分配实例编号
-        CardInstanceId nextInstance = firstInstance;
-
-        for (const Card& card : initialDeck)
-        {
-            CardInstance instance;
-
-            instance.instance = nextInstance;
-            instance.card = card;
-
-            drawPile_.push_back(instance);
-
-            ++nextInstance;
-        }
-
-        // 洗牌
-        shuffle();
+        rng_ = candidateRng;
     }
 
     // 洗牌
