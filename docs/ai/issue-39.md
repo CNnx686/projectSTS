@@ -1,6 +1,6 @@
 # #39 选角与战斗呈现 · AI 使用报告
 
-2026-12-26 · M3-W4 · CNnx686 · [Issue #39](https://github.com/CNnx686/projectSTS/issues/39) · [对应 PR](https://github.com/CNnx686/projectSTS/pulls?q=is%3Apr+head%3Afeat%2F39-battle-and-character-select) · [台账](usage-log/issue-39.md)
+2026-12-26 · M3-W4 · CNnx686 · [Issue #39](https://github.com/CNnx686/projectSTS/issues/39) · [PR #45](https://github.com/CNnx686/projectSTS/pull/45) · [台账](usage-log/issue-39.md)
 
 ## 实现范围
 
