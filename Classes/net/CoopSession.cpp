@@ -22,9 +22,6 @@ using std::to_string;
 constexpr int cap = 1000000;
 constexpr int firstEnemyId = 2;
 constexpr int maxEnemies = 4;
-bool signedStrength(const Intent& i) {
-    return i.kind == IntentKind::Debuff && i.status == "strength";
-}
 struct BadMessage {};
 
 struct Reader {
