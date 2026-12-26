@@ -1617,6 +1617,89 @@ void testN14_GuestRejectsInvalidSnapshotEventPairing() {
     }
 }
 
+
+// ===========================================================================
+// N15 (A completed battle can return to lobby and start a fresh battle on the same TCP pair)
+// ===========================================================================
+void testN15_RestartBattleAfterTerminalRoomTransition() {
+    CoopCatalog catalog;
+    sts::Character striker{"hayek", "Hayek", "Test", 80, 3,
+                            {"strike", "strike", "strike", "strike", "strike"}, {}};
+    catalog.setCharacters({striker});
+
+    CoopPair pair(&catalog);
+    CHECK_TRUE(pair.connectAndReady("hayek", "hayek"));
+
+    net::CoopEncounter encounter;
+    encounter.baseHp = 3; // Co-op scaling produces 6 HP; one Strike is lethal.
+    encounter.name = "Restart Sentinel";
+    encounter.pattern = {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}};
+
+    CHECK_EQ(pair.host.startBattle(1501u, encounter).code, sts::Error::Ok);
+    CHECK_TRUE(pair.syncSnapshots());
+    if (!pair.host.snapshot() || !pair.guest.snapshot()) return;
+    const std::uint64_t firstBattleId = pair.host.snapshot()->battleId;
+    CHECK_EQ(pair.host.snapshot()->revision, 1u);
+    CHECK_EQ(pair.guest.snapshot()->battleId, firstBattleId);
+
+    const auto firstStrike = pair.host.snapshot()->players[0].hand.front().instance;
+    CHECK_EQ(pair.host.playCard(firstBattleId, 1u, firstStrike, 2).code, sts::Error::Ok);
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        return pair.host.snapshot() && pair.guest.snapshot() &&
+               pair.host.snapshot()->won == std::optional<bool>(true) &&
+               pair.guest.snapshot()->won == std::optional<bool>(true) &&
+               pair.host.room().phase == net::RoomPhase::Lobby &&
+               pair.guest.room().phase == net::RoomPhase::Lobby;
+    }));
+    CHECK_TRUE(snapshotsEqual(*pair.host.snapshot(), *pair.guest.snapshot()));
+    CHECK_FALSE(pair.host.room().ready[0]);
+    CHECK_FALSE(pair.host.room().ready[1]);
+    CHECK_FALSE(pair.guest.room().ready[0]);
+    CHECK_FALSE(pair.guest.room().ready[1]);
+
+    // Re-arm both players only after both peers have consumed the terminal
+    // BattleEnd + Room transition from the first battle.
+    CHECK_EQ(pair.host.ready(true).code, sts::Error::Ok);
+    CHECK_EQ(pair.guest.ready(true).code, sts::Error::Ok);
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        return pair.host.room().phase == net::RoomPhase::Lobby &&
+               pair.guest.room().phase == net::RoomPhase::Lobby &&
+               pair.host.room().ready[0] && pair.host.room().ready[1] &&
+               pair.guest.room().ready[0] && pair.guest.room().ready[1];
+    }));
+
+    CHECK_EQ(pair.host.startBattle(1502u, encounter).code, sts::Error::Ok);
+    const auto secondHost = pair.host.snapshot();
+    CHECK_TRUE(secondHost.has_value());
+    if (!secondHost) return;
+    const std::uint64_t secondBattleId = secondHost->battleId;
+    CHECK_NE(secondBattleId, firstBattleId);
+    CHECK_TRUE(secondBattleId > firstBattleId);
+    CHECK_EQ(secondHost->revision, 1u);
+    CHECK_FALSE(secondHost->won.has_value());
+    CHECK_EQ(pair.host.room().phase, net::RoomPhase::Battle);
+
+    CHECK_TRUE(pair.pumpUntil([&]() {
+        return pair.guest.snapshot() &&
+               pair.guest.snapshot()->battleId == secondBattleId &&
+               pair.guest.snapshot()->revision == 1u &&
+               pair.guest.room().phase == net::RoomPhase::Battle;
+    }));
+    CHECK_TRUE(snapshotsEqual(*pair.host.snapshot(), *pair.guest.snapshot()));
+    CHECK_FALSE(pair.guest.snapshot()->won.has_value());
+    CHECK_EQ(pair.guest.snapshot()->activeSlot, 0);
+
+    auto sawSecondStart = [&](const std::vector<net::CoopNotice>& notices) {
+        for (const auto& notice : notices) {
+            if (notice.kind == net::Notice::Started && notice.battleId == secondBattleId &&
+                notice.revision == 1u) return true;
+        }
+        return false;
+    };
+    CHECK_TRUE(sawSecondStart(pair.hostNotices));
+    CHECK_TRUE(sawSecondStart(pair.guestNotices));
+}
+
 }  // namespace
 
 void registerNetCoopTests() {
@@ -1634,4 +1717,5 @@ void registerNetCoopTests() {
     sts_test::registerTest("N12", "clock exception during join rolls back connecting transport", &testN12_JoinClockExceptionRollsBack, "N");
     sts_test::registerTest("N13", "backwards injected clock closes session before unsigned elapsed-time underflow", &testN13_BackwardsClockClosesSession, "N");
     sts_test::registerTest("N14", "guest rejects unpaired/duplicate snapshot-event notifications and disconnects mid-pair safely", &testN14_GuestRejectsInvalidSnapshotEventPairing, "N");
+    sts_test::registerTest("N15", "completed battle returns to lobby and restarts cleanly on the same TCP pair", &testN15_RestartBattleAfterTerminalRoomTransition, "N");
 }

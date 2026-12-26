@@ -406,3 +406,11 @@ AI 生成或建议的代码不视为自动正确。项目负责人仍需审阅�
 - 验证异常序列触发 Disconnected 并回到 Offline；重复消息不得覆盖已提交的最后有效快照；配对中断线不得产生 Started 通知或公开半成品快照。
 - 本轮只增加协议回归测试，没有改变运行时协议行为；测试用于锁定 onGuest() 的 pending 门禁及 close() 清理路径。
 - **验证状态：**N14 已添加并注册，尚未在 Windows/MSVC 环境编译或运行；不能标记 PASS。需与 N8–N13 一并执行网络测试及 A/B/C/D 全量回归。
+
+
+## 2026-12-26：Host/Guest 终局回大厅后重开战斗回归
+
+- 新增网络测试 N15，使用真实 TCP loopback、同一对 CoopSession 和确定性单击杀遭遇，完整执行首局开始、终局、双方收到 BattleEnd/Room 并回到 Lobby、重新准备、第二局开始。
+- 检查首局结算后双方准备标志均清零；第二局使用新的递增 battleId、revision 从 1 重新开始、won 为空、activeSlot 正确，并且双方都收到属于第二局的 Started 通知。
+- 该用例针对同一 TCP 消息流中的 Snapshot/EventList/BattleEnd/Room 顺序，以及旧战斗终局状态不得污染下一局的生命周期边界。
+- **验证状态：**N15 已添加并注册，尚未在 Windows/MSVC 环境编译或运行；需与 N8–N14 一并复测，不标记 PASS。
