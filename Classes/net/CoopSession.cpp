@@ -611,7 +611,7 @@ struct CoopSession::Impl {
                 require(knownKind);
                 // Event IDs use the same stable namespace as snapshots:
                 // players 0..1, enemies 2..maxId, and -1 only for "no unit".
-                const bool validUnit = [&](int id) { return id >= 0 && id <= maxId; };
+                const auto validUnit = [&](int id) { return id >= 0 && id <= maxId; };
                 if (e.kind == "card" || e.kind == "chain" ||
                     e.kind == "relic" || e.kind == "power")
                     require(e.source >= 0 && e.source <= 1);
