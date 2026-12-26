@@ -177,16 +177,15 @@ struct BattlePlayer
     }
 
     // 获得额外能量
-    void gainEnergy(int amount)
+    int gainEnergy(int amount)
     {
-        if (amount <= 0)
-        {
-            return;
-        }
+        if (amount <= 0) return 0;
 
         // Keep player snapshots inside the same bounded numeric domain as the wire protocol.
+        const int before = energy_;
         const int room = 1000000 - energy_;
         if (room > 0) energy_ += (std::min)(amount, room);
+        return energy_ - before;
     }
 
     // 判断是否有足够的能量
@@ -1412,10 +1411,11 @@ private:
             emit(CoreEventKind::System, unitId(player.unit), -1, drawn, -1, -1, "抽牌");
             return;
         }
-        case EffectKind::GainEnergy:
-            player.gainEnergy(effect.value);
-            emit(CoreEventKind::System, unitId(player.unit), -1, effect.value, -1, -1, "获得能量");
+        case EffectKind::GainEnergy: {
+            const int gained = player.gainEnergy(effect.value);
+            emit(CoreEventKind::System, unitId(player.unit), -1, gained, -1, -1, "获得能量");
             return;
+        }
         case EffectKind::AddPower:
             player.powers.push_back(makePower(effect.powerId, effect.value));
             emit(CoreEventKind::PowerTriggered, unitId(player.unit), unitId(player.unit), effect.value, -1, -1, "获得能力", effect.powerId);
@@ -1588,8 +1588,8 @@ inline void StarPoker::onTurnStart(Battle& battle, BattlePlayer& owner)
     if (!owner.unit.isAlive()) return;
     std::uniform_int_distribution<int> roll(0, 2);
     int bonus = roll(battle.relicRng_);
-    owner.gainEnergy(bonus);
-    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(owner.unit), bonus, -1, -1, "星空扑克牌触发", id());
+    const int gained = owner.gainEnergy(bonus);
+    battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit), battle.unitId(owner.unit), gained, -1, -1, "星空扑克牌触发", id());
 }
 inline void VenomRelic::onCardPlayed(Battle& battle, BattlePlayer& owner,
                                     const Card& card, int targetIndex)
@@ -1657,9 +1657,9 @@ inline void DataRelic::onTurnStart(Battle& battle, BattlePlayer& owner)
         definition_.effect != RelicEffectKind::RandomEnergy || !owner.unit.isAlive()) return;
     std::uniform_int_distribution<int> roll(definition_.min, definition_.max);
     const int bonus = roll(battle.relicRng_);
-    owner.gainEnergy(bonus);
+    const int gained = owner.gainEnergy(bonus);
     battle.emit(CoreEventKind::RelicTriggered, battle.unitId(owner.unit),
-        battle.unitId(owner.unit), bonus, -1, -1, definition_.name + "触发", id());
+        battle.unitId(owner.unit), gained, -1, -1, definition_.name + "触发", id());
 }
 inline void DataRelic::onTurnEnd(Battle& battle, BattlePlayer& owner)
 {
