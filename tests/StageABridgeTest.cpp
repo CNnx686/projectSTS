@@ -135,6 +135,9 @@ struct Pair {
 
     Pair(const GameData& data, const char* p0, const char* p1)
         : host(data), guest(data) {
+        connect(p0, p1);
+    }
+    void connect(const char* p0, const char* p1) {
         ok(host.host(0));
         ok(guest.join("127.0.0.1", host.room().port));
         until([&]{ pump(); return guest.room().peerConnected; });
@@ -238,8 +241,43 @@ void contentFromJson() {
     const auto notice = pair.sync(1);
     assert(notice.snapshot->enemy.name == "same");
     assert(notice.snapshot->enemyContentId(notice.battleId, 2) == "skeleton_mage");
-    fs::remove_all(root);
     std::cout << "PASS ID1 renamed same-name JSON, solo, host, guest, abandoned and replaced battles\n";
+
+    // Ranged catalog enemies enter the adapter with maxHp=0. Only the resolved
+    // and scaled values tell whether this roll is representable on the wire.
+    for (int low : {555554, 555556}) {
+        auto ranged = json;
+        for (const auto& change : {std::make_pair("\"maxHp\": 17", low),
+                                   std::make_pair("\"maxHpMax\": 18", low + 1)}) {
+            const std::string key = change.first;
+            const auto pos = ranged.find(key);
+            assert(pos != std::string::npos);
+            ranged.replace(pos + key.size() - 2, 2, std::to_string(change.second));
+        }
+        std::ofstream(file, std::ios::binary) << ranged;
+        BattleGameData rules(makeContentSource(root.u8string()));
+        Pair edge(rules, "hayek", "lainly");
+        auto result = edge.host.startBattle(0);
+        if (low == 555554) {
+            ok(result);
+            const auto& initial = *edge.sync(1).snapshot;
+            assert(initial.enemies.size() == 2);
+            for (const auto& u : initial.enemies)
+                assert(u.maxHp == 999998 || u.maxHp == 999999);
+        } else {
+            assert(result.code == Error::BadResult);
+            until([&]{ edge.pump(); return edge.guest.room().phase == RoomPhase::Offline; });
+            assert(edge.host.room().phase == RoomPhase::Offline);
+            assert(!edge.guest.snapshot() && !edge.host.snapshot());
+            assert(edge.local.empty() && edge.remote.empty());
+            edge.connect("hayek", "lainly");
+            ok(edge.host.startBattle(1));
+            const auto& first = edge.sync(1);
+            assert(!first.gap && !first.events.empty() && first.snapshot->enemy.name == "same");
+        }
+    }
+    fs::remove_all(root);
+    std::cout << "PASS wire bounds: rolled HP 999998..999999 accepted, 1000001..1000003 refused, restart rev1\n";
 }
 
 class CustomSource final : public BattleContentSource {
@@ -284,6 +322,47 @@ void contentOnWire() {
     assert(n.snapshot->enemyContentId(n.battleId, 2).empty());
     assert(fixed.host.enemyContentId(n.battleId, 2).empty());
     std::cout << "PASS ID2 custom IDs, 4 enemies, mixed missing keys, byte limits, fixed encounter\n";
+}
+
+void publicationLimits() {
+    auto data = makeBattleGameData();
+    for (int extra : {0, 1}) {
+        Pair pair(*data, "hayek", "lainly");
+        CoopEncounter fixed;
+        fixed.pattern = {{IntentKind::Burrow, 0, 1, 500000, 0, {}},
+                         {IntentKind::Burrow, 0, 1, 500000 + extra, 0, {}}};
+        ok(pair.host.startBattle(0, fixed));
+        const auto id = pair.sync(1).battleId;
+        for (int i = 0; i < 3; ++i) pair.end();
+        assert(pair.guest.snapshot()->enemy.persistentBlock == 500000);
+        if (!extra) {
+            const auto& fifth = pair.end();
+            assert(fifth.revision == 5 && fifth.snapshot->enemy.persistentBlock == 1000000);
+            assert(pair.host.snapshot()->enemy.persistentBlock == 1000000);
+            continue;
+        }
+        ok(pair.guest.endTurn(id, 4));
+        until([&] {
+            pair.pump();
+            return pair.host.room().phase == RoomPhase::Offline &&
+                   pair.guest.room().phase == RoomPhase::Offline;
+        });
+        for (auto* peer : {&pair.host, &pair.guest}) {
+            assert(peer->snapshot()->battleId == id && peer->snapshot()->revision == 4);
+            assert(peer->snapshot()->enemy.persistentBlock == 500000);
+            assert(peer->endTurn(id, 4).code != Error::Ok);
+        }
+        assert(pair.local.size() == 4 && pair.remote.size() == 4);
+        // Reuse these exact session objects. A stale active battle or event
+        // cursor would prevent a fresh complete start after the failed action.
+        pair.connect("hayek", "lainly");
+        ok(pair.host.startBattle(0, fixed));
+        const auto& restart = pair.sync(1);
+        assert(restart.battleId != id && !restart.gap && !restart.events.empty());
+        assert(restart.events.size() == pair.remote.front().events.size());
+        assert(pair.end().revision == 2);
+    }
+    std::cout << "PASS wire bounds: shield 1000000 commits, 1000001 retains both rev4, restart rev1+2\n";
 }
 
 void ruleAndDisconnect() {
@@ -538,6 +617,7 @@ int main() {
     contentFromJson();
     contentOnWire();
     emptyGap(true);
+    publicationLimits();
     assert(slot() == saved);
     fs::current_path(previous);
     fs::remove(tmp / "save_slot1.json");

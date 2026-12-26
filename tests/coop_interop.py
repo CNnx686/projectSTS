@@ -1,8 +1,10 @@
 """Build two independent CoopSession versions and exercise their actual TCP readers."""
 import argparse
 import io
+import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import struct
 import subprocess
@@ -33,10 +35,12 @@ def build(tree, out, legacy, compiler, sdk):
     return exe
 
 
-def run_pair(host, guest, seed):
-    print(f"{host.parent.name} host / {guest.parent.name} guest, seed={seed}", flush=True)
+def run_pair(host, guest, seed, scenario=None):
+    print(f"{host.parent.name} host / {guest.parent.name} guest, seed={seed}, {scenario or 'normal'}", flush=True)
     mode = "ids" if host.parent.name == "new" else "legacy"
     guest_mode = "legacy" if guest.parent.name == "old" else ("ids" if mode == "ids" else "empty")
+    if scenario:
+        mode = guest_mode = scenario
     with subprocess.Popen([host, "host", mode, str(seed)], stdout=subprocess.PIPE, text=True) as p:
         try:
             port = int(p.stdout.readline())
@@ -49,6 +53,30 @@ def run_pair(host, guest, seed):
                 p.kill()
 
 
+def boundaries(host, guests):
+    with tempfile.TemporaryDirectory(prefix="sts-bounds-") as tmp:
+        root = Path(tmp)
+        for path in (ROOT / "Resources").glob("*.json"):
+            shutil.copyfile(path, root / path.name)
+        file = root / "enemies.json"
+        catalog = json.loads(file.read_text(encoding="utf-8"))
+        previous = os.environ.get("PROJECTSTS_CONTENT_DIR")
+        try:
+            os.environ["PROJECTSTS_CONTENT_DIR"] = tmp
+            for guest in guests:
+                for mode in ("shield-limit", "shield-over"):
+                    run_pair(host, guest, 0, mode)
+                for low, mode in ((555554, "hp-limit"), (555556, "hp-over")):
+                    catalog["enemies"][0].update(maxHp=low, maxHpMax=low + 1)
+                    file.write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
+                    run_pair(host, guest, 0, mode)
+        finally:
+            if previous is None:
+                os.environ.pop("PROJECTSTS_CONTENT_DIR", None)
+            else:
+                os.environ["PROJECTSTS_CONTENT_DIR"] = previous
+
+
 # Independent framing, without production pack/unpack. A legacy one-enemy
 # snapshot has no count suffix. An extra field must not silently disappear.
 def frame(kind, fields):
@@ -59,7 +87,7 @@ def frame(kind, fields):
     return struct.pack("!I", len(body)) + body
 
 
-def rejected(guest, suffix):
+def rejected(guest, suffix, events=None):
     with socket.socket() as server:
         server.bind(("127.0.0.1", 0))
         server.listen()
@@ -79,7 +107,7 @@ def rejected(guest, suffix):
                         fields.extend(["hayek", slot, "P", 80, 80, 0, 0, 0, 3, 0, 0, 0, 0, 0])
                     fields.extend([2, "E", 31, 31, 0, 0, 0, 0, 3, 2, 0, 0, ""])
                     conn.sendall(frame(12, ["hayek", "hayek", 1, 1]) +
-                                 frame(3, fields + suffix) + frame(8, [99, 1, 0]))
+                                 frame(3, fields + suffix) + frame(8, events or [99, 1, 0]))
                     if p.wait(timeout=15):
                         raise RuntimeError("invalid frame accepted")
             finally:
@@ -108,7 +136,12 @@ def main():
         rejected(a, [tag, "slime"])
         for tail in ([tag], [tag, "x" * 257], [tag, "slime", "extra"], ["unknown"]):
             rejected(b, tail)
-        print("PASS 8 pairs, 5 malformed/unsupported extensions", flush=True)
+        # Valid snapshot, unrepresentable paired event. Neither may be published.
+        rejected(b, [], [99, 1, 1, "block", 0, 0, 1000001, 0, ""])
+        rejected(b, [], [99, 1, 1, "damage", 2, 0, 1, 2000001, ""])
+        print("PASS 8 pairs, 5 malformed/unsupported extensions, 2 invalid event lists", flush=True)
+        boundaries(b, (a, b))
+        print("PASS 8 numeric boundary pairs", flush=True)
 
 
 if __name__ == "__main__":

@@ -154,6 +154,30 @@ CoopSnapshot unpack(Reader& r) {
     s.enemy = s.enemies.front();
     return s;
 }
+
+struct EventList {
+    std::vector<CoopEvent> events;
+    bool gap = false;
+};
+
+// The host preflights exactly the bytes the guest will parse. Keep field
+// limits and revision pairing in one implementation for both directions.
+EventList unpackEvents(Reader& r, const CoopSnapshot& state, bool start,
+                       const std::optional<CoopSnapshot>& previous) {
+    require(r.id() == state.battleId && r.id() == state.revision);
+    EventList batch;
+    const int maxId = state.enemies.back().id;
+    for (int n=r.integer(0,256); n>0; --n) {
+        CoopEvent e{r.str(),r.integer(-1,maxId),r.integer(-1,maxId),
+                    r.integer(-cap,cap),r.integer(0,2*cap),r.str(true)};
+        require(e.amount >= 0 || (e.kind == "debuff" && e.detail == "strength"));
+        batch.events.push_back(std::move(e));
+    }
+    batch.gap = r.pos < r.fields.size() && r.integer(0,1) != 0;
+    r.done();
+    require(start || batch.gap || (previous && state.revision == previous->revision + 1));
+    return batch;
+}
 // The session borrows the lobby catalog for its entire lifetime. Keep custom
 // rosters (including fixed-encounter test decks), but never infer effects from text.
 class RoomContent final : public BattleContentSource {
@@ -286,9 +310,23 @@ struct CoopSession::Impl {
         // even when no retained events remain.
         if (core.gap) events.push_back("1");
 
+        auto state = pack(s, peerReadsContentIds);
+        try {
+            // Check the resolved HP, post-action totals and every paired event
+            // before queuing either frame, even for an unextended legacy peer.
+            Reader snapshotReader{state}, eventReader{events};
+            const auto decoded = unpack(snapshotReader);
+            unpackEvents(eventReader, decoded, start, published);
+        } catch (const BadMessage&) {
+            // The core may already have consumed an action. Abandon it and
+            // retain the last complete publication/cursor; never resume it.
+            lost(Notice::Disconnected, "Battle batch exceeds protocol limits");
+            return fail(Error::BadResult, "Battle batch exceeds protocol limits");
+        }
+
         // send() only queues. The single-threaded transport cannot pump between
         // these calls. On any failure send() closes it and discards the queue.
-        if (!send(start ? Msg::StartBattle : Msg::Snapshot, pack(s, peerReadsContentIds)) ||
+        if (!send(start ? Msg::StartBattle : Msg::Snapshot, std::move(state)) ||
             !send(Msg::EventList, std::move(events)))
             return fail(Error::BadResult, "Connection closed");
         const bool finished = s.won.has_value();
@@ -398,20 +436,10 @@ struct CoopSession::Impl {
             pending = std::move(next); pendingStart = start; return;
         }
         if (type == Msg::EventList) {
-            require(pending && r.id() == pending->battleId && r.id() == pending->revision);
-            std::vector<CoopEvent> batch;
-            const int maxId = pending->enemies.back().id;
-            for (int n=r.integer(0,256); n>0; --n) {
-                CoopEvent e{r.str(),r.integer(-1,maxId),r.integer(-1,maxId),
-                            r.integer(-cap,cap),r.integer(0,2*cap),r.str(true)};
-                require(e.amount >= 0 || (e.kind == "debuff" && e.detail == "strength"));
-                batch.push_back(std::move(e));
-            }
-            const bool gap = r.pos < r.fields.size() && r.integer(0,1) != 0;
-            r.done();
-            require(pendingStart || gap || pending->revision == published->revision + 1);
+            require(pending.has_value());
+            auto batch = unpackEvents(r, *pending, pendingStart, published);
             room.phase = RoomPhase::Battle;
-            commit(std::move(*pending), pendingStart, std::move(batch), gap);
+            commit(std::move(*pending), pendingStart, std::move(batch.events), batch.gap);
             pending.reset();
             return;
         }
