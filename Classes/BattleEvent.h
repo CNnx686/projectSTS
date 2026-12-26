@@ -38,7 +38,9 @@ public:
     }
     const std::deque<CoreBattleEvent>& entries() const { return events_; }
     std::uint64_t lastSequence() const { return lastSequence_; }
-    bool exhausted() const { return exhausted_; }
+    bool exhausted() const {
+        return exhausted_ || lastSequence_ == (std::numeric_limits<std::uint64_t>::max)();
+    }
     bool hasGapSince(std::uint64_t cursor) const {
         if (cursor > lastSequence_) return true;
         if (events_.empty()) return cursor < lastSequence_;
