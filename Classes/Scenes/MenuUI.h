@@ -4,10 +4,45 @@
 #include "ui/CocosGUI.h"
 
 #include <exception>
+#include <functional>
+#include <memory>
 
 namespace MenuUI {
 
+#if CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
+inline constexpr auto font = "sans-serif";
+
+// 抬手后 Cocos 仍会派发 click。长按只预览，抬手和取消均不执行操作。
+inline void holdToInspect(cocos2d::ui::Widget* button, std::function<void(bool)> inspect,
+                          std::function<void()> activate) {
+    using Touch = cocos2d::ui::Widget::TouchEventType;
+    auto held = std::make_shared<bool>(false);
+    button->addTouchEventListener([button, held, inspect](cocos2d::Ref*, Touch phase) {
+        constexpr auto key = "cardOrRoutePreview";
+        if (phase == Touch::BEGAN) {
+            *held = false;
+            button->scheduleOnce(
+                [button, held, inspect](float) {
+                    if (button->isHighlighted()) {
+                        *held = true;
+                        inspect(true);
+                    }
+                },
+                .38f, key);
+        } else if (phase == Touch::CANCELED || phase == Touch::ENDED) {
+            button->unschedule(key);
+            if (*held)
+                inspect(false);
+        }
+    });
+    button->addClickEventListener([held, activate](cocos2d::Ref*) {
+        if (!*held)
+            activate();
+    });
+}
+#else
 inline constexpr auto font = "Microsoft YaHei UI";
+#endif
 
 inline cocos2d::Vec2 center() {
     const auto director = cocos2d::Director::getInstance();

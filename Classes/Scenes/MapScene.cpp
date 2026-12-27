@@ -12,6 +12,11 @@
 using namespace cocos2d;
 
 namespace {
+#if CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
+constexpr auto mapHint = u8"长按预览路线，轻点前往";
+#else
+constexpr auto mapHint = u8"悬停节点查看详情";
+#endif
 
 Vec2 mapPosition(const sts::Node& node, const Vec2& center) {
     const bool middle = node.kind == sts::NodeKind::Start || node.kind == sts::NodeKind::Boss;
@@ -146,7 +151,7 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string messa
          side + Vec2(0, -77));
     text(*this, u8"牌组   " + std::to_string(run.deck().size()) + u8" 张", 20, side + Vec2(0, -142));
     rule(*this, side + Vec2(0, -179), 99);
-    auto detail = text(*this, u8"悬停节点查看详情", 19, side + Vec2(0, -222), teal);
+    auto detail = text(*this, mapHint, 19, side + Vec2(0, -222), teal);
     constrain(detail, 262, 60);
     auto owner = std::make_shared<int>(-1);
     text(*this, u8"当前位置", 19, center + Vec2(-155, 313), gold);
@@ -222,7 +227,7 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string messa
         auto focus = pen(*button, mid);
         bevel(*focus, {144, 56}, {1, .75f, .4f, .1f}, Color4F(gold), 18);
         focus->setVisible(false);
-        hover(button, focus, [this, detail, owner, preview, center, id = node.id, p](bool enter) {
+        auto inspect = [this, detail, owner, preview, center, id = node.id, p](bool enter) {
             if (overlay_ || opening_)
                 return;
             if (!enter && *owner != id)
@@ -231,12 +236,23 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string messa
             preview->clear();
             const auto& route = session_->run.map();
             const auto& here = route.at(id);
-            detail->setString(enter ? describe(here.kind) : u8"悬停节点查看详情");
+            detail->setString(enter ? describe(here.kind) : mapHint);
             if (enter)
                 for (int next : here.next)
                     preview->drawSegment(p, mapPosition(route.at(next), center), 2.5f, Color4F(gold));
-        });
+        };
+#if CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
+        MenuUI::holdToInspect(
+            button,
+            [focus, inspect](bool active) {
+                focus->setVisible(active);
+                inspect(active);
+            },
+            [this, id = node.id] { selectNode(id); });
+#else
+        hover(button, focus, inspect);
         button->addClickEventListener([this, id = node.id](Ref*) { selectNode(id); });
+#endif
         nodeButtons_.push_back(button);
     }
 

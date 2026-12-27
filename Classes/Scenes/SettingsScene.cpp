@@ -83,6 +83,9 @@ void SettingsScene::refreshWindowMode() {
     const auto view = static_cast<GLViewImpl*>(Director::getInstance()->getOpenGLView());
     modeButton_->setEnabled(view != nullptr);
     modeButton_->setTitleText(view && view->isFullscreen() ? u8"全屏 · 切回窗口" : u8"窗口 · 切换全屏");
+#elif CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
+    modeButton_->setTitleText(u8"横屏 · 自动适配");
+    modeButton_->setEnabled(false);
 #else
     modeButton_->setTitleText(u8"此平台不支持切换全屏");
     modeButton_->setEnabled(false);

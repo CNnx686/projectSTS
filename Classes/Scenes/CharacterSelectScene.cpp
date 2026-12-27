@@ -150,9 +150,13 @@ bool CharacterSelectScene::init() {
     }
 
     BattleUI::plate(*this, {553.f, 70.f}, {674.f, 60.f});
+#if CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
+    constexpr auto hint = u8"轻点角色，确认开局。战斗中长按手牌可查看详情。";
+#else
+    constexpr auto hint = u8"点击角色或按左右键选择，按回车确认。";
+#endif
     feedback_ =
-        panelLabel(*this, roster.empty() ? u8"暂无可选角色。" : u8"点击角色或按左右键选择，按回车确认。",
-                   19.f, {553.f, 70.f}, {660.f, 55.f});
+        panelLabel(*this, roster.empty() ? u8"暂无可选角色。" : hint, 19.f, {553.f, 70.f}, {660.f, 55.f});
     start_ = MenuUI::addButton(*this, u8"确认开局", {1080.f, 70.f});
     start_->setContentSize({352.f, 60.f});
     start_->setEnabled(false);

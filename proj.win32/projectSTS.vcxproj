@@ -187,6 +187,7 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClInclude Include="..\Classes\Scenes\LobbyScene.h" />
     <ClInclude Include="..\Classes\net\CoopSession.h" />
     <ClInclude Include="..\Classes\net\NetProtocol.h" />
+    <ClInclude Include="..\Classes\net\SocketPlatform.h" />
     <ClInclude Include="..\Classes\net\TcpClient.h" />
     <ClInclude Include="..\Classes\net\TcpServer.h" />
     <ClInclude Include="..\Classes\Scenes\ResultScene.h" />

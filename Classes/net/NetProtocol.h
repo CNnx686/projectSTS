@@ -48,11 +48,17 @@ protected:
     Link pump();
 
     Link receive(std::vector<Message>&);
+#ifdef _WIN32
     std::uintptr_t handle_;
+#else
+    int handle_;
+#endif
     Link state_ = Link::Closed;
 
 private:
+#ifdef _WIN32
     bool winsockReady_;
+#endif
     std::string input_;
     std::deque<std::string> output_;
     std::size_t writeOffset_ = 0;
