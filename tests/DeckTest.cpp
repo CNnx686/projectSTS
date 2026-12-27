@@ -132,6 +132,50 @@ void testT16()
     std::cout << "Deck UINT64_MAX instance boundary PASS\\n";
 }
 
+// T17：跨抽牌、结算、弃牌、消耗和重洗检查实例守恒
+void testT17()
+{
+    Deck deck;
+    Card attack; attack.id = "conservation-attack"; attack.type = CardType::Attack;
+    Card skill; skill.id = "conservation-skill"; skill.type = CardType::Skill;
+    Card power; power.id = "conservation-power"; power.type = CardType::Power;
+    deck.initialize({attack, skill, power}, 2026, 900);
+    assert(deck.getTotalCardCount() == 3);
+
+    assert(deck.draw());
+    assert(deck.getTotalCardCount() == 3);
+    assert(deck.beginPlay(0));
+    assert(deck.isResolving());
+    assert(deck.getTotalCardCount() == 3);
+    assert(deck.finishPlay());
+    assert(!deck.isResolving());
+    assert(deck.getTotalCardCount() == 3);
+
+    deck.discardHand();
+    assert(deck.getTotalCardCount() == 3);
+    assert(deck.getDiscardPileCount() == 1);
+
+    // Draw through the remaining cards, including the reshuffle boundary.
+    assert(deck.drawCards(3) == 3);
+    assert(deck.getTotalCardCount() == 3);
+    deck.discardHand();
+    assert(deck.getTotalCardCount() == 3);
+
+    // A Power moves to exhaust, but must not disappear from the total.
+    bool foundPower = false;
+    for (int i = 0; i < deck.getHandCount(); ++i) {
+        if (deck.getHand()[i].card.type == CardType::Power) {
+            foundPower = true;
+            assert(deck.movePlayedCard(i));
+            break;
+        }
+    }
+    assert(foundPower);
+    assert(deck.getExhaustPileCount() == 1);
+    assert(deck.getTotalCardCount() == 3);
+    std::cout << "Deck card-instance conservation across all zones PASS\\n";
+}
+
 // T15：能力牌进入消耗堆
 void testT15()
 {
@@ -173,6 +217,7 @@ int main()
 
     testT14();
     testT16();
+    testT17();
 
     testT15();
     std::cout << "T15 Deck-only PASS\n";
