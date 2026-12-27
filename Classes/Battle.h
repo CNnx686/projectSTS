@@ -403,17 +403,26 @@ public:
         return true;
     }
 
-    // 只能在开战前装备遗物，同一玩家不得重复持有同一遗物。
+    // 只能在开战前装备遗物；同一玩家不得重复持有同一遗物。
     bool addRelic(int playerIndex, const std::string& id)
     {
         if (phase_ != BattlePhase::NotStarted || startupHooksRunning_ ||
             playerIndex < 0 || playerIndex >= getPlayerCount()) return false;
+        return addRelic(playerIndex, makeRelic(id));
+    }
+
+    // 支持内容工厂以外的自定义遗物；仍统一执行容量、ID及重复校验。
+    bool addRelic(int playerIndex, std::unique_ptr<Relic> candidate)
+    {
+        if (phase_ != BattlePhase::NotStarted || startupHooksRunning_ ||
+            playerIndex < 0 || playerIndex >= getPlayerCount() || !candidate)
+            return false;
+        const std::string candidateId = candidate->id();
+        if (candidateId.empty() || candidateId.size() > 64) return false;
         auto& relics = players_[playerIndex].relics;
         if (relics.size() >= 16) return false;
-        auto candidate = makeRelic(id);
-        if (!candidate) return false;
         for (const auto& relic : relics)
-            if (relic->id() == candidate->id()) return false;
+            if (relic && relic->id() == candidateId) return false;
         relics.push_back(std::move(candidate));
         return true;
     }
