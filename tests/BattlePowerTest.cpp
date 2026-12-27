@@ -42,6 +42,22 @@ private:
         assert(false && "hook owner must belong to battle");
     }
 };
+
+class VectorGrowingRelic final : public Relic {
+public:
+    std::string id() const override { return "vector-growth-relic-test"; }
+    void onBattleStart(Battle&, BattlePlayer& owner) override {
+        owner.relics.push_back(std::make_unique<PassiveRelic>());
+    }
+    void onCardPlayed(Battle&, BattlePlayer& owner, const Card&, int) override {
+        owner.relics.push_back(std::make_unique<PassiveRelic>());
+    }
+private:
+    class PassiveRelic final : public Relic {
+    public:
+        std::string id() const override { return "vector-growth-passive-test"; }
+    };
+};
 int main() {
     {
         Battle b(42); assert(b.addPlayer(80,{powerCard("metallicize",3),guardCard()}));
@@ -100,6 +116,18 @@ int main() {
         play(b,0,"guard");
         assert(b.getPlayer(0).powers.size()==3);
         std::cout<<"Power hook vector-growth safety PASS\\n";
+    }
+    {
+        // Relic virtual hooks can also grow the owner's relic vector.
+        Battle b(43);
+        assert(b.addPlayer(80,{guardCard()}));
+        assert(b.addEnemy(std::make_unique<Combatant>(40)));
+        b.getPlayer(0).relics.push_back(std::make_unique<VectorGrowingRelic>());
+        assert(b.startBattle());
+        assert(b.getPlayer(0).relics.size()==2);
+        play(b,0,"guard");
+        assert(b.getPlayer(0).relics.size()==3);
+        std::cout<<"Relic hook vector-growth safety PASS\\n";
     }
     std::cout<<"All Battle power tests passed!\n";
 }
