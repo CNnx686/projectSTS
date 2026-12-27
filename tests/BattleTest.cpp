@@ -2,6 +2,7 @@
 #include <cassert>
 #include <iostream>
 #include <set>
+#include <limits>
 
 void testInitialization()
 {
@@ -207,6 +208,14 @@ void testEnemyTarget()
 
 void testGlobalInstanceIds()
 {
+    const CardInstanceId maxId =
+        (std::numeric_limits<CardInstanceId>::max)();
+    assert(Battle::canAllocateInstanceRange(maxId, 1));
+    assert(!Battle::canAllocateInstanceRange(maxId, 2));
+    assert(Battle::canAllocateInstanceRange(maxId - 1, 2));
+    assert(!Battle::canAllocateInstanceRange(0, 0));
+    assert(Battle::canAllocateInstanceRange(1, 0));
+
     Battle battle(42);
     assert(battle.addPlayer(80, std::vector<Card>(10, makeBlockCard(1))));
     assert(battle.addPlayer(65, std::vector<Card>(9, makeBlockCard(1))));
