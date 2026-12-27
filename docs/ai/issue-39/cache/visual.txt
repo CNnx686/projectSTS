@@ -1,0 +1,306 @@
+ca8799a9dc3135d40c1e1124a5efd473b040c3a6 Debug
+Responsive GLFW 1280 x 720 private desktop, posted close
+FINISHED PASS
+projectSTS.exe SHA-256 384f99fc16158dfcb16ec38e61e4134f54f3bf366f5d39aa16c6916f95d1eb0f
+
+ lifecycle
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CAP solo1 size=1280x720 draws=88 vertices=1274
+ENTER solo1 tex=5 refs=2 w=1280 h=720
+CAP dual1 size=1280x720 draws=97 vertices=1438
+ENTER dual1 tex=6 refs=2 w=1280 h=720
+PASS different seating, previous retained
+CAP solo2 size=1280x720 draws=87 vertices=1268
+ENTER solo2 tex=5 refs=2 w=1280 h=720
+PASS same solo
+CAP dual2 size=1280x720 draws=96 vertices=1432
+ENTER dual2 tex=6 refs=2 w=1280 h=720
+PASS same dual
+PASS purge releases inactive and preserves active texture
+CAP resumed size=1280x720 draws=96 vertices=1432
+PASS resume after purge does not reprocess
+PASS last scene gone, evicted texture freed
+CAP solo3 size=1280x720 draws=88 vertices=1274
+ENTER solo3 tex=68 refs=2 w=1280 h=720
+PASS rebuild on demand
+PASS no save
+FINISHED PASS
+
+ twins
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CAP first size=640x640 draws=97 vertices=1438
+CACHE uniform=0 cached=1 tex=5 refs=2 GLerr=0
+PASS material assigned as expected
+PASS breathing
+CAP ready size=640x640 draws=96 vertices=1432
+PASS actor 0 hayek texture
+PASS actor 1 hayek texture
+PASS actor 2 skeleton_mage texture
+PASS black bars inert
+PASS raised hand remains below stage
+PASS actor 0 hayek texture
+PASS actor 1 hayek texture
+PASS actor 2 skeleton_mage texture
+FLASH 0 0
+FLASH 3 219
+PASS log input during lunge
+FLASH 9 73
+FLASH 12 -1
+FLASH count=1 peak=219
+PASS flash lifecycle
+PASS motion returned
+PASS no replay
+PASS one action
+PASS TCP peer
+PASS down observer
+PASS observer inert
+PASS revival once
+PASS duplicate ignored
+PASS revive expired
+PASS empty gap before no flash
+FLASH confirmed 219
+PASS success after same-cycle gap
+PASS duplicate cannot restart
+PASS empty gap while active no flash
+PASS gap clears fx and log
+PASS stale revision no flash
+PASS mismatched snapshot no flash
+PASS rejected action no flash
+PASS rejection visible
+PASS chain alone no flash
+PASS historical cards in gap no flash
+PASS no save
+FINISHED PASS
+Fresh & archived frames twins 20 exact 20
+
+ rock
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CAP first size=800x600 draws=88 vertices=1274
+CACHE uniform=0 cached=1 tex=5 refs=2 GLerr=0
+PASS material assigned as expected
+PASS breathing
+CAP ready size=800x600 draws=87 vertices=1268
+PASS actor 0 lainly texture
+PASS actor 1 rock_beast texture
+PASS black bars inert
+PASS raised hand remains below stage
+PASS actor 0 lainly texture
+PASS actor 1 rock_beast texture
+FLASH 0 0
+FLASH 3 219
+PASS log input during lunge
+FLASH 9 73
+FLASH 12 -1
+FLASH count=1 peak=219
+PASS flash lifecycle
+PASS motion returned
+PASS no replay
+PASS one action
+PASS no save
+FINISHED PASS
+Fresh & archived frames rock 13 exact 13
+
+ four
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CAP first size=1280x720 draws=125 vertices=1832
+CACHE uniform=0 cached=1 tex=5 refs=2 GLerr=0
+PASS material assigned as expected
+PASS breathing
+CAP ready size=1280x720 draws=124 vertices=1826
+PASS actor 0 lainly texture
+PASS actor 1 slime texture
+PASS actor 2 slime texture
+PASS actor 3 rock_beast texture
+PASS actor 4 gatekeeper texture
+PASS raised hand remains below stage
+PASS actor 0 lainly texture
+PASS actor 1 slime texture
+PASS actor 2 slime texture
+PASS actor 3 rock_beast texture
+PASS actor 4 gatekeeper texture
+FLASH 0 0
+FLASH 3 219
+PASS log input during lunge
+FLASH 9 73
+FLASH 12 -1
+FLASH count=1 peak=219
+PASS flash lifecycle
+PASS motion returned
+PASS no replay
+PASS one action
+PASS no save
+FINISHED PASS
+Fresh & archived frames four 13 exact 13
+
+Fault injection Missing battle.png
+
+ rock
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+PASS placeholder on missing background
+CAP ready size=800x600 draws=88 vertices=1276
+FLASH count=1 peak=219
+PASS no replay
+PASS one action
+FINISHED PASS
+ready SHA256 6315404dbdd00105b762358c60075de3ac7509320796d3e92708ca4ab3cd7b1d
+
+Fault injection Shader error
+
+ rock
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CACHE uniform=0 cached=0 tex=11 refs=2 GLerr=0
+PASS material assigned as expected
+CAP ready size=800x600 draws=87 vertices=1268
+FLASH count=1 peak=219
+PASS no replay
+PASS one action
+FINISHED PASS
+ready SHA256 1c7857967902343217e1ea4d93816b4e6c7c76cff75dace7d392e1b4f2503c98
+
+Fault injection Null target
+
+ rock
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CACHE uniform=0 cached=0 tex=11 refs=2 GLerr=0
+PASS material assigned as expected
+CAP ready size=800x600 draws=87 vertices=1268
+FLASH count=1 peak=219
+PASS no replay
+PASS one action
+FINISHED PASS
+ready SHA256 1c7857967902343217e1ea4d93816b4e6c7c76cff75dace7d392e1b4f2503c98
+original background matches frozen ready frame True
+
+ca8799a9dc3135d40c1e1124a5efd473b040c3a6 Release
+Responsive GLFW 1280 x 720 private desktop, posted close
+FINISHED PASS
+projectSTS.exe SHA-256 abeee97a3eba80d81230f6be2a827ea3af96718a18b2407eb1a45e9769dceac3
+
+ lifecycle
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CAP solo1 size=1280x720 draws=88 vertices=1274
+ENTER solo1 tex=5 refs=2 w=1280 h=720
+CAP dual1 size=1280x720 draws=97 vertices=1438
+ENTER dual1 tex=6 refs=2 w=1280 h=720
+PASS different seating, previous retained
+CAP solo2 size=1280x720 draws=87 vertices=1268
+ENTER solo2 tex=5 refs=2 w=1280 h=720
+PASS same solo
+CAP dual2 size=1280x720 draws=96 vertices=1432
+ENTER dual2 tex=6 refs=2 w=1280 h=720
+PASS same dual
+PASS purge releases inactive and preserves active texture
+CAP resumed size=1280x720 draws=96 vertices=1432
+PASS resume after purge does not reprocess
+PASS last scene gone, evicted texture freed
+CAP solo3 size=1280x720 draws=88 vertices=1274
+ENTER solo3 tex=68 refs=2 w=1280 h=720
+PASS rebuild on demand
+PASS no save
+FINISHED PASS
+
+ twins
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CAP first size=640x640 draws=97 vertices=1438
+CACHE uniform=0 cached=1 tex=5 refs=2 GLerr=0
+PASS material assigned as expected
+PASS breathing
+CAP ready size=640x640 draws=96 vertices=1432
+PASS actor 0 hayek texture
+PASS actor 1 hayek texture
+PASS actor 2 skeleton_mage texture
+PASS black bars inert
+PASS raised hand remains below stage
+PASS actor 0 hayek texture
+PASS actor 1 hayek texture
+PASS actor 2 skeleton_mage texture
+FLASH 0 0
+FLASH 3 219
+PASS log input during lunge
+FLASH 9 73
+FLASH 12 -1
+FLASH count=1 peak=219
+PASS flash lifecycle
+PASS motion returned
+PASS no replay
+PASS one action
+PASS TCP peer
+PASS down observer
+PASS observer inert
+PASS revival once
+PASS duplicate ignored
+PASS revive expired
+PASS empty gap before no flash
+FLASH confirmed 219
+PASS success after same-cycle gap
+PASS duplicate cannot restart
+PASS empty gap while active no flash
+PASS gap clears fx and log
+PASS stale revision no flash
+PASS mismatched snapshot no flash
+PASS rejected action no flash
+PASS rejection visible
+PASS chain alone no flash
+PASS historical cards in gap no flash
+PASS no save
+FINISHED PASS
+Fresh & archived frames twins 20 exact 20
+
+ rock
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CAP first size=800x600 draws=88 vertices=1274
+CACHE uniform=0 cached=1 tex=5 refs=2 GLerr=0
+PASS material assigned as expected
+PASS breathing
+CAP ready size=800x600 draws=87 vertices=1268
+PASS actor 0 lainly texture
+PASS actor 1 rock_beast texture
+PASS black bars inert
+PASS raised hand remains below stage
+PASS actor 0 lainly texture
+PASS actor 1 rock_beast texture
+FLASH 0 0
+FLASH 3 219
+PASS log input during lunge
+FLASH 9 73
+FLASH 12 -1
+FLASH count=1 peak=219
+PASS flash lifecycle
+PASS motion returned
+PASS no replay
+PASS one action
+PASS no save
+FINISHED PASS
+Fresh & archived frames rock 13 exact 13
+
+ four
+GL Intel / Intel(R) UHD Graphics 770 / 4.6.0 - Build 32.0.101.6556 / GLSL 4.60 - Build 32.0.101.6556
+CAP first size=1280x720 draws=125 vertices=1832
+CACHE uniform=0 cached=1 tex=5 refs=2 GLerr=0
+PASS material assigned as expected
+PASS breathing
+CAP ready size=1280x720 draws=124 vertices=1826
+PASS actor 0 lainly texture
+PASS actor 1 slime texture
+PASS actor 2 slime texture
+PASS actor 3 rock_beast texture
+PASS actor 4 gatekeeper texture
+PASS raised hand remains below stage
+PASS actor 0 lainly texture
+PASS actor 1 slime texture
+PASS actor 2 slime texture
+PASS actor 3 rock_beast texture
+PASS actor 4 gatekeeper texture
+FLASH 0 0
+FLASH 3 219
+PASS log input during lunge
+FLASH 9 73
+FLASH 12 -1
+FLASH count=1 peak=219
+PASS flash lifecycle
+PASS motion returned
+PASS no replay
+PASS one action
+PASS no save
+FINISHED PASS
+Fresh & archived frames four 13 exact 13

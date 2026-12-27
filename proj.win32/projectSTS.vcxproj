@@ -199,6 +199,7 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClInclude Include="..\Classes\Scenes\MenuUI.h" />
     <ClInclude Include="..\Classes\Scenes\SettingsScene.h" />
     <ClInclude Include="..\Classes\Views\ArtManifest.h" />
+    <ClInclude Include="..\Classes\Views\BattleUI.h" />
     <ClInclude Include="..\Classes\Views\CardView.h" />
     <ClInclude Include="..\Classes\Views\HandView.h" />
     <ClInclude Include="..\Classes\Views\CombatantView.h" />

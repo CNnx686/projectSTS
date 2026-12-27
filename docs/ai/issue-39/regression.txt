@@ -1,0 +1,60 @@
+ms A 19, B 16, CD 48, Stage 12, total 95/95
+PASS source, 20+1 cards, solo combat, reward and save
+PASS rule enemies, rejected input, immutable snapshots, corrosion and disconnect
+PASS block_loss + absorbed, real 200-event gap and recovery, seed 0
+PASS revive, queue refusal retains published state and closes before partial delivery
+PASS ordinary wire pairs without suffix, disconnect after queue commit
+PASS legacy EventList, staged snapshot, empty gap + increment in one poll, revision mismatch
+PASS ID1 renamed same-name JSON, solo, host, guest, abandoned and replaced battles
+PASS wire bounds: rolled HP 999998..999999 accepted, 1000001..1000003 refused, restart rev1
+PASS ID2 custom IDs, 4 enemies, mixed missing keys, byte limits, fixed encounter
+PASS ID3 pending key hidden, paired gap, later legacy snapshot has no key
+PASS wire bounds: shield 1000000 commits, 1000001 retains both rev4, restart rev1+2
+PASS isolated single-player save unchanged
+gcc A 19, B 16, CD 48, Stage 12, total 95/95
+PASS source, 20+1 cards, solo combat, reward and save
+PASS rule enemies, rejected input, immutable snapshots, corrosion and disconnect
+PASS block_loss + absorbed, real 200-event gap and recovery, seed 0
+PASS revive, queue refusal retains published state and closes before partial delivery
+PASS ordinary wire pairs without suffix, disconnect after queue commit
+PASS legacy EventList, staged snapshot, empty gap + increment in one poll, revision mismatch
+PASS ID1 renamed same-name JSON, solo, host, guest, abandoned and replaced battles
+PASS wire bounds: rolled HP 999998..999999 accepted, 1000001..1000003 refused, restart rev1
+PASS ID2 custom IDs, 4 enemies, mixed missing keys, byte limits, fixed encounter
+PASS ID3 pending key hidden, paired gap, later legacy snapshot has no key
+PASS wire bounds: shield 1000000 commits, 1000001 retains both rev4, restart rev1+2
+PASS isolated single-player save unchanged
+interop
+HOST ms GUEST ms
+PASS 8 standard pairs
+PASS 8 numeric boundary pairs
+PASS 7 strict reader checks
+HOST gcc GUEST gcc
+PASS 8 standard pairs
+PASS 8 numeric boundary pairs
+PASS 7 strict reader checks
+HOST ms GUEST gcc
+PASS 8 standard pairs
+PASS 8 numeric boundary pairs
+HOST gcc GUEST ms
+PASS 8 standard pairs
+PASS 8 numeric boundary pairs
+PASS 32 normal, 32 boundary, 14 strict
+
+ms CD
+[PASS] A1 - corrosion intent (corrosion/6), positive block_loss & signed strength
+[PASS] A2 - damage absorbed no double-deduction, multi-hit, poison & cursor
+[PASS] A3 - co-op victory revive HP, single revive event & dead/settlement Unknown intent
+[PASS] A4 - EventList.gap legacy compat + single-poll empty gap then normal batch
+[PASS] A5 - disconnect/leave abandonBattle, keep published snapshot & save_slot1.json isolation
+[PASS] A6 - protocol payload/detail>256 limits, combined malformed frame & encounter guards
+[PASS] A7 - DefaultContentSource (defend=5/lainly_defend=4), makeBattleGameData & 1/2-arg startBattle
+
+gcc CD
+[PASS] A1 - corrosion intent (corrosion/6), positive block_loss & signed strength
+[PASS] A2 - damage absorbed no double-deduction, multi-hit, poison & cursor
+[PASS] A3 - co-op victory revive HP, single revive event & dead/settlement Unknown intent
+[PASS] A4 - EventList.gap legacy compat + single-poll empty gap then normal batch
+[PASS] A5 - disconnect/leave abandonBattle, keep published snapshot & save_slot1.json isolation
+[PASS] A6 - protocol payload/detail>256 limits, combined malformed frame & encounter guards
+[PASS] A7 - DefaultContentSource (defend=5/lainly_defend=4), makeBattleGameData & 1/2-arg startBattle

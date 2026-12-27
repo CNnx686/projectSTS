@@ -8,8 +8,8 @@ using namespace cocos2d;
 
 namespace {
 
-constexpr float width = 300.f;
-constexpr float height = 244.f;
+constexpr float width = 276.f;
+constexpr float height = 408.f;
 constexpr float margin = 9.f;
 constexpr std::size_t maxEvents = 200;
 
@@ -21,6 +21,7 @@ Color4B eventColor(sts::EventKind kind)
     case Kind::Damage: return Color4B(255, 148, 145, 255);
     case Kind::Block: return Color4B(145, 204, 255, 255);
     case Kind::Heal: return Color4B(139, 232, 181, 255);
+    case Kind::ChainCast:
     case Kind::RelicTriggered:
     case Kind::PowerTriggered: return Color4B(247, 211, 143, 255);
     case Kind::StatusApplied:
@@ -52,11 +53,12 @@ bool BattleLogView::init()
     log_->setContentSize({width, height});
     log_->setPosition({0.f, -height});
     log_->setBackGroundColorType(ui::Layout::BackGroundColorType::SOLID);
-    log_->setBackGroundColor(Color3B(25, 34, 44));
+    log_->setBackGroundColor(Color3B(10, 23, 28));
+    log_->setBackGroundColorOpacity(213);
     addChild(log_);
 
-    toggle_ = MenuUI::addButton(*this, u8"战斗日志 · 收起", {width / 2.f, 22.f});
-    toggle_->setContentSize({width, 36.f});
+    toggle_ = MenuUI::addButton(*this, u8"战斗日志 · 收起", {width - 80.f, 41.f});
+    toggle_->setContentSize({160.f, 42.f});
     toggle_->setTitleFontSize(17);
     toggle_->addClickEventListener([this](Ref*) {
         const auto open = !log_->isVisible();
@@ -123,7 +125,7 @@ void BattleLogView::rebuild(std::optional<std::uint64_t> keepVisible)
         const auto expandable = event.kind == sts::EventKind::Damage && !event.detail.empty();
         const auto opened = expandable && expanded_ == event.sequence;
         auto label = rowLabel((expandable ? (opened ? u8"− " : u8"+ ") : "") + event.text,
-            eventColor(event.kind), 15);
+            eventColor(event.kind), 17);
         const auto rowHeight = std::max(23.f, label->getContentSize().height + 5.f);
 
         if (expandable)

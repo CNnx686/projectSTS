@@ -2,6 +2,7 @@
 
 #include "MapScene.h"
 #include "MenuUI.h"
+#include "Views/BattleUI.h"
 
 #include <algorithm>
 #include <random>
@@ -33,7 +34,7 @@ std::string characterStrategy(const sts::Character& character)
             + std::to_string(character.maxChain) + u8" 次";
     }
     return character.id == "lainly" ? u8"技能无连锁，按单次效果安排出牌" :
-        u8"先用技能铺垫，把首次攻击留给高伤害牌";
+        u8"先用技能铺垫，\n把首次攻击留给高伤害牌";
 }
 
 void addExample(Node& panel, const sts::Character& character, const sts::GameData& data,
@@ -78,21 +79,22 @@ void addExample(Node& panel, const sts::Character& character, const sts::GameDat
     }
 
     const auto caption = !sequence ? u8"起始牌组示例 · 按实际手牌出牌" :
-        (warrior ? u8"首回合若抽到这三张，建议从左到右出牌" :
-                   u8"首回合若抽到这两张，建议从左到右出牌");
-    panelLabel(panel, examples.empty() ? u8"暂无可用的起始牌资料" : caption,
-        18.f, {242.f, 113.f}, {450.f, 28.f})->setTextColor(Color4B(accent));
+        (warrior ? u8"首回合若抽到这三张，依次打出" :
+                   u8"首回合若抽到这两张，依次打出");
+    BattleUI::label(panel, examples.empty() ? u8"暂无可用的起始牌资料" : caption,
+        19.f, {420.f, 150.f}, {326.f, 32.f}, Color4B(accent));
+    const float step = 110.f;
     for (std::size_t index = 0; index < examples.size(); ++index)
     {
-        const float x = 242.f + (static_cast<float>(index) -
-            (static_cast<float>(examples.size()) - 1.f) / 2.f) * 155.f;
+        const float x = 420.f + (static_cast<float>(index) -
+            (static_cast<float>(examples.size()) - 1.f) / 2.f) * step;
         const auto& card = examples[index];
-        panelLabel(panel, card.name, 21.f, {x, 70.f}, {128.f, 36.f});
-        panelLabel(panel, std::to_string(card.cost) + u8" 费", 17.f, {x, 33.f}, {128.f, 26.f});
+        BattleUI::plate(panel, {x, 82.f}, {84.f, 80.f});
+        BattleUI::label(panel, card.name, 21.f, {x, 99.f}, {80.f, 30.f});
+        BattleUI::label(panel, std::to_string(card.cost) + u8" 费", 18.f,
+            {x, 64.f}, {78.f, 26.f}, Color4B(accent));
         if (sequence && index > 0)
-        {
-            MenuUI::addLabel(panel, u8"→", 22.f, {x - 77.5f, 68.f})->setTextColor(Color4B(accent));
-        }
+            MenuUI::addLabel(panel, u8"→", 22.f, {x - step / 2.f, 82.f})->setTextColor(Color4B(accent));
     }
 }
 
@@ -115,63 +117,63 @@ bool CharacterSelectScene::init()
         MenuUI::showContentError(*this, u8"无法加载游戏内容", error.what());
         return true;
     }
-    const auto director = Director::getInstance();
-    const auto visible = director->getVisibleSize();
-    auto background = LayerColor::create(Color4B(17, 24, 33, 255), visible.width, visible.height);
-    background->setPosition(director->getVisibleOrigin());
-    addChild(background);
-
-    const auto center = MenuUI::center();
-    MenuUI::addLabel(*this, u8"选择角色", 40.f, center + Vec2(0.f, 275.f));
-    MenuUI::addLabel(*this, u8"比较起手打法，选定后确认开局。", 18.f, center + Vec2(0.f, 227.f));
-
+    BattleUI::background(*this, "ambience");
+    BattleUI::label(*this, u8"选择角色", 40.f, {640.f, 671.f}, {320.f, 58.f}, BattleUI::gold);
     const auto roster = data_->characters();
-    const float count = static_cast<float>(roster.size());
     for (std::size_t index = 0; index < roster.size(); ++index)
     {
         const auto& character = roster[index];
-        const auto accent = index % 2 == 0 ? Color4F(0.98f, 0.77f, 0.50f, 1.f) :
-            Color4F(0.54f, 0.86f, 0.81f, 1.f);
-        const float x = (static_cast<float>(index) - (count - 1.f) / 2.f) * 518.f;
-        auto button = MenuUI::addButton(*this, "", center + Vec2(x, 15.f));
-        button->setContentSize({484.f, 372.f});
+        const auto accent = character.id == "hayek" ? BattleUI::gold : BattleUI::mint;
+        const float x = 640.f + (static_cast<float>(index) -
+            (static_cast<float>(roster.size()) - 1.f) / 2.f) * 632.f;
+        auto button = ui::Button::create();
+        button->ignoreContentAdaptWithSize(false);
+        button->setContentSize({600.f, 490.f});
+        button->setPosition({x, 379.f});
         button->addClickEventListener([this, index](Ref*) { select(index); });
+        addChild(button);
+        auto plate = BattleUI::plate(*button, {300.f, 245.f}, {600.f, 490.f},
+            {0.035f, 0.08f, 0.095f, 0.79f});
+        plate->drawSolidRect({244.f, 16.f}, {584.f, 474.f}, {0.04f, 0.10f, 0.12f, 0.84f});
+        plate->drawLine({267.f, 180.f}, {562.f, 180.f}, Color4F(accent));
+        auto hero = ArtManifest::create(ArtManifest::Category::Character, character.id, {234.f, 388.f});
+        hero.node->setPosition({122.f, 240.f});
+        button->addChild(hero.node);
 
-        panelLabel(*button, character.name, 28.f, {242.f, 301.f}, {450.f, 39.f})
-            ->setTextColor(Color4B(accent));
-        panelLabel(*button, characterStrategy(character), 19.f, {242.f, 248.f}, {450.f, 58.f});
-        panelLabel(*button, u8"生命 " + std::to_string(character.maxHp) + u8"　起始牌组 "
-            + std::to_string(character.deck.size()) + u8" 张", 19.f, {242.f, 200.f}, {450.f, 29.f});
-
-        std::string relics = u8"初始遗物";
-        if (character.relics.empty())
-        {
-            relics += u8" · 无";
-        }
+        BattleUI::label(*button, character.name, 32.f, {420.f, 430.f}, {316.f, 46.f}, accent);
+        const bool chain = character.chainChance > 0.0 && character.maxChain > 0;
+        BattleUI::label(*button, character.id == "hayek" ? u8"铺垫后重击" :
+            (chain ? u8"低费技能与连锁" : u8"低费技能"), 21.f, {420.f, 384.f}, {312.f, 34.f}, accent);
+        BattleUI::label(*button, u8"生命 " + std::to_string(character.maxHp) + u8"　起始牌组 "
+            + std::to_string(character.deck.size()) + u8" 张", 20.f, {420.f, 335.f}, {312.f, 32.f});
+        std::string relics = character.relics.empty() ? u8"初始遗物 · 无" : u8"初始遗物";
         for (const auto& id : character.relics)
-        {
             relics += u8" · " + data_->relicName(id).value_or(id);
-        }
-        panelLabel(*button, relics, 18.f, {242.f, 163.f}, {450.f, 28.f});
-        addExample(*button, character, *data_, accent);
+        BattleUI::label(*button, relics, 19.f, {420.f, 294.f}, {312.f, 38.f});
+        BattleUI::label(*button, characterStrategy(character), 19.f,
+            {420.f, 233.f}, {322.f, 64.f}, BattleUI::ink, true);
+        addExample(*button, character, *data_, Color4F(accent));
 
         auto frame = DrawNode::create();
-        frame->drawRect({3.f, 3.f}, {481.f, 369.f}, Color4F(1.f, 0.95f, 0.81f, 1.f));
-        frame->drawRect({5.f, 5.f}, {479.f, 367.f}, Color4F(1.f, 0.95f, 0.81f, 1.f));
+        frame->drawRect({2.f, 2.f}, {598.f, 488.f}, Color4F(accent));
+        frame->drawRect({5.f, 5.f}, {595.f, 485.f}, Color4F(accent));
+        frame->drawSolidRect({14.f, 435.f}, {120.f, 477.f}, Color4F(accent));
         frame->setVisible(false);
         button->addChild(frame);
-        auto badge = MenuUI::addLabel(*button, u8"可选择", 16.f, {410.f, 338.f});
+        auto badge = MenuUI::addLabel(*button, u8"可选择", 19.f, {67.f, 456.f});
         choices_.push_back({character.id, character.name, frame, badge});
     }
 
-    feedback_ = panelLabel(*this, roster.empty() ? u8"暂无可选角色。" : u8"请先选一位角色。",
-        18.f, center + Vec2(0.f, -213.f), {980.f, 38.f});
-    start_ = MenuUI::addButton(*this, u8"确认开局", center + Vec2(0.f, -275.f));
+    BattleUI::plate(*this, {553.f, 70.f}, {674.f, 60.f});
+    feedback_ = panelLabel(*this, roster.empty() ? u8"暂无可选角色。" : u8"点击角色或按左右键选择，按回车确认。",
+        19.f, {553.f, 70.f}, {660.f, 55.f});
+    start_ = MenuUI::addButton(*this, u8"确认开局", {1080.f, 70.f});
+    start_->setContentSize({352.f, 60.f});
     start_->setEnabled(false);
     start_->addClickEventListener([this](Ref*) { startRun(); });
 
-    auto back = MenuUI::addButton(*this, u8"返回主菜单", center + Vec2(-408.f, -275.f));
-    back->setContentSize({220.f, 52.f});
+    auto back = MenuUI::addButton(*this, u8"返回主菜单", {110.f, 70.f});
+    back->setContentSize({172.f, 60.f});
     back->addClickEventListener([this](Ref*) {
         if (!starting_ && Director::getInstance()->getRunningScene() == this)
         {
@@ -218,7 +220,8 @@ void CharacterSelectScene::select(std::size_t index)
     {
         const auto checked = choice.id == selected_;
         choice.frame->setVisible(checked);
-        choice.badge->setString(checked ? u8"✓ 已选中" : u8"可选择");
+        choice.badge->setTextColor(checked ? Color4B(15, 35, 40, 255) : BattleUI::ink);
+        choice.badge->setString(checked ? u8"已选中" : u8"可选择");
     }
     start_->setTitleText(u8"确认开局 · " + selected.name);
     start_->setEnabled(true);

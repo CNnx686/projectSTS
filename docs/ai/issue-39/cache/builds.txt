@@ -1,0 +1,63 @@
+Application ca8799a9dc3135d40c1e1124a5efd473b040c3a6
+MSVC v143 Win32 x86, Windows SDK 10.0.26100.0, Cocos2d-x 3.17.2
+Initial input inventory: exported 168 ca8799a9dc3135d40c1e1124a5efd473b040c3a6
+Debug 41 hashes matched, NO app objects, resources or executable
+Release 41 hashes matched, NO app objects, resources or executable
+SDK 3.17.2 5338 hashes OK Sat Dec 26 12:24:24 2026
+SHA256 tree.tsv 31b2a30f5e0c56b55807562f62667f58257aad9eb6da4b98a006ff454b63e824
+SHA256 sdk.tsv 75e7fe17092d4b0ce1f85e35f0374447e854191ed301cabb182a088f7745088c
+
+Debug
+cwd=<lab>\tree
+start=2026-12-26T12:24:27.6911214-05:00
+MSBuild.exe proj.win32\projectSTS.vcxproj /t:Rebuild /p:BuildProjectReferences=false /p:SolutionDir=<lab>\tree\proj.win32\ /p:Configuration=Debug /p:Platform=Win32 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0.26100.0 /p:CL_MPCount=2 /m:1 /nr:false /nologo /v:minimal /clp:ErrorsOnly;Summary /flp:LogFile=<lab>\evidence\Debug\msbuild.log;Verbosity=normal;Encoding=UTF-8 /flp2:LogFile=<lab>\evidence\Debug\warnings.log;WarningsOnly;Encoding=UTF-8 /flp3:LogFile=<lab>\evidence\Debug\errors.log;ErrorsOnly;Encoding=UTF-8
+end=2026-12-26T12:33:31.2620671-05:00
+exit=0
+seconds=544
+SHA256 engine manifest 31b8e33b8423f2c8fc06708fa5a10e73aba8a339450a6e6df44f5dedcd30c9f1
+MSBuild /MP2; xcopy recorded
+post-build 168 tracked files match original Git blobs
+post-build engine LIBs+DLLs 41/41 unchanged
+EXE 384f99fc16158dfcb16ec38e61e4134f54f3bf366f5d39aa16c6916f95d1eb0f <lab>\tree\proj.win32\Debug.win32\projectSTS.exe size 2638848
+compiled 30/30 with /utf-8 /std:c++17 and 30/30 objects newly created, supplied to linker, read by linker. Link-time dead stripping may remove unused functions.
+warning counts Counter({'C4996': 22, 'LNK4075': 1})
+warnings in Classes 0
+PASS Debug 50 Resources
+Responsive GLFW 1280 x 720 private desktop, posted close
+FINISHED PASS
+
+Release
+cwd=<lab>\tree
+start=2026-12-26T12:33:55.8094430-05:00
+MSBuild.exe proj.win32\projectSTS.vcxproj /t:Rebuild /p:BuildProjectReferences=false /p:SolutionDir=<lab>\tree\proj.win32\ /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0.26100.0 /p:CL_MPCount=2 /m:1 /nr:false /nologo /v:minimal /clp:ErrorsOnly;Summary /flp:LogFile=<lab>\evidence\Release\msbuild.log;Verbosity=normal;Encoding=UTF-8 /flp2:LogFile=<lab>\evidence\Release\warnings.log;WarningsOnly;Encoding=UTF-8 /flp3:LogFile=<lab>\evidence\Release\errors.log;ErrorsOnly;Encoding=UTF-8
+end=2026-12-26T12:43:03.4072019-05:00
+exit=0
+seconds=548
+SHA256 engine manifest 0a32d292804b749823b63280c40eb2119e5c80e006ec64257a75fe53de7bd438
+MSBuild /MP2; xcopy recorded
+post-build 168 tracked files match original Git blobs
+post-build engine LIBs+DLLs 41/41 unchanged
+EXE abeee97a3eba80d81230f6be2a827ea3af96718a18b2407eb1a45e9769dceac3 <lab>\tree\proj.win32\Release.win32\projectSTS.exe size 729600
+compiled 30/30 with /utf-8 /std:c++17 and 30/30 objects newly created, supplied to linker, read by linker. Link-time dead stripping may remove unused functions.
+warning counts Counter({'C4996': 22})
+warnings in Classes 0
+PASS Release 50 Resources
+Responsive GLFW 1280 x 720 private desktop, posted close
+FINISHED PASS
+
+Release: dumpbin /dependents tree/proj.win32/Release.win32/uv.dll
+Dump of file tree\proj.win32\Release.win32\uv.dll
+ADVAPI32.dll
+IPHLPAPI.DLL
+PSAPI.DLL
+USER32.dll
+USERENV.dll
+WS2_32.dll
+KERNEL32.dll
+VCRUNTIME140D.dll
+ucrtbased.dll
+source 50 missing set() extra set() different []
+Debug 50 missing set() extra set() different []
+Release 50 missing set() extra set() different []
+credits table and docs agree 27/27. Credits SHA256 e9f780ebf62e17d78fd1ddba5670d7da92fe99e869d17a1c31e8d1738f2c9725
+PASS each tree: 50 resources, 22 unchanged including 8 JSON; 28 art & credits. 27 PNG decoded incl. 6 core, 25 RGBA with 0, partial, 255 and padded bbox, 2 RGB. Sites: ['source', 'Debug', 'Release']

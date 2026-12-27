@@ -1,0 +1,170 @@
+Application ca8799a9dc3135d40c1e1124a5efd473b040c3a6
+Legacy fccf8d9fb1bb8a980b7c94054ba166b26987b44f
+MSVC x86 C++17 /utf-8 /UNDEBUG and GCC UCRT64 16.2.0 C++17 -UNDEBUG
+ms A 19, B 16, CD 48, Stage 12, total 95/95
+PASS source, 20+1 cards, solo combat, reward and save
+PASS rule enemies, rejected input, immutable snapshots, corrosion and disconnect
+PASS block_loss + absorbed, real 200-event gap and recovery, seed 0
+PASS revive, queue refusal retains published state and closes before partial delivery
+PASS ordinary wire pairs without suffix, disconnect after queue commit
+PASS legacy EventList, staged snapshot, empty gap + increment in one poll, revision mismatch
+PASS ID1 renamed same-name JSON, solo, host, guest, abandoned and replaced battles
+PASS wire bounds: rolled HP 999998..999999 accepted, 1000001..1000003 refused, restart rev1
+PASS ID2 custom IDs, 4 enemies, mixed missing keys, byte limits, fixed encounter
+PASS ID3 pending key hidden, paired gap, later legacy snapshot has no key
+PASS wire bounds: shield 1000000 commits, 1000001 retains both rev4, restart rev1+2
+PASS isolated single-player save unchanged
+gcc A 19, B 16, CD 48, Stage 12, total 95/95
+PASS source, 20+1 cards, solo combat, reward and save
+PASS rule enemies, rejected input, immutable snapshots, corrosion and disconnect
+PASS block_loss + absorbed, real 200-event gap and recovery, seed 0
+PASS revive, queue refusal retains published state and closes before partial delivery
+PASS ordinary wire pairs without suffix, disconnect after queue commit
+PASS legacy EventList, staged snapshot, empty gap + increment in one poll, revision mismatch
+PASS ID1 renamed same-name JSON, solo, host, guest, abandoned and replaced battles
+PASS wire bounds: rolled HP 999998..999999 accepted, 1000001..1000003 refused, restart rev1
+PASS ID2 custom IDs, 4 enemies, mixed missing keys, byte limits, fixed encounter
+PASS ID3 pending key hidden, paired gap, later legacy snapshot has no key
+PASS wire bounds: shield 1000000 commits, 1000001 retains both rev4, restart rev1+2
+PASS isolated single-player save unchanged
+interop
+HOST ms GUEST ms
+PASS 8 standard pairs
+PASS 8 numeric boundary pairs
+PASS 7 strict reader checks
+HOST gcc GUEST gcc
+PASS 8 standard pairs
+PASS 8 numeric boundary pairs
+PASS 7 strict reader checks
+HOST ms GUEST gcc
+PASS 8 standard pairs
+PASS 8 numeric boundary pairs
+HOST gcc GUEST ms
+PASS 8 standard pairs
+PASS 8 numeric boundary pairs
+PASS 32 normal, 32 boundary, 14 strict
+
+A (per executable)
+CardInstanceTest MSVC PASS, GCC exit 0
+CombatantInitTest MSVC PASS, GCC exit 0
+CombatantTest MSVC PASS, GCC exit 0
+DeckTest MSVC PASS, GCC exit 0
+BattleInterfaceTest MSVC PASS, GCC exit 0
+BattleTest MSVC PASS, GCC exit 0
+BattleEffectTest MSVC PASS, GCC exit 0
+BattleTurnTest MSVC PASS, GCC exit 0
+BattleEnemyTest MSVC PASS, GCC exit 0
+BattleOutcomeTest MSVC PASS, GCC exit 0
+BattlePowerTest MSVC PASS, GCC exit 0
+BattleRelicTest MSVC PASS, GCC exit 0
+BattleChainTest MSVC PASS, GCC exit 0
+BattleSpecialCardTest MSVC PASS, GCC exit 0
+BattleSpecialEnemyTest MSVC PASS, GCC exit 0
+BattleEventTest MSVC PASS, GCC exit 0
+BattleGameDataTest MSVC PASS, GCC exit 0
+CoopBattleHostTest MSVC PASS, GCC exit 0
+CoopNetworkBridgeTest MSVC PASS, GCC exit 0
+
+ms B, C/D
+All Part B content tests passed (16 groups).
+[PASS] SELF-01 - CHECK / CHECK_TRUE / CHECK_FALSE basic assertions
+[PASS] SELF-02 - CHECK_EQ / CHECK_NE integers, strings, enums
+[PASS] SELF-03 - CHECK_IN_RANGE inclusive bounds
+[PASS] SELF-04 - failure diagnostics (line, expected, actual) and exit code 1
+[PASS] SELF-05 - unhandled std::exception converted into test failure
+[PASS] SELF-06 - ID exact match, wildcard prefix, suite filter, empty match guard
+[PASS] M1 - 27-node topology, IDs, start/row5/boss edges
+[PASS] M2 - 1000 seeds: row 1 is 4 Fight + 1 Chest, row 5 is 5 Rest
+[PASS] M3 - 1000 seeds: all 4 generation constraints 100% satisfied
+[PASS] M4 - 1000 seeds: vertical edges mandatory and lateral edges in-bounds
+[PASS] M5 - 1000 seeds (32000 candidates): lateral fork ratio in [37%, 43%]
+[PASS] M6 - same-seed determinism and cross-seed diversity
+[PASS] M7 - RunState legal/illegal moves, anti-double-click, M2-W3 Chest/Rest transitions
+[PASS] R1 - dual-character initialization (hayek & lainly)
+[PASS] R2 - T40: 1 common + 2 exclusive reward composition & lainly strike toggle
+[PASS] R3 - boundary 26: deduplication within every single reward offer
+[PASS] R4 - T41: first-display counting, cap 2, redraw idempotency, skip keeps count
+[PASS] R5 - boundary 25: warrior 4th battle backfills with common cards
+[PASS] R6 - boundary 25 extreme: both pools near/fully exhausted without crash
+[PASS] R6b - regression: unique generic G + unique exclusive E returns [G, E] without duplicating G
+[PASS] R7 - reward choose/skip, duplicate submit rejection, invalid offerId guard
+[PASS] R8 - GameData / MockGameData full contract (2 chars, 20 cards, energy, shields, intents, win)
+[PASS] R8b - cross-battle stale battleId + same revision returns Stale without mutating state
+[PASS] R8c - beginBattle failure retry matches fresh start and duplicate send does not reset state
+[PASS] S1 - T28: SaveManager save/load round-trip and rewardAppearCount cap restoration
+[PASS] S2 - T29-T30/B20: missing/corrupt/incompatible saves, fallbacks, rejection & clearSlot
+[PASS] S3 - atomic save, failure retry idempotency, pre-Boss save & no battle checkpoint
+[PASS] S4 - T36-T37/B23-B24: Rest heal/clamp, removeCardAt 10->9 / 5-card guard & anti-duplicate
+[PASS] S5 - Chest unowned relic offer, relicName, take/skip, Stale guard & all-owned fallback
+[PASS] S6 - Issue #13 regression: abandonBattle & shared MockGameData cross-run isolation
+[PASS] S7 - BattleEvent ordered stream, shield vs damage detail, 200-cap & cursor gap
+[PASS] S8 - production JSON restore: fallback, filtered deck, canonical relics and atomic rejection
+[PASS] S9 - production catalog deck/relic/reward ID consistency and reward sampling
+[PASS] S10 - save slot regular-file policy and symlink rejection
+[PASS] N1 - LAN loopback host/join/same-char/ready/start & enemy HP ceil(x1.8)
+[PASS] N2 - turn authority WrongActor, Snapshot/EventList sync & 2-4 enemy IDs 2+i
+[PASS] N3 - T31-T32: simultaneous enemy hit on both players & independent shields
+[PASS] N4 - T33-T35/B22: death spectator, revive max(1,maxHp/2), team wipe & lobby reset
+[PASS] N5 - B21: injected monotonic clock 4999ms/5000ms timeout & heartbeat reset
+[PASS] N6 - active disconnect, leave() idempotency & single-player save slot isolation
+[PASS] N7 - NetProtocol framing: normal, 1-byte fragmented, sticky & invalid/truncated frames
+[PASS] A1 - corrosion intent (corrosion/6), positive block_loss & signed strength
+[PASS] A2 - damage absorbed no double-deduction, multi-hit, poison & cursor
+[PASS] A3 - co-op victory revive HP, single revive event & dead/settlement Unknown intent
+[PASS] A4 - EventList.gap legacy compat + single-poll empty gap then normal batch
+[PASS] A5 - disconnect/leave abandonBattle, keep published snapshot & save_slot1.json isolation
+[PASS] A6 - protocol payload/detail>256 limits, combined malformed frame & encounter guards
+[PASS] A7 - DefaultContentSource (defend=5/lainly_defend=4), makeBattleGameData & 1/2-arg startBattle
+Summary: 48 passed, 0 failed, 48 ran
+
+gcc B, C/D
+All Part B content tests passed (16 groups).
+[PASS] SELF-01 - CHECK / CHECK_TRUE / CHECK_FALSE basic assertions
+[PASS] SELF-02 - CHECK_EQ / CHECK_NE integers, strings, enums
+[PASS] SELF-03 - CHECK_IN_RANGE inclusive bounds
+[PASS] SELF-04 - failure diagnostics (line, expected, actual) and exit code 1
+[PASS] SELF-05 - unhandled std::exception converted into test failure
+[PASS] SELF-06 - ID exact match, wildcard prefix, suite filter, empty match guard
+[PASS] M1 - 27-node topology, IDs, start/row5/boss edges
+[PASS] M2 - 1000 seeds: row 1 is 4 Fight + 1 Chest, row 5 is 5 Rest
+[PASS] M3 - 1000 seeds: all 4 generation constraints 100% satisfied
+[PASS] M4 - 1000 seeds: vertical edges mandatory and lateral edges in-bounds
+[PASS] M5 - 1000 seeds (32000 candidates): lateral fork ratio in [37%, 43%]
+[PASS] M6 - same-seed determinism and cross-seed diversity
+[PASS] M7 - RunState legal/illegal moves, anti-double-click, M2-W3 Chest/Rest transitions
+[PASS] R1 - dual-character initialization (hayek & lainly)
+[PASS] R2 - T40: 1 common + 2 exclusive reward composition & lainly strike toggle
+[PASS] R3 - boundary 26: deduplication within every single reward offer
+[PASS] R4 - T41: first-display counting, cap 2, redraw idempotency, skip keeps count
+[PASS] R5 - boundary 25: warrior 4th battle backfills with common cards
+[PASS] R6 - boundary 25 extreme: both pools near/fully exhausted without crash
+[PASS] R6b - regression: unique generic G + unique exclusive E returns [G, E] without duplicating G
+[PASS] R7 - reward choose/skip, duplicate submit rejection, invalid offerId guard
+[PASS] R8 - GameData / MockGameData full contract (2 chars, 20 cards, energy, shields, intents, win)
+[PASS] R8b - cross-battle stale battleId + same revision returns Stale without mutating state
+[PASS] R8c - beginBattle failure retry matches fresh start and duplicate send does not reset state
+[PASS] S1 - T28: SaveManager save/load round-trip and rewardAppearCount cap restoration
+[PASS] S2 - T29-T30/B20: missing/corrupt/incompatible saves, fallbacks, rejection & clearSlot
+[PASS] S3 - atomic save, failure retry idempotency, pre-Boss save & no battle checkpoint
+[PASS] S4 - T36-T37/B23-B24: Rest heal/clamp, removeCardAt 10->9 / 5-card guard & anti-duplicate
+[PASS] S5 - Chest unowned relic offer, relicName, take/skip, Stale guard & all-owned fallback
+[PASS] S6 - Issue #13 regression: abandonBattle & shared MockGameData cross-run isolation
+[PASS] S7 - BattleEvent ordered stream, shield vs damage detail, 200-cap & cursor gap
+[PASS] S8 - production JSON restore: fallback, filtered deck, canonical relics and atomic rejection
+[PASS] S9 - production catalog deck/relic/reward ID consistency and reward sampling
+[PASS] S10 - save slot regular-file policy and symlink rejection
+[PASS] N1 - LAN loopback host/join/same-char/ready/start & enemy HP ceil(x1.8)
+[PASS] N2 - turn authority WrongActor, Snapshot/EventList sync & 2-4 enemy IDs 2+i
+[PASS] N3 - T31-T32: simultaneous enemy hit on both players & independent shields
+[PASS] N4 - T33-T35/B22: death spectator, revive max(1,maxHp/2), team wipe & lobby reset
+[PASS] N5 - B21: injected monotonic clock 4999ms/5000ms timeout & heartbeat reset
+[PASS] N6 - active disconnect, leave() idempotency & single-player save slot isolation
+[PASS] N7 - NetProtocol framing: normal, 1-byte fragmented, sticky & invalid/truncated frames
+[PASS] A1 - corrosion intent (corrosion/6), positive block_loss & signed strength
+[PASS] A2 - damage absorbed no double-deduction, multi-hit, poison & cursor
+[PASS] A3 - co-op victory revive HP, single revive event & dead/settlement Unknown intent
+[PASS] A4 - EventList.gap legacy compat + single-poll empty gap then normal batch
+[PASS] A5 - disconnect/leave abandonBattle, keep published snapshot & save_slot1.json isolation
+[PASS] A6 - protocol payload/detail>256 limits, combined malformed frame & encounter guards
+[PASS] A7 - DefaultContentSource (defend=5/lainly_defend=4), makeBattleGameData & 1/2-arg startBattle
+Summary: 48 passed, 0 failed, 48 ran

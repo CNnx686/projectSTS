@@ -345,7 +345,8 @@ void MapScene::openBattle()
         }
         Director::getInstance()->replaceScene(next);
         return sts::Result{};
-    });
+    }, {input->character.id, input->relics,
+        u8"第 " + std::to_string(session_->run.map().at(input->nodeId).row) + u8" 层"});
     if (battle)
     {
         Director::getInstance()->replaceScene(battle);

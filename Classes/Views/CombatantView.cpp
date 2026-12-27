@@ -1,6 +1,6 @@
 #include "CombatantView.h"
 
-#include "Scenes/MenuUI.h"
+#include "BattleUI.h"
 
 #include <algorithm>
 
@@ -15,56 +15,56 @@ std::string CombatantView::statusName(const std::string& id)
     return id;
 }
 
-Node* CombatantView::create(const sts::Unit& unit, Layout layout)
+Node* CombatantView::create(const sts::Unit& unit, float width, const std::string& identity, bool active)
 {
-    const bool coop = layout == Layout::CoopPlayer;
-    const float barY = coop ? 21.f : 13.f;
-    const float hpY = coop ? 6.f : 0.f;
-    const float shieldY = coop ? -19.f : -28.f;
+    using namespace BattleUI;
+    const float middle = width * .5f;
+    const float inner = width - 12.f;
     auto view = Node::create();
-    MenuUI::addLabel(*view, unit.name, 23.f, {0.f, 53.f});
+    view->setContentSize({width, 154.f});
+    auto frame = plate(*view, {middle, 77.f}, view->getContentSize());
+    if (active)
+        frame->drawSolidRect({1.f, 151.f}, {width - 1.f, 154.f}, Color4F(mint));
 
-    const float health = unit.maxHp > 0 ?
-        std::clamp(static_cast<float>(unit.hp) / static_cast<float>(unit.maxHp), 0.f, 1.f) : 0.f;
-    auto bar = DrawNode::create();
-    bar->drawSolidRect({-90.f, barY}, {90.f, barY + 13.f}, Color4F(0.28f, 0.16f, 0.18f, 1.f));
-    if (health > 0.f)
-    {
-        bar->drawSolidRect({-90.f, barY}, {-90.f + 180.f * health, barY + 13.f}, Color4F(0.74f, 0.30f, 0.32f, 1.f));
-    }
-    view->addChild(bar);
-    MenuUI::addLabel(*view, std::to_string(unit.hp) + " / " + std::to_string(unit.maxHp), 17.f, {0.f, hpY});
+    const bool player = !identity.empty();
+    if (player)
+        label(*view, identity, 16.f, {middle, 140.f}, {inner, 19.f}, active ? mint : gold);
+    label(*view, unit.name, 20.f, {middle, player ? 116.f : 130.f}, {inner, player ? 21.f : 34.f},
+        unit.hp > 0 ? ink : Color4B(180, 185, 180, 255));
 
-    if (unit.block > 0)
-    {
-        auto block = MenuUI::addLabel(*view, u8"临时盾 " + std::to_string(unit.block), 15.f, {-59.f, shieldY});
-        block->setTextColor(Color4B(134, 204, 242, 255));
-    }
-    if (unit.persistentBlock > 0)
-    {
-        auto block = MenuUI::addLabel(*view, u8"持久盾 " + std::to_string(unit.persistentBlock), 15.f, {59.f, shieldY});
-        block->setTextColor(Color4B(245, 199, 128, 255));
-    }
+    const float fraction = unit.maxHp > 0 ?
+        std::clamp(static_cast<float>(unit.hp) / unit.maxHp, 0.f, 1.f) : 0.f;
+    frame->drawSolidRect({6.f, 78.f}, {width - 6.f, 102.f}, {0.22f, 0.10f, 0.12f, 1.f});
+    if (fraction > 0)
+        frame->drawSolidRect({6.f, 78.f}, {6.f + fraction * inner, 102.f}, {0.63f, 0.16f, 0.18f, 1.f});
+    label(*view, std::to_string(unit.hp) + " / " + std::to_string(unit.maxHp), 17.f,
+        {middle, 90.f}, {inner - 4.f, 22.f});
 
-    std::vector<std::pair<std::string, int>> statuses(unit.statuses.begin(), unit.statuses.end());
-    std::sort(statuses.begin(), statuses.end());
-    std::string summary;
-    for (std::size_t i = 0; i < statuses.size(); ++i)
+    const float cell = middle - 8.f;
+    const auto stat = [&](int col, float y, const std::string& text, Color4B color) {
+        label(*view, text, 16.f, {middle + (col ? 1.f : -1.f) * middle * .5f, y}, {cell, 21.f}, color);
+    };
+    stat(0, 65.f, u8"临时盾 " + std::to_string(unit.block), Color4B(152, 216, 255, 255));
+    stat(1, 65.f, u8"持久盾 " + std::to_string(unit.persistentBlock), gold);
+
+    std::string summary = unit.name;
+    int index = 0;
+    for (const auto key : {"strength", "weak", "vulnerable", "poison"})
     {
-        if (i > 0)
-        {
-            // Break between pairs so even long stack counts stay with their names.
-            summary += coop && i == 2 ? "\n" : "  ";
-        }
-        const auto& status = statuses[i];
-        summary += statusName(status.first) + " " + std::to_string(status.second);
+        auto value = unit.statuses.find(key);
+        if (value == unit.statuses.end() && std::string(key) == "strength")
+            value = unit.statuses.find("Strength");
+        if (value == unit.statuses.end() || !value->second) continue;
+        const float x = 4.f + index % 2 * middle;
+        const float y = 41.f - index / 2 * 25.f;
+        const float edge = width < 150.f ? 17.f : 22.f;
+        icon(*view, key, {x + edge * .5f, y}, edge);
+        const auto number = std::to_string(value->second);
+        const auto text = width < 150.f || number.size() > 5 ? number : statusName(key) + " " + number;
+        label(*view, text, 16.f, {x + (cell + edge) / 2.f, y}, {cell - edge, 21.f});
+        summary += "   " + statusName(key) + " " + number;
+        ++index;
     }
-    if (!summary.empty())
-    {
-        auto label = MenuUI::addLabel(*view, summary, 14.f, {0.f, coop ? -50.f : -51.f});
-        label->setDimensions(coop ? 240.f : 210.f, coop ? 36.f : 24.f);
-        label->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-        label->setOverflow(Label::Overflow::SHRINK);
-    }
+    view->setName(summary);
     return view;
 }

@@ -1,0 +1,34 @@
+from pathlib import Path
+import sys,os,tarfile,subprocess as sp,io
+tree=Path.cwd()
+sys.path.insert(0,str(tree/'tests'))
+import coop_interop as test
+W=Path(__file__).resolve().parent
+os.environ["PROJECTSTS_CONTENT_DIR"]=str(tree/"Resources")
+sdk=tree/"cocos2d"
+old=W/"old"
+if old.exists() or (W/"compat").exists():raise RuntimeError("use a fresh lab")
+raw=sp.check_output(["git","-C",sys.argv[1],"archive",test.BASELINE,"Classes","Resources"])
+with tarfile.open(fileobj=io.BytesIO(raw)) as tar:tar.extractall(old,filter="data")
+for key,cc in [("ms","cl"),("gcc","g++")]:
+    parent=W/"compat"/key
+    parent.mkdir(parents=True)
+    test.build(old,parent/"old",True,cc,sdk)
+    test.build(tree,parent/"new",False,cc,sdk)
+for host,guest in (('ms','ms'),('gcc','gcc'),('ms','gcc'),('gcc','ms')):
+    print('HOST',host,'GUEST',guest,flush=True)
+    a,b=[W/'compat'/host/v/'peer.exe' for v in ['old','new']]
+    c,d=[W/'compat'/guest/v/'peer.exe' for v in ['old','new']]
+    for h,g in ((b,c),(a,d),(b,d),(a,c)):
+        for seed in (0,1):test.run_pair(h,g,seed)
+    print('PASS 8 standard pairs',flush=True)
+    test.boundaries(b,(c,d))
+    print('PASS 8 numeric boundary pairs',flush=True)
+    if host==guest:
+        tag='enemyContentId/1'
+        test.rejected(c,[tag,'slime'])
+        for tail in ([tag],[tag,'x'*257],[tag,'slime','extra'],['unknown']):test.rejected(d,tail)
+        test.rejected(d, [], [99,1,1,'block',0,0,1000001,0,''])
+        test.rejected(d, [], [99,1,1,'damage',2,0,1,2000001,''])
+        print('PASS 7 strict reader checks',flush=True)
+print('PASS 32 normal, 32 boundary, 14 strict')
