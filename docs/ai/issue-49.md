@@ -21,13 +21,25 @@
 | MSVC x86 回归 | 在 VS 2022 x86 开发环境执行 run_tests.cmd，A 19/19，C/D 48/48，B 16/16，Stage 12/12，共 95/95。 |
 | 启动与构建 | Win32 Debug 与 Release 编链退出 0，各 29 个应用编译单元均含 /std:c++17 和 /utf-8，输出资源各 47/47 同字节。两套 -LaunchOnly 均在独立桌面创建「向尽头」窗口，各 3 次 WM_NULL 响应成功，正常关闭退出 0，未创建单机存档。 |
 
-## 与待合并界面的关系
+## 合入前的组合验证
 
-本分支以 main 为基线，没有合入其他功能分支。另用 [#45](https://github.com/CNnx686/projectSTS/pull/45) 的 `6e997319`、[#47](https://github.com/CNnx686/projectSTS/pull/47) 的 `e72d7d9c`、[#48](https://github.com/CNnx686/projectSTS/pull/48) 的 `e2aef41b` 对应组合树 `b86e8fbd` 做本地验证。
+初版以 main 为基线。当时另用 [#45](https://github.com/CNnx686/projectSTS/pull/45) 的 `6e997319`、[#47](https://github.com/CNnx686/projectSTS/pull/47) 的 `e72d7d9c`、[#48](https://github.com/CNnx686/projectSTS/pull/48) 的 `e2aef41b` 对应组合树 `b86e8fbd` 做本地验证。
 
 1. 保留三份 PR 的新逻辑，重用本次规范，补登记 `CombatCue.h`、`CombatFx.h` 和 `ExpeditionUI.h`，将 `BattleUI.h` 放入 Views 筛选器。这些头文件只存在于组合版本，不在主干工程添加悬空路径。
 2. 组合源代码排版检查 107 个文件通过。独立引擎目录 Debug 全量编链成功，47 份资源与输出逐字节相同，开发启动命令在隔离桌面运行后正常退出。启动验证没有操作真人桌面。
-3. 合并时需要保留最新场景实现，再应用排版和头文件登记。若基线变化，重新执行源码清单检查、双配置构建与界面回归。组合验证不会自动更新其他 PR。
+3. 初次验证只覆盖本地组合版本。以下记录对应实际同步主干后的代码。
+
+## 四项合并复核
+
+负责人在 [#51](https://github.com/CNnx686/projectSTS/issues/51) 确认仅本批四个 PR 可以自检合并。没有非作者批准记录，也没有使用管理员绕过或修改保护规则。Codex 使用 Git 和 GitHub CLI 核对各次合并的父提交、目录树及检查结果。
+
+- #45、#47、#48 依次合入 `7d7f2a68`、`a73439df`、`6cfae147`。最终组合树 `0a4dd0ae` 与早期界面回归树 `b86e8fbd` 只差文档。此前的双进程测试与三档窗口实测对应排版前的组合。
+- [#50](https://github.com/CNnx686/projectSTS/pull/50) 同步主干后为 `a94ea245`，树 `92a9e1c0`。保留最新场景与视图实现，处理 14 个文件冲突，补齐 VS 工程与筛选器中的新头文件。107 个 C++ 源文件与头文件按字节排除 BOM、空白和宏续行差异后，剩余三处差异均为说明注释。构建副本校对的 166 份文件仅存在 Windows 换行转换。
+- 执行 `tools/check_source.py --clang-format` 并指定 VS 2022 的 clang-format，107 份文件检查零错误。MSVC x86 下运行 `run_tests.cmd`，19、48、16、12 项分别通过，共 95/95。
+- Win32 Debug 在新目录运行 `setup_env.ps1` 编译。Release 在原工作分支复用同版引擎库，MSBuild 单编应用首次未指定 SolutionDir 导致 LNK1181，显式指定 `proj.win32/` 为解决方案目录后编链成功。两套用 `-LaunchOnly` 在隔离桌面启动，各响应三次，退出码均为 0，各 47 份资源逐文件一致。
+- 使用已核对的正式版 uv.dll 与许可文件，在独立目录执行 `tools/package_release.py` 制作及 `--verify-only` 验包。64 份文件通过，六张核心图可解码，x86 程序及动态库没有调试 CRT 依赖。隔离桌面从空工作目录冷启动，响应四次后正常退出，未写入存档。外部截屏为白色，此项只验证进程和窗口响应。
+
+本次合并复核没有重新进行全程人机交互、跨设备测试或人工美术验收。没有创建公开发行版。
 
 ## 边界与回退
 
