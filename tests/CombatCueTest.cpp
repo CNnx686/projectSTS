@@ -4,8 +4,7 @@
 #include <iostream>
 #include <set>
 
-int main()
-{
+int main() {
     using namespace combatfx;
     using K = sts::EventKind;
     std::set<Spell> seen;
@@ -13,8 +12,7 @@ int main()
          {"strike",          "defend",       "light_strike", "heavy_slash", "corrode",       "armor_break",
           "double_hit",      "poison_blade", "weaken",       "insight",     "iron_wall",     "metallicize",
           "thousand_blades", "blood_rage",   "break_guard",  "execute",     "battle_spirit", "all_in",
-          "chain_boost",     "spark",        "lainly_defend"})
-    {
+          "chain_boost",     "spark",        "lainly_defend"}) {
         assert(spell(key) == spell(key + u8"；消耗能量 1"));
         assert(spell(key) != Spell::Generic);
         assert(seen.insert(spell(key)).second);
@@ -57,8 +55,7 @@ int main()
     e.kind = K::Damage;
     e.detail = "";
     e.value = 2;
-    for (int i = 1; i <= 5; ++i)
-    {
+    for (int i = 1; i <= 5; ++i) {
         e.sequence = i;
         b.events.push_back(e);
     }
@@ -103,7 +100,8 @@ int main()
     loss.value = -3;
     std::vector<sts::BattleEvent> actions{loss, loss, loss, e, loss, e, loss};
     actions[0].actor = -1;
-    for (unsigned i = 0; i < actions.size(); ++i) actions[i].sequence = i + 1;
+    for (unsigned i = 0; i < actions.size(); ++i)
+        actions[i].sequence = i + 1;
     markImpact(actions, 3, .20f, times);
     markImpact(actions, 5, .30f, times);
     assert(times.size() == 5 && times.at(2) == times.at(3) && times.at(3) == times.at(4));

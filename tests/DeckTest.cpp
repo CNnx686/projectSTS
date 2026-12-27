@@ -4,8 +4,7 @@
 #include <iostream>
 
 // T11：弃牌堆洗回
-void testT11()
-{
+void testT11() {
     Deck deck;
 
     // 创建7张测试卡牌
@@ -32,8 +31,7 @@ void testT11()
 }
 
 // T12：抽牌堆和弃牌堆皆空
-void testT12()
-{
+void testT12() {
     Deck deck;
     deck.initialize({}, 42);
 
@@ -44,8 +42,7 @@ void testT12()
 }
 
 // T13：手牌上限
-void testT13()
-{
+void testT13() {
     Deck deck;
 
     std::vector<Card> cards(12);
@@ -63,14 +60,13 @@ void testT13()
 }
 
 // T15：能力牌进入消耗堆
-void testT15()
-{
+void testT15() {
     Deck deck;
 
     Card power;
     power.type = CardType::Power;
 
-    deck.initialize({ power }, 42);
+    deck.initialize({power}, 42);
 
     // 抽取能力牌
     bool drawn = deck.draw();
@@ -90,8 +86,7 @@ void testT15()
     assert(drawn == false);
 }
 
-int main()
-{
+int main() {
     testT11();
     std::cout << "T11 PASS\n";
 

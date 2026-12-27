@@ -9,8 +9,8 @@ if errorlevel 1 goto no_compiler
 
 rem Resolve the original Cocos2d-x SDK only for its bundled RapidJSON headers.
 set "ENGINE_ROOT="
-if defined COCOS2DX_ROOT if exist "%COCOS2DX_ROOT%\external\json\document.h" set "ENGINE_ROOT=%COCOS2DX_ROOT%"
-if not defined ENGINE_ROOT if exist "%~dp0cocos2d\external\json\document.h" set "ENGINE_ROOT=%~dp0cocos2d"
+if exist "%~dp0cocos2d\external\json\document.h" set "ENGINE_ROOT=%~dp0cocos2d"
+if not defined ENGINE_ROOT if defined COCOS2DX_ROOT if exist "%COCOS2DX_ROOT%\external\json\document.h" set "ENGINE_ROOT=%COCOS2DX_ROOT%"
 if not defined ENGINE_ROOT if exist "%~dp0cocos2d\external\rapidjson\include\json\document.h" set "ENGINE_ROOT=%~dp0cocos2d"
 if not defined ENGINE_ROOT goto no_engine
 
@@ -20,18 +20,15 @@ mkdir "%OUT%" >nul 2>&1
 if errorlevel 1 goto log_error
 set "PROJECTSTS_CONTENT_DIR=%CD%\Resources"
 
+set "SUITE_SOURCES=tests\test_main.cpp tests\test_map_generator.cpp tests\test_runstate_reward.cpp tests\test_save_rest.cpp tests\test_net_coop.cpp tests\test_stage_a_bridge.cpp"
+if /I "%~1"=="--stage" set "SUITE_SOURCES=tests\StageABridgeTest.cpp"
 echo C+D integration regression tests - MSVC C++17
 echo Content: "%PROJECTSTS_CONTENT_DIR%"
 echo Logs: "%OUT%"
 echo.
 
 cl /nologo /EHsc /std:c++17 /utf-8 /UNDEBUG /I"Classes" /I"%ENGINE_ROOT%\external" /I"%ENGINE_ROOT%\external\rapidjson\include" ^
-  tests\test_main.cpp ^
-  tests\test_map_generator.cpp ^
-  tests\test_runstate_reward.cpp ^
-  tests\test_save_rest.cpp ^
-  tests\test_net_coop.cpp ^
-  tests\test_stage_a_bridge.cpp ^
+  %SUITE_SOURCES% ^
   Classes\adventure\MapGenerator.cpp ^
   Classes\adventure\Reward.cpp ^
   Classes\adventure\RunState.cpp ^

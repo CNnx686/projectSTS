@@ -21,9 +21,9 @@ public:
         std::string stage;
     };
     static BattleScene* createScene(std::shared_ptr<sts::GameData> data, Complete onComplete,
-        Encounter encounter = {});
+                                    Encounter encounter = {});
     static BattleScene* createCoopScene(std::shared_ptr<LobbyScene::Room> room,
-        const std::vector<sts::net::CoopNotice>& initialNotices);
+                                        const std::vector<sts::net::CoopNotice>& initialNotices);
 
 private:
     struct TurnStamp {
@@ -43,8 +43,8 @@ private:
     void applyNotice(const sts::net::CoopNotice& notice);
     void drawStage(const sts::BattleView& battle, TurnStamp stamp);
     void drawControls(const sts::BattleView& battle, TurnStamp stamp);
-    void portrait(const sts::Unit& unit, const std::string& key, bool enemy,
-        cocos2d::Vec2 feet, cocos2d::Size bounds);
+    void portrait(const sts::Unit& unit, const std::string& key, bool enemy, cocos2d::Vec2 feet,
+                  cocos2d::Size bounds);
     void consumeEvents(const sts::BattleView& battle, sts::EventBatch batch);
     void showEffect(const sts::BattleEvent& event, float impactDelay = 0);
     void cancelTarget();

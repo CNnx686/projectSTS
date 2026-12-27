@@ -17,10 +17,8 @@ Size lastWindowSize(1280.f, 720.f);
 } // namespace
 #endif
 
-bool SettingsScene::init()
-{
-    if (!Scene::init())
-    {
+bool SettingsScene::init() {
+    if (!Scene::init()) {
         return false;
     }
 
@@ -29,11 +27,11 @@ bool SettingsScene::init()
     const auto center = MenuUI::center();
     halo(*this, center, 330);
     bevel(*pen(*this, center), {672, 560}, shade, brass, 28);
-    text(*this, u8"游戏设置", 46, center + Vec2(0,202), paper, true);
-    rule(*this, center + Vec2(0,151), 241);
-    text(*this, u8"游戏音量", 24, center + Vec2(-188,91));
-    auto volumeLabel = text(*this, std::to_string(GameAudio::volumePercent()) + "%",
-        26, center + Vec2(198,91), teal);
+    text(*this, u8"游戏设置", 46, center + Vec2(0, 202), paper, true);
+    rule(*this, center + Vec2(0, 151), 241);
+    text(*this, u8"游戏音量", 24, center + Vec2(-188, 91));
+    auto volumeLabel =
+        text(*this, std::to_string(GameAudio::volumePercent()) + "%", 26, center + Vec2(198, 91), teal);
     for (int i = -2; i <= 2; ++i)
         star(*pen(*this, center + Vec2(114.f * i, 6)), {}, 4, brass);
     auto slider = ui::Slider::create();
@@ -46,43 +44,41 @@ bool SettingsScene::init()
     slider->setPercent(GameAudio::volumePercent());
     slider->setPosition(center + Vec2(0, 41));
     slider->addEventListener([slider, volumeLabel](Ref*, ui::Slider::EventType event) {
-        if (event == ui::Slider::EventType::ON_PERCENTAGE_CHANGED)
-        {
+        if (event == ui::Slider::EventType::ON_PERCENTAGE_CHANGED) {
             const int percent = slider->getPercent();
             GameAudio::setVolumePercent(percent);
             volumeLabel->setString(std::to_string(percent) + "%");
         }
     });
     slider->addTouchEventListener([](Ref*, ui::Widget::TouchEventType event) {
-        if (event == ui::Widget::TouchEventType::ENDED)
-        {
+        if (event == ui::Widget::TouchEventType::ENDED) {
             GameAudio::playMenuEffect();
         }
     });
     addChild(slider);
 
-    text(*this, u8"显示模式", 24, center + Vec2(-188,-61));
-    modeButton_ = button(*this, "", center + Vec2(100,-61), {266,54}, Style::Slate, 21);
+    text(*this, u8"显示模式", 24, center + Vec2(-188, -61));
+    modeButton_ = button(*this, "", center + Vec2(100, -61), {266, 54}, Style::Slate, 21);
     modeButton_->addClickEventListener([this](Ref*) {
         toggleWindowMode();
         GameAudio::playMenuEffect();
     });
 
-    auto back = button(*this, u8"返回主菜单", center + Vec2(0,-200), {310,60}, Style::Gold);
+    auto back = button(*this, u8"返回主菜单", center + Vec2(0, -200), {310, 60}, Style::Gold);
     back->addClickEventListener([back](Ref*) {
-        if (!back->isEnabled()) return;
+        if (!back->isEnabled())
+            return;
         back->setEnabled(false);
         GameAudio::playMenuEffect();
         Director::getInstance()->popScene();
     });
-    feedback_ = text(*this, "", 19, center + Vec2(0,-129), gold);
+    feedback_ = text(*this, "", 19, center + Vec2(0, -129), gold);
 
     refreshWindowMode();
     return true;
 }
 
-void SettingsScene::refreshWindowMode()
-{
+void SettingsScene::refreshWindowMode() {
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
     const auto view = static_cast<GLViewImpl*>(Director::getInstance()->getOpenGLView());
     modeButton_->setEnabled(view != nullptr);
@@ -93,22 +89,17 @@ void SettingsScene::refreshWindowMode()
 #endif
 }
 
-void SettingsScene::toggleWindowMode()
-{
+void SettingsScene::toggleWindowMode() {
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
     const auto view = static_cast<GLViewImpl*>(Director::getInstance()->getOpenGLView());
-    if (!view)
-    {
+    if (!view) {
         return;
     }
 
     const bool wasFullscreen = view->isFullscreen();
-    if (wasFullscreen)
-    {
+    if (wasFullscreen) {
         view->setWindowed(static_cast<int>(lastWindowSize.width), static_cast<int>(lastWindowSize.height));
-    }
-    else
-    {
+    } else {
         lastWindowSize = view->getFrameSize();
         view->setFullscreen();
     }

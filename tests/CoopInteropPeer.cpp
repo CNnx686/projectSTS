@@ -12,10 +12,12 @@ using namespace sts;
 using namespace sts::net;
 
 static void check(bool condition) {
-    if (!condition) throw std::runtime_error("interop check failed");
+    if (!condition)
+        throw std::runtime_error("interop check failed");
 }
 static void ok(Result result) {
-    if (result.code != Error::Ok) throw std::runtime_error(result.message);
+    if (result.code != Error::Ok)
+        throw std::runtime_error(result.message);
 }
 
 // Drive the same old and new production endpoints. In the rejection cases the
@@ -31,9 +33,11 @@ static int boundary(CoopSession& peer, bool host, const std::string& mode) {
         for (const auto& n : peer.poll()) {
             if (n.kind == Notice::Disconnected) {
                 check(n.result.message != "Invalid peer message");
-                if (overflow && host) check(n.result.message == "Battle batch exceeds protocol limits");
+                if (overflow && host)
+                    check(n.result.message == "Battle batch exceeds protocol limits");
             }
-            if (!n.snapshot) continue;
+            if (!n.snapshot)
+                continue;
             const auto& s = *n.snapshot;
             check(s.revision == ++received && received <= last && !n.gap);
             if (hp) {
@@ -41,8 +45,10 @@ static int boundary(CoopSession& peer, bool host, const std::string& mode) {
                 for (const auto& enemy : s.enemies)
                     check(enemy.maxHp == 999998 || enemy.maxHp == 999999);
             } else {
-                if (received == 4) check(s.enemy.persistentBlock == 500000);
-                if (received == 5) check(s.enemy.persistentBlock == 1000000);
+                if (received == 4)
+                    check(s.enemy.persistentBlock == 500000);
+                if (received == 5)
+                    check(s.enemy.persistentBlock == 1000000);
                 if (received < 5 && s.activeSlot == (host ? 0 : 1))
                     ok(peer.endTurn(s.battleId, s.revision));
             }
@@ -50,7 +56,8 @@ static int boundary(CoopSession& peer, bool host, const std::string& mode) {
         if ((!host && !overflow && received == last) || peer.room().phase == RoomPhase::Offline) {
             check(received == last && (host ? started : true));
             check(last ? (peer.snapshot() && peer.snapshot()->revision == last) : !peer.snapshot());
-            if (overflow && last) check(peer.snapshot()->enemy.persistentBlock == 500000);
+            if (overflow && last)
+                check(peer.snapshot()->enemy.persistentBlock == 500000);
             std::cout << "PASS " << (host ? "host " : "guest ") << mode << " rev=" << last << '\n';
             return 0;
         }
@@ -64,8 +71,10 @@ static int boundary(CoopSession& peer, bool host, const std::string& mode) {
             fixed.pattern = {{IntentKind::Burrow, 0, 1, 500000, 0, {}},
                              {IntentKind::Burrow, 0, 1, overflow ? 500001 : 500000, 0, {}}};
             auto result = hp ? peer.startBattle(0) : peer.startBattle(0, fixed);
-            if (hp && overflow) check(result.code == Error::BadResult);
-            else ok(result);
+            if (hp && overflow)
+                check(result.code == Error::BadResult);
+            else
+                ok(result);
             started = true;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -85,7 +94,8 @@ int main(int argc, char** argv) try {
     } else {
         ok(peer.join("127.0.0.1", static_cast<std::uint16_t>(std::stoul(argv[1]))));
     }
-    if (std::string(argv[2]).find('-') != std::string::npos) return boundary(peer, host, argv[2]);
+    if (std::string(argv[2]).find('-') != std::string::npos)
+        return boundary(peer, host, argv[2]);
     bool ready = false, started = false;
     unsigned received = 0;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
@@ -96,7 +106,8 @@ int main(int argc, char** argv) try {
                 std::cout << "PASS rejected malformed packet before publication\n";
                 return 0;
             }
-            if (!notice.snapshot) continue;
+            if (!notice.snapshot)
+                continue;
             const auto& s = *notice.snapshot;
             check(s.revision == ++received && s.seed == seed && s.enemies.size() == (seed ? 1u : 2u));
 #ifndef LEGACY_PEER

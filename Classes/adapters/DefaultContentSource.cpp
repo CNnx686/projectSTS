@@ -17,14 +17,19 @@
 namespace sts {
 namespace {
 namespace fs = std::filesystem;
-std::string utf8Path(const fs::path& path) { return path.u8string(); }
+std::string utf8Path(const fs::path& path) {
+    return path.u8string();
+}
+// 数据和校验规则必须来自同一目录，避免混用不同版本的内容包。
 bool hasCatalogFiles(const fs::path& directory) {
-    static const char* names[] = {"cards.json","cards.schema.json","characters.json","characters.schema.json",
-        "enemies.json","enemies.schema.json","relics.json","relics.schema.json"};
+    static const char* names[] = {
+        "cards.json",   "cards.schema.json",   "characters.json", "characters.schema.json",
+        "enemies.json", "enemies.schema.json", "relics.json",     "relics.schema.json"};
     std::error_code ec;
     for (const char* name : names) {
         ec.clear();
-        if (!fs::is_regular_file(directory / name, ec) || ec) return false;
+        if (!fs::is_regular_file(directory / name, ec) || ec)
+            return false;
     }
     return true;
 }
@@ -37,34 +42,41 @@ std::string defaultContentDirectory() {
     if (_dupenv_s(&value, nullptr, "PROJECTSTS_CONTENT_DIR") != 0)
         throw std::runtime_error("Cannot read PROJECTSTS_CONTENT_DIR");
     std::unique_ptr<char, decltype(&std::free)> configured(value, &std::free);
-    if (value && *value) return value;
+    if (value && *value)
+        return value;
 #else
     if (const char* configured = std::getenv("PROJECTSTS_CONTENT_DIR"))
-        if (*configured) return configured;
+        if (*configured)
+            return configured;
 #endif
 #ifdef _WIN32
     std::vector<wchar_t> executable(32768, wchar_t());
-    const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
+    const DWORD length =
+        GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
     if (length > 0 && length < executable.size()) {
         fs::path cursor = fs::path(std::wstring(executable.data(), length)).parent_path();
         for (int depth = 0; depth < 5 && !cursor.empty(); ++depth) {
             candidates.push_back(cursor / L"Resources");
             const fs::path parent = cursor.parent_path();
-            if (parent == cursor) break;
+            if (parent == cursor)
+                break;
             cursor = parent;
         }
     }
 #endif
     std::error_code ec;
     fs::path cursor = fs::current_path(ec);
-    if (!ec) for (int depth = 0; depth < 5 && !cursor.empty(); ++depth) {
-        candidates.push_back(cursor / "Resources");
-        const fs::path parent = cursor.parent_path();
-        if (parent == cursor) break;
-        cursor = parent;
-    }
+    if (!ec)
+        for (int depth = 0; depth < 5 && !cursor.empty(); ++depth) {
+            candidates.push_back(cursor / "Resources");
+            const fs::path parent = cursor.parent_path();
+            if (parent == cursor)
+                break;
+            cursor = parent;
+        }
     for (const auto& candidate : candidates)
-        if (hasCatalogFiles(candidate)) return utf8Path(candidate);
+        if (hasCatalogFiles(candidate))
+            return utf8Path(candidate);
     return candidates.empty() ? std::string("Resources") : utf8Path(candidates.front());
 }
 
@@ -74,25 +86,37 @@ using Encounter = std::vector<CoreEncounterEnemy>;
 
 Type displayType(CardType type) {
     switch (type) {
-    case CardType::Attack: return Type::Attack;
-    case CardType::Skill: return Type::Skill;
-    case CardType::Power: return Type::Power;
+    case CardType::Attack:
+        return Type::Attack;
+    case CardType::Skill:
+        return Type::Skill;
+    case CardType::Power:
+        return Type::Power;
     }
     return Type::Skill;
 }
 Target displayTarget(TargetType target) {
     switch (target) {
-    case TargetType::Enemy: return Target::Enemy;
-    case TargetType::Self: return Target::Self;
-    case TargetType::AllEnemies: return Target::AllEnemies;
-    case TargetType::None: return Target::None;
+    case TargetType::Enemy:
+        return Target::Enemy;
+    case TargetType::Self:
+        return Target::Self;
+    case TargetType::AllEnemies:
+        return Target::AllEnemies;
+    case TargetType::None:
+        return Target::None;
     }
     return Target::None;
 }
 Card displayCard(const content::CardDefinition& definition) {
     const ::Card& card = definition.card;
-    return Card{card.id, card.name, definition.description, card.cost,
-                displayType(card.type), displayTarget(card.target), definition.pool};
+    return Card{card.id,
+                card.name,
+                definition.description,
+                card.cost,
+                displayType(card.type),
+                displayTarget(card.target),
+                definition.pool};
 }
 
 class DefaultContentSource final : public BattleContentSource {
@@ -136,7 +160,8 @@ public:
     Pools rewardPools(const std::string& character) const override {
         Pools pools;
         const auto* definition = library_.findCharacter(character);
-        if (!definition) return pools;
+        if (!definition)
+            return pools;
         const auto excluded = [&](const std::string& id) {
             const auto& exclusions = definition->rewardExclusions;
             return std::find(exclusions.begin(), exclusions.end(), id) != exclusions.end();
@@ -146,11 +171,14 @@ public:
                 pools.exclusive.push_back(card.card.id);
                 return;
             }
-            if (card.pool != "common" || excluded(card.card.id)) return;
+            if (card.pool != "common" || excluded(card.card.id))
+                return;
             pools.common.push_back(card.card.id);
         };
-        for (const auto& entry : library_.cards()) append(entry);
-        for (const auto& entry : library_.variants()) append(entry);
+        for (const auto& entry : library_.cards())
+            append(entry);
+        for (const auto& entry : library_.variants())
+            append(entry);
         return pools;
     }
 
@@ -158,11 +186,15 @@ public:
         const auto slime = configuredEnemy(Enemy::Slime);
         const auto mage = configuredEnemy(Enemy::SkeletonMage);
         const auto beast = configuredEnemy(Enemy::RockBeast);
-        if (in.kind == NodeKind::Boss) return Encounter{{configuredEnemy(Enemy::Gatekeeper)}};
-        if (in.kind == NodeKind::Elite) return Encounter{beast, slime};
-        if (in.kind != NodeKind::Fight) return std::nullopt;
+        if (in.kind == NodeKind::Boss)
+            return Encounter{{configuredEnemy(Enemy::Gatekeeper)}};
+        if (in.kind == NodeKind::Elite)
+            return Encounter{beast, slime};
+        if (in.kind != NodeKind::Fight)
+            return std::nullopt;
         const bool first = (std::mt19937(in.seed)() & 1u) == 0;
-        if (in.nodeId <= 10) return first ? Encounter{slime, slime} : Encounter{mage};
+        if (in.nodeId <= 10)
+            return first ? Encounter{slime, slime} : Encounter{mage};
         return first ? Encounter{mage, slime} : Encounter{beast};
     }
 
@@ -177,7 +209,8 @@ public:
 private:
     CoreEncounterEnemy configuredEnemy(Enemy kind) const {
         const auto* definition = library_.findEnemy(kind);
-        if (!definition) throw std::invalid_argument("Missing enemy in content catalog");
+        if (!definition)
+            throw std::invalid_argument("Missing enemy in content catalog");
         // A ranged HP value must be resolved by Battle's seeded RNG, not here.
         const int hp = definition->maxHpMax > definition->maxHp ? 0 : definition->maxHp;
         return CoreEncounterEnemy{definition->name, hp, {}, definition->kind, definition->id};

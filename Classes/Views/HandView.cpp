@@ -8,8 +8,8 @@ using namespace cocos2d;
 
 namespace {
 
-ui::Layout* face(BattleUI::PanelText& labels, const sts::Card& card, Size size, bool selected, const std::string& reason)
-{
+ui::Layout* face(BattleUI::PanelText& labels, const sts::Card& card, Size size, bool selected,
+                 const std::string& reason) {
     using namespace BattleUI;
     const bool attack = card.type == sts::Type::Attack;
     const bool power = card.type == sts::Type::Power;
@@ -27,8 +27,7 @@ ui::Layout* face(BattleUI::PanelText& labels, const sts::Card& card, Size size, 
     const float inner = size.width - 14.f;
     auto border = ArtManifest::create(ArtManifest::Category::CardFrame, frame, size);
     border.node->setPosition({x, h / 2.f});
-    if (border.sprite)
-    {
+    if (border.sprite) {
         // Only the ornamental border stretches. Icons and portraits retain their aspect.
         border.sprite->setScaleX(size.width / border.sprite->getContentSize().width);
         border.sprite->setScaleY(h / border.sprite->getContentSize().height);
@@ -43,24 +42,24 @@ ui::Layout* face(BattleUI::PanelText& labels, const sts::Card& card, Size size, 
     labels.label(*view, type, 16.f, {x + 14.f, h - 21.f}, {size.width - 41.f, 22.f}, accent);
     labels.label(*view, card.name, 21.f, {x, h - 51.f}, {inner, 28.f}, selected ? gold : ink);
     std::string footer = selected ? u8"已选中" : reason;
-    if (power) footer = footer.empty() ? u8"消耗" : u8"消耗 · " + footer;
+    if (power)
+        footer = footer.empty() ? u8"消耗" : u8"消耗 · " + footer;
     const float bottom = footer.empty() ? 11.f : 35.f;
-    labels.label(*view, card.text, 17.f, {x, (h - 68.f + bottom) / 2.f}, {inner, h - 68.f - bottom},
-        ink, true, PanelText::Height::Refit);
+    labels.label(*view, card.text, 17.f, {x, (h - 68.f + bottom) / 2.f}, {inner, h - 68.f - bottom}, ink,
+                 true, PanelText::Height::Refit);
     if (!footer.empty())
-        labels.label(*view, footer, 16.f, {x, 21.f}, {inner, 22.f}, reason.empty() ? gold : Color4B(255, 168, 143, 255));
+        labels.label(*view, footer, 16.f, {x, 21.f}, {inner, 22.f},
+                     reason.empty() ? gold : Color4B(255, 168, 143, 255));
     return view;
 }
 
 } // namespace
 
 Node* HandView::create(BattleUI::PanelText& labels, const sts::BattleView& battle, const sts::GameData& data,
-    std::optional<std::uint64_t> selected, Click click)
-{
+                       std::optional<std::uint64_t> selected, Click click) {
     auto row = Node::create();
     const auto count = battle.hand.size();
-    if (count == 0)
-    {
+    if (count == 0) {
         MenuUI::addLabel(*row, u8"当前没有手牌", 20.f, Vec2::ZERO);
         return row;
     }
@@ -75,13 +74,13 @@ Node* HandView::create(BattleUI::PanelText& labels, const sts::BattleView& battl
     const float columns = static_cast<float>(count);
     const float gap = count > 6 ? 4.f : 8.f;
     const float width = std::min(116.f, (784.f + gap) / columns - gap);
-    for (const auto& handCard : battle.hand)
-    {
+    for (const auto& handCard : battle.hand) {
         auto card = data.card(handCard.card);
-        const auto reason = !card ? u8"资料不可用" : !battle.playerTurn ? u8"等待行动" :
-            card->cost > battle.energy ? u8"能量不足" : "";
-        if (!card)
-        {
+        const auto reason = !card                        ? u8"资料不可用"
+                            : !battle.playerTurn         ? u8"等待行动"
+                            : card->cost > battle.energy ? u8"能量不足"
+                                                         : "";
+        if (!card) {
             card.emplace();
             card->name = u8"未知卡牌";
         }
@@ -106,10 +105,12 @@ Node* HandView::create(BattleUI::PanelText& labels, const sts::BattleView& battl
             return slot.button->getBoundingBox().containsPoint(cursor);
         });
         const auto next = it == slots.rend() ? nullptr : it->button;
-        if (hovered == next) return;
+        if (hovered == next)
+            return;
         hovered = next;
         preview->removeAllChildren();
-        if (!next) return;
+        if (!next)
+            return;
         BattleUI::PanelText previewText;
         auto card = face(previewText, it->card, {166.f, 196.f}, it->selected, it->reason);
         card->setTouchEnabled(false);

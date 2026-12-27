@@ -3,8 +3,7 @@
 #include <iostream>
 #include <set>
 
-void testInitialization()
-{
+void testInitialization() {
     Battle battle(42);
     std::vector<Card> cards(10);
     assert(battle.addPlayer(80, cards));
@@ -27,8 +26,7 @@ void testInitialization()
     std::cout << "Battle initialization PASS\n";
 }
 
-void testBattleStart()
-{
+void testBattleStart() {
     Battle battle(42);
     std::vector<Card> cards(10);
     assert(battle.addPlayer(80, cards));
@@ -57,8 +55,7 @@ void testBattleStart()
     std::cout << "Battle start PASS\n";
 }
 
-void testEnergy()
-{
+void testEnergy() {
     BattlePlayer player(80, {}, 42);
     assert(player.getEnergy() == 0);
     player.resetEnergy();
@@ -88,8 +85,7 @@ void testEnergy()
     std::cout << "Energy management PASS\n";
 }
 
-Card makeBlockCard(int cost)
-{
+Card makeBlockCard(int cost) {
     Card card;
     card.id = "test_block";
     card.name = "Test Block";
@@ -103,8 +99,7 @@ Card makeBlockCard(int cost)
     return card;
 }
 
-void testPlayCardValidation()
-{
+void testPlayCardValidation() {
     Battle battle(42);
     std::vector<Card> cards(10, makeBlockCard(2));
     assert(battle.addPlayer(80, cards));
@@ -128,8 +123,7 @@ void testPlayCardValidation()
     std::cout << "PlayCard validation PASS\n";
 }
 
-void testT14()
-{
+void testT14() {
     Battle battle(42);
     std::vector<Card> cards(10, makeBlockCard(2));
     assert(battle.addPlayer(80, cards));
@@ -154,17 +148,18 @@ void testT14()
     std::cout << "T14 PASS\n";
 }
 
-void testZeroCostCard()
-{
+void testZeroCostCard() {
     Battle battle(42);
     assert(battle.addPlayer(80, {makeBlockCard(0), makeBlockCard(3)}));
     assert(battle.addEnemy(std::make_unique<Combatant>(40)));
     assert(battle.startBattle());
     int index = -1;
     const auto& hand = battle.getPlayer(0).deck.getHand();
-    for (int i = 0; i < static_cast<int>(hand.size()); ++i)
-    {
-        if (hand[i].card.cost == 3) { index = i; break; }
+    for (int i = 0; i < static_cast<int>(hand.size()); ++i) {
+        if (hand[i].card.cost == 3) {
+            index = i;
+            break;
+        }
     }
     assert(index != -1);
     assert(battle.playCard(0, index) == PlayCardResult::Success);
@@ -177,8 +172,7 @@ void testZeroCostCard()
     std::cout << "Zero cost card PASS\n";
 }
 
-void testEnemyTarget()
-{
+void testEnemyTarget() {
     Battle battle(42);
     Card attack;
     attack.cost = 1;
@@ -205,19 +199,16 @@ void testEnemyTarget()
     std::cout << "Enemy target validation PASS\n";
 }
 
-void testGlobalInstanceIds()
-{
+void testGlobalInstanceIds() {
     Battle battle(42);
     assert(battle.addPlayer(80, std::vector<Card>(10, makeBlockCard(1))));
     assert(battle.addPlayer(65, std::vector<Card>(9, makeBlockCard(1))));
     std::set<CardInstanceId> ids;
-    for (const auto& card : battle.getPlayer(0).deck.getDrawPile())
-    {
+    for (const auto& card : battle.getPlayer(0).deck.getDrawPile()) {
         assert(card.instance >= 1 && card.instance <= 10);
         assert(ids.insert(card.instance).second);
     }
-    for (const auto& card : battle.getPlayer(1).deck.getDrawPile())
-    {
+    for (const auto& card : battle.getPlayer(1).deck.getDrawPile()) {
         assert(card.instance >= 11 && card.instance <= 19);
         assert(ids.insert(card.instance).second);
     }
@@ -225,8 +216,7 @@ void testGlobalInstanceIds()
     std::cout << "Global instance IDs PASS\n";
 }
 
-int main()
-{
+int main() {
     testInitialization();
     testBattleStart();
     testEnergy();

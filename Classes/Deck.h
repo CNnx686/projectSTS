@@ -11,23 +11,16 @@
 #include <limits>
 #include <stdexcept>
 
-class Deck
-{
+class Deck {
 public:
-
     Deck() = default;
 
     // 初始化本场战斗的牌组
-    void initialize(const std::vector<Card>& initialDeck,
-        unsigned int seed,
-        CardInstanceId firstInstance = 1)
-    {
+    void initialize(const std::vector<Card>& initialDeck, unsigned int seed,
+                    CardInstanceId firstInstance = 1) {
         // 检查编号范围是否合法
         if (firstInstance == 0 ||
-            initialDeck.size() >
-            (std::numeric_limits<CardInstanceId>::max)()
-            - firstInstance)
-        {
+            initialDeck.size() > (std::numeric_limits<CardInstanceId>::max)() - firstInstance) {
             throw std::invalid_argument("Invalid instance range");
         }
 
@@ -44,8 +37,7 @@ public:
         // 为每张卡牌分配实例编号
         CardInstanceId nextInstance = firstInstance;
 
-        for (const Card& card : initialDeck)
-        {
+        for (const Card& card : initialDeck) {
             CardInstance instance;
 
             instance.instance = nextInstance;
@@ -61,32 +53,22 @@ public:
     }
 
     // 洗牌
-    void shuffle()
-    {
-        std::shuffle(
-            drawPile_.begin(),
-            drawPile_.end(),
-            rng_);
-    }
+    void shuffle() { std::shuffle(drawPile_.begin(), drawPile_.end(), rng_); }
 
     // 抽取一张卡牌
-    bool draw()
-    {
+    bool draw() {
         // 手牌上限为10张
-        if (hand_.size() >= 10)
-        {
+        if (hand_.size() >= 10) {
             return false;
         }
 
         // 抽牌堆为空时，尝试洗回弃牌堆
-        if (drawPile_.empty())
-        {
+        if (drawPile_.empty()) {
             reshuffle();
         }
 
         // 两个牌堆都为空
-        if (drawPile_.empty())
-        {
+        if (drawPile_.empty()) {
             return false;
         }
 
@@ -99,14 +81,11 @@ public:
     }
 
     // 连续抽取指定数量的卡牌
-    int drawCards(int count)
-    {
+    int drawCards(int count) {
         int drawn = 0;
 
-        for (int i = 0; i < count; ++i)
-        {
-            if (!draw())
-            {
+        for (int i = 0; i < count; ++i) {
+            if (!draw()) {
                 break;
             }
 
@@ -117,14 +96,9 @@ public:
     }
 
     // 根据实例编号查找手牌下标
-    int findHandIndex(CardInstanceId instance) const
-    {
-        for (int i = 0;
-            i < static_cast<int>(hand_.size());
-            ++i)
-        {
-            if (hand_[i].instance == instance)
-            {
+    int findHandIndex(CardInstanceId instance) const {
+        for (int i = 0; i < static_cast<int>(hand_.size()); ++i) {
+            if (hand_[i].instance == instance) {
                 return i;
             }
         }
@@ -134,18 +108,14 @@ public:
     }
 
     // 开始结算一张卡牌
-    bool beginPlay(int index)
-    {
+    bool beginPlay(int index) {
         // 不允许同时结算两张不同的牌
-        if (resolvingCard_.has_value())
-        {
+        if (resolvingCard_.has_value()) {
             return false;
         }
 
         // 检查手牌下标
-        if (index < 0 ||
-            index >= static_cast<int>(hand_.size()))
-        {
+        if (index < 0 || index >= static_cast<int>(hand_.size())) {
             return false;
         }
 
@@ -159,23 +129,18 @@ public:
     }
 
     // 完成卡牌结算
-    bool finishPlay()
-    {
+    bool finishPlay() {
         // 没有正在结算的卡牌
-        if (!resolvingCard_.has_value())
-        {
+        if (!resolvingCard_.has_value()) {
             return false;
         }
 
         const CardInstance& instance = resolvingCard_.value();
 
         // 能力牌进入消耗堆
-        if (instance.card.type == CardType::Power)
-        {
+        if (instance.card.type == CardType::Power) {
             exhaustPile_.push_back(instance);
-        }
-        else
-        {
+        } else {
             // 攻击牌和技能牌进入弃牌堆
             discardPile_.push_back(instance);
         }
@@ -187,16 +152,11 @@ public:
     }
 
     // 查询是否有卡牌正在结算
-    bool isResolving() const
-    {
-        return resolvingCard_.has_value();
-    }
+    bool isResolving() const { return resolvingCard_.has_value(); }
 
     // 保留原有接口，兼容旧测试
-    bool movePlayedCard(int index)
-    {
-        if (!beginPlay(index))
-        {
+    bool movePlayedCard(int index) {
+        if (!beginPlay(index)) {
             return false;
         }
 
@@ -204,66 +164,34 @@ public:
     }
 
     // 将剩余手牌全部放入弃牌堆
-    void discardHand()
-    {
-        discardPile_.insert(
-            discardPile_.end(),
-            hand_.begin(),
-            hand_.end());
+    void discardHand() {
+        discardPile_.insert(discardPile_.end(), hand_.begin(), hand_.end());
 
         hand_.clear();
     }
 
     // 获取各牌堆数量
-    int getDrawPileCount() const
-    {
-        return static_cast<int>(drawPile_.size());
-    }
+    int getDrawPileCount() const { return static_cast<int>(drawPile_.size()); }
 
-    int getHandCount() const
-    {
-        return static_cast<int>(hand_.size());
-    }
+    int getHandCount() const { return static_cast<int>(hand_.size()); }
 
-    int getDiscardPileCount() const
-    {
-        return static_cast<int>(discardPile_.size());
-    }
+    int getDiscardPileCount() const { return static_cast<int>(discardPile_.size()); }
 
-    int getExhaustPileCount() const
-    {
-        return static_cast<int>(exhaustPile_.size());
-    }
+    int getExhaustPileCount() const { return static_cast<int>(exhaustPile_.size()); }
 
     // 获取各牌堆的只读引用
-    const std::vector<CardInstance>& getHand() const
-    {
-        return hand_;
-    }
+    const std::vector<CardInstance>& getHand() const { return hand_; }
 
-    const std::vector<CardInstance>& getDrawPile() const
-    {
-        return drawPile_;
-    }
+    const std::vector<CardInstance>& getDrawPile() const { return drawPile_; }
 
-    const std::vector<CardInstance>& getDiscardPile() const
-    {
-        return discardPile_;
-    }
+    const std::vector<CardInstance>& getDiscardPile() const { return discardPile_; }
 
-    const std::vector<CardInstance>& getExhaustPile() const
-    {
-        return exhaustPile_;
-    }
+    const std::vector<CardInstance>& getExhaustPile() const { return exhaustPile_; }
 
 private:
-
     // 将弃牌堆洗回抽牌堆
-    void reshuffle()
-    {
-        if (!drawPile_.empty() ||
-            discardPile_.empty())
-        {
+    void reshuffle() {
+        if (!drawPile_.empty() || discardPile_.empty()) {
             return;
         }
 
@@ -285,4 +213,4 @@ private:
     std::mt19937 rng_;
 };
 
-#endif  // PROJECTSTS_DECK_H_
+#endif // PROJECTSTS_DECK_H_

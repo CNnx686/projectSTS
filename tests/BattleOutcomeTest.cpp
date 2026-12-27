@@ -2,8 +2,7 @@
 #include <cassert>
 #include <iostream>
 
-Card makeAttack(int damage)
-{
+Card makeAttack(int damage) {
     Card c;
     c.id = "test_attack";
     c.name = "Test attack";
@@ -17,16 +16,14 @@ Card makeAttack(int damage)
     return c;
 }
 
-CoreEnemyIntent makeEnemyAttack(int damage)
-{
+CoreEnemyIntent makeEnemyAttack(int damage) {
     CoreEnemyIntent i;
     i.kind = CoreIntentKind::Attack;
     i.damage = damage;
     return i;
 }
 
-void testOutcomeTruthTable()
-{
+void testOutcomeTruthTable() {
     assert(!Battle::decideOutcome(true, true));
     assert(Battle::decideOutcome(true, false) == BattlePhase::Victory);
     assert(Battle::decideOutcome(false, true) == BattlePhase::Defeat);
@@ -34,8 +31,7 @@ void testOutcomeTruthTable()
     std::cout << "Outcome truth table PASS\n";
 }
 
-void testSingleVictory()
-{
+void testSingleVictory() {
     Battle b(42);
     assert(!b.getOutcome());
     assert(b.addPlayer(80, 37, {makeAttack(10)}));
@@ -55,8 +51,7 @@ void testSingleVictory()
     std::cout << "Single victory and terminal guard PASS\n";
 }
 
-void testSingleDefeat()
-{
+void testSingleDefeat() {
     Battle b(42);
     assert(b.addPlayer(80, 3, {makeAttack(1)}));
     assert(b.addEnemy(std::make_unique<Combatant>(40), {makeEnemyAttack(4)}));
@@ -70,8 +65,7 @@ void testSingleDefeat()
     std::cout << "Single defeat PASS\n";
 }
 
-void testCoopRecovery()
-{
+void testCoopRecovery() {
     Battle b(42);
     assert(b.addPlayer(65, 2, {makeAttack(10)}));
     assert(b.addPlayer(80, 60, {makeAttack(10)}));
@@ -97,8 +91,7 @@ void testCoopRecovery()
     std::cout << "Coop post-victory recovery PASS\n";
 }
 
-void testTeamDefeat()
-{
+void testTeamDefeat() {
     Battle b(42);
     assert(b.addPlayer(80, 2, {}));
     assert(b.addPlayer(65, 2, {}));
@@ -113,8 +106,7 @@ void testTeamDefeat()
     std::cout << "Team defeat without recovery PASS\n";
 }
 
-int main()
-{
+int main() {
     testOutcomeTruthTable();
     testSingleVictory();
     testSingleDefeat();

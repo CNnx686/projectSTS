@@ -58,12 +58,8 @@ inline TestContext*& currentContextPtr() {
 
 class ScopedContext {
 public:
-    explicit ScopedContext(TestContext* next) : prev_(currentContextPtr()) {
-        currentContextPtr() = next;
-    }
-    ~ScopedContext() {
-        currentContextPtr() = prev_;
-    }
+    explicit ScopedContext(TestContext* next) : prev_(currentContextPtr()) { currentContextPtr() = next; }
+    ~ScopedContext() { currentContextPtr() = prev_; }
     ScopedContext(const ScopedContext&) = delete;
     ScopedContext& operator=(const ScopedContext&) = delete;
 
@@ -71,17 +67,13 @@ private:
     TestContext* prev_ = nullptr;
 };
 
-template <typename T, typename = void>
-struct HasOstreamInsert : std::false_type {};
+template <typename T, typename = void> struct HasOstreamInsert : std::false_type {};
 
 template <typename T>
-struct HasOstreamInsert<
-    T,
-    std::void_t<decltype(std::declval<std::ostream&>() << std::declval<const T&>())>>
+struct HasOstreamInsert<T, std::void_t<decltype(std::declval<std::ostream&>() << std::declval<const T&>())>>
     : std::true_type {};
 
-template <typename T>
-std::string formatValue(const T& value) {
+template <typename T> std::string formatValue(const T& value) {
     using Decayed = std::decay_t<T>;
     if constexpr (std::is_same_v<Decayed, bool>) {
         return value ? "true" : "false";
@@ -91,8 +83,7 @@ std::string formatValue(const T& value) {
         return "\"" + value + "\"";
     } else if constexpr (std::is_same_v<Decayed, std::string_view>) {
         return "\"" + std::string(value) + "\"";
-    } else if constexpr (std::is_same_v<Decayed, const char*> ||
-                         std::is_same_v<Decayed, char*>) {
+    } else if constexpr (std::is_same_v<Decayed, const char*> || std::is_same_v<Decayed, char*>) {
         if constexpr (!std::is_array_v<T>) {
             if (value == nullptr) {
                 return "nullptr";
@@ -116,8 +107,7 @@ std::string formatValue(const T& value) {
     }
 }
 
-template <typename A, typename B>
-bool valuesEqual(const A& a, const B& b) {
+template <typename A, typename B> bool valuesEqual(const A& a, const B& b) {
     using DA = std::decay_t<A>;
     using DB = std::decay_t<B>;
 
@@ -140,9 +130,8 @@ bool valuesEqual(const A& a, const B& b) {
             }
         }
         return std::strcmp(pa, pb) == 0;
-    } else if constexpr (std::is_integral_v<DA> && std::is_integral_v<DB> &&
-                         !std::is_same_v<DA, bool> && !std::is_same_v<DB, bool> &&
-                         (std::is_signed_v<DA> != std::is_signed_v<DB>)) {
+    } else if constexpr (std::is_integral_v<DA> && std::is_integral_v<DB> && !std::is_same_v<DA, bool> &&
+                         !std::is_same_v<DB, bool> && (std::is_signed_v<DA> != std::is_signed_v<DB>)) {
         if constexpr (std::is_signed_v<DA>) {
             if (a < 0) {
                 return false;
@@ -159,14 +148,12 @@ bool valuesEqual(const A& a, const B& b) {
     }
 }
 
-template <typename A, typename B>
-bool valueLessOrEqual(const A& a, const B& b) {
+template <typename A, typename B> bool valueLessOrEqual(const A& a, const B& b) {
     using DA = std::decay_t<A>;
     using DB = std::decay_t<B>;
 
-    if constexpr (std::is_integral_v<DA> && std::is_integral_v<DB> &&
-                  !std::is_same_v<DA, bool> && !std::is_same_v<DB, bool> &&
-                  (std::is_signed_v<DA> != std::is_signed_v<DB>)) {
+    if constexpr (std::is_integral_v<DA> && std::is_integral_v<DB> && !std::is_same_v<DA, bool> &&
+                  !std::is_same_v<DB, bool> && (std::is_signed_v<DA> != std::is_signed_v<DB>)) {
         if constexpr (std::is_signed_v<DA>) {
             if (a < 0) {
                 return true;
@@ -194,13 +181,8 @@ inline void recordFailure(Failure f) {
     }
 }
 
-inline bool checkBool(const char* file,
-                      int line,
-                      const char* macroName,
-                      const char* exprStr,
-                      bool actual,
-                      bool expected,
-                      const std::string& detailMsg = "") {
+inline bool checkBool(const char* file, int line, const char* macroName, const char* exprStr, bool actual,
+                      bool expected, const std::string& detailMsg = "") {
     if (actual == expected) {
         return true;
     }
@@ -216,12 +198,8 @@ inline bool checkBool(const char* file,
 }
 
 template <typename ActualT, typename ExpectedT>
-bool checkEq(const char* file,
-             int line,
-             const char* actualExpr,
-             const char* expectedExpr,
-             const ActualT& actual,
-             const ExpectedT& expected) {
+bool checkEq(const char* file, int line, const char* actualExpr, const char* expectedExpr,
+             const ActualT& actual, const ExpectedT& expected) {
     if (valuesEqual(actual, expected)) {
         return true;
     }
@@ -236,12 +214,8 @@ bool checkEq(const char* file,
 }
 
 template <typename ActualT, typename UnexpectedT>
-bool checkNe(const char* file,
-             int line,
-             const char* actualExpr,
-             const char* unexpectedExpr,
-             const ActualT& actual,
-             const UnexpectedT& unexpected) {
+bool checkNe(const char* file, int line, const char* actualExpr, const char* unexpectedExpr,
+             const ActualT& actual, const UnexpectedT& unexpected) {
     if (!valuesEqual(actual, unexpected)) {
         return true;
     }
@@ -256,14 +230,8 @@ bool checkNe(const char* file,
 }
 
 template <typename ValT, typename LowT, typename HighT>
-bool checkInRange(const char* file,
-                  int line,
-                  const char* valExpr,
-                  const char* lowExpr,
-                  const char* highExpr,
-                  const ValT& val,
-                  const LowT& low,
-                  const HighT& high) {
+bool checkInRange(const char* file, int line, const char* valExpr, const char* lowExpr, const char* highExpr,
+                  const ValT& val, const LowT& low, const HighT& high) {
     if (valueLessOrEqual(low, val) && valueLessOrEqual(val, high)) {
         return true;
     }
@@ -305,9 +273,8 @@ inline void splitCommaPatterns(const std::string& arg, std::vector<std::string>&
     std::size_t start = 0;
     while (start <= arg.size()) {
         const std::size_t comma = arg.find(',', start);
-        const std::string token = (comma == std::string::npos)
-                                      ? arg.substr(start)
-                                      : arg.substr(start, comma - start);
+        const std::string token =
+            (comma == std::string::npos) ? arg.substr(start) : arg.substr(start, comma - start);
         if (!token.empty()) {
             out.push_back(token);
         }
@@ -318,7 +285,7 @@ inline void splitCommaPatterns(const std::string& arg, std::vector<std::string>&
     }
 }
 
-}  // namespace detail
+} // namespace detail
 
 class Registry {
 public:
@@ -341,18 +308,13 @@ public:
         tests_.push_back(std::move(tc));
     }
 
-    const std::vector<TestCase>& tests() const {
-        return tests_;
-    }
+    const std::vector<TestCase>& tests() const { return tests_; }
 
 private:
     std::vector<TestCase> tests_;
 };
 
-inline void registerTest(std::string id,
-                         std::string name,
-                         TestFunc fn,
-                         std::string suite = "") {
+inline void registerTest(std::string id, std::string name, TestFunc fn, std::string suite = "") {
     Registry::instance().add(std::move(id), std::move(name), fn, std::move(suite));
 }
 
@@ -420,16 +382,14 @@ inline TestResult executeIsolated(const TestCase& tc) {
 }
 
 inline void printUsage(std::ostream& os, const char* programName) {
-    os << "Usage: " << (programName != nullptr ? programName : "cd_tests")
-       << " [options] [id_or_suite ...]\n"
+    os << "Usage: " << (programName != nullptr ? programName : "cd_tests") << " [options] [id_or_suite ...]\n"
        << "Options:\n"
        << "  --filter <pattern>   Filter by exact ID, suite name, or prefix with '*' (repeatable, comma-separated)\n"
        << "  --list               List all registered test cases and exit 0\n"
        << "  --help, -h           Show this help message\n";
 }
 
-inline int runTests(const std::vector<TestCase>& cases,
-                    const std::vector<std::string>& filters,
+inline int runTests(const std::vector<TestCase>& cases, const std::vector<std::string>& filters,
                     std::ostream& os = std::cout) {
     int passedCount = 0;
     int failedCount = 0;
@@ -458,8 +418,7 @@ inline int runTests(const std::vector<TestCase>& cases,
         }
     }
 
-    os << "Summary: " << passedCount << " passed, " << failedCount << " failed, "
-       << matchedCount << " ran";
+    os << "Summary: " << passedCount << " passed, " << failedCount << " failed, " << matchedCount << " ran";
     if (!filters.empty()) {
         os << " (out of " << cases.size() << " registered)";
     }
@@ -520,37 +479,36 @@ inline int runFromCommandLine(int argc, char** argv, std::ostream& os = std::cou
     return runTests(allTests, filters, os);
 }
 
-}  // namespace sts_test
+} // namespace sts_test
 
 // Assertion macros
-#define CHECK(expr) \
+#define CHECK(expr)                                                                                          \
     ::sts_test::detail::checkBool(__FILE__, __LINE__, "CHECK", #expr, static_cast<bool>(expr), true)
 
-#define CHECK_MSG(expr, msg) \
+#define CHECK_MSG(expr, msg)                                                                                 \
     ::sts_test::detail::checkBool(__FILE__, __LINE__, "CHECK", #expr, static_cast<bool>(expr), true, (msg))
 
-#define CHECK_TRUE(expr) \
+#define CHECK_TRUE(expr)                                                                                     \
     ::sts_test::detail::checkBool(__FILE__, __LINE__, "CHECK_TRUE", #expr, static_cast<bool>(expr), true)
 
-#define CHECK_FALSE(expr) \
+#define CHECK_FALSE(expr)                                                                                    \
     ::sts_test::detail::checkBool(__FILE__, __LINE__, "CHECK_FALSE", #expr, static_cast<bool>(expr), false)
 
-#define CHECK_EQ(actual, expected) \
+#define CHECK_EQ(actual, expected)                                                                           \
     ::sts_test::detail::checkEq(__FILE__, __LINE__, #actual, #expected, (actual), (expected))
 
-#define CHECK_NE(actual, unexpected) \
+#define CHECK_NE(actual, unexpected)                                                                         \
     ::sts_test::detail::checkNe(__FILE__, __LINE__, #actual, #unexpected, (actual), (unexpected))
 
-#define CHECK_IN_RANGE(val, low, high) \
+#define CHECK_IN_RANGE(val, low, high)                                                                       \
     ::sts_test::detail::checkInRange(__FILE__, __LINE__, #val, #low, #high, (val), (low), (high))
 
 // Static auto-registration helper macro for standalone test translation units.
 #define STS_CONCAT_IMPL(a, b) a##b
 #define STS_CONCAT(a, b) STS_CONCAT_IMPL(a, b)
 
-#define REGISTER_TEST_IN_SUITE(id_str, suite_str, name_str, fn_ident) \
-    static ::sts_test::AutoRegistrar STS_CONCAT(sts_auto_reg_, __LINE__)( \
-        (id_str), (name_str), &(fn_ident), (suite_str))
+#define REGISTER_TEST_IN_SUITE(id_str, suite_str, name_str, fn_ident)                                        \
+    static ::sts_test::AutoRegistrar STS_CONCAT(sts_auto_reg_, __LINE__)((id_str), (name_str), &(fn_ident),  \
+                                                                         (suite_str))
 
-#define REGISTER_TEST(id_str, name_str, fn_ident) \
-    REGISTER_TEST_IN_SUITE((id_str), "", (name_str), fn_ident)
+#define REGISTER_TEST(id_str, name_str, fn_ident) REGISTER_TEST_IN_SUITE((id_str), "", (name_str), fn_ident)

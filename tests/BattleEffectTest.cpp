@@ -3,9 +3,7 @@
 #include <iostream>
 
 // 构造测试效果
-CardEffect makeEffect(EffectKind kind, int value, int times = 1,
-                      StatusType status = StatusType::Strength)
-{
+CardEffect makeEffect(EffectKind kind, int value, int times = 1, StatusType status = StatusType::Strength) {
     CardEffect effect;
     effect.kind = kind;
     effect.value = value;
@@ -15,9 +13,8 @@ CardEffect makeEffect(EffectKind kind, int value, int times = 1,
 }
 
 // 构造测试卡牌
-Card makeCard(TargetType target, std::vector<CardEffect> effects,
-              int cost = 1, CardType type = CardType::Skill)
-{
+Card makeCard(TargetType target, std::vector<CardEffect> effects, int cost = 1,
+              CardType type = CardType::Skill) {
     Card card;
     card.id = "test";
     card.cost = cost;
@@ -27,11 +24,9 @@ Card makeCard(TargetType target, std::vector<CardEffect> effects,
     return card;
 }
 
-void testDamage()
-{
+void testDamage() {
     Battle battle(42);
-    Card card = makeCard(TargetType::Enemy,
-        {makeEffect(EffectKind::Damage, 4, 2)}, 1, CardType::Attack);
+    Card card = makeCard(TargetType::Enemy, {makeEffect(EffectKind::Damage, 4, 2)}, 1, CardType::Attack);
     assert(battle.addPlayer(80, {card}));
     auto enemy = std::make_unique<Combatant>(40);
     enemy->addBlock(5);
@@ -47,11 +42,10 @@ void testDamage()
     std::cout << "Multi-hit damage PASS\n";
 }
 
-void testPoison()
-{
+void testPoison() {
     Battle battle(42);
-    Card card = makeCard(TargetType::Enemy,
-        {makeEffect(EffectKind::Damage, 4), makeEffect(EffectKind::Poison, 3)});
+    Card card =
+        makeCard(TargetType::Enemy, {makeEffect(EffectKind::Damage, 4), makeEffect(EffectKind::Poison, 3)});
     assert(battle.addPlayer(80, {card}));
     assert(battle.addEnemy(std::make_unique<Combatant>(40)));
     assert(battle.startBattle());
@@ -61,14 +55,13 @@ void testPoison()
     std::cout << "Damage and poison PASS\n";
 }
 
-void testEffectOrder()
-{
+void testEffectOrder() {
     // 先伤害、再脆弱、再伤害：6 + floor(6*1.5) = 15
     Battle battle(42);
-    Card card = makeCard(TargetType::Enemy,
-        {makeEffect(EffectKind::Damage, 6),
-         makeEffect(EffectKind::ApplyStatus, 2, 1, StatusType::Vulnerable),
-         makeEffect(EffectKind::Damage, 6)});
+    Card card =
+        makeCard(TargetType::Enemy, {makeEffect(EffectKind::Damage, 6),
+                                     makeEffect(EffectKind::ApplyStatus, 2, 1, StatusType::Vulnerable),
+                                     makeEffect(EffectKind::Damage, 6)});
     assert(battle.addPlayer(80, {card}));
     assert(battle.addEnemy(std::make_unique<Combatant>(40)));
     assert(battle.startBattle());
@@ -78,13 +71,11 @@ void testEffectOrder()
     std::cout << "Effect order PASS\n";
 }
 
-void testSelfEffects()
-{
+void testSelfEffects() {
     Battle battle(42);
-    Card card = makeCard(TargetType::Self,
-        {makeEffect(EffectKind::Block, 5),
-         makeEffect(EffectKind::GainEnergy, 2),
-         makeEffect(EffectKind::ApplyStatus, 1)});
+    Card card =
+        makeCard(TargetType::Self, {makeEffect(EffectKind::Block, 5), makeEffect(EffectKind::GainEnergy, 2),
+                                    makeEffect(EffectKind::ApplyStatus, 1)});
     assert(battle.addPlayer(80, {card}));
     assert(battle.addEnemy(std::make_unique<Combatant>(40)));
     assert(battle.startBattle());
@@ -95,8 +86,7 @@ void testSelfEffects()
     std::cout << "Self effects PASS\n";
 }
 
-void testDraw()
-{
+void testDraw() {
     Card card = makeCard(TargetType::None, {makeEffect(EffectKind::Draw, 2)});
     Battle battle(42);
     assert(battle.addPlayer(80, std::vector<Card>(10, card)));
@@ -123,11 +113,10 @@ void testDraw()
     std::cout << "Draw effect PASS\n";
 }
 
-void testAllEnemies()
-{
+void testAllEnemies() {
     Battle battle(42);
     Card card = makeCard(TargetType::AllEnemies,
-        {makeEffect(EffectKind::Damage, 6), makeEffect(EffectKind::Poison, 2)});
+                         {makeEffect(EffectKind::Damage, 6), makeEffect(EffectKind::Poison, 2)});
     assert(battle.addPlayer(80, {card}));
     assert(battle.addEnemy(std::make_unique<Combatant>(4)));
     assert(battle.addEnemy(std::make_unique<Combatant>(40)));
@@ -141,11 +130,10 @@ void testAllEnemies()
     std::cout << "All enemies PASS\n";
 }
 
-void testUnsupportedCard()
-{
+void testUnsupportedCard() {
     Battle battle(42);
     Card card = makeCard(TargetType::Enemy,
-        {makeEffect(EffectKind::Damage, 6), makeEffect(EffectKind::DamageRandom, -1)});
+                         {makeEffect(EffectKind::Damage, 6), makeEffect(EffectKind::DamageRandom, -1)});
     assert(battle.addPlayer(80, {card}));
     assert(battle.addEnemy(std::make_unique<Combatant>(40)));
     assert(battle.startBattle());
@@ -158,11 +146,9 @@ void testUnsupportedCard()
     std::cout << "Unsupported effect protection PASS\n";
 }
 
-void testVictory()
-{
+void testVictory() {
     Battle battle(42);
-    Card card = makeCard(TargetType::Enemy,
-        {makeEffect(EffectKind::Damage, 6, 2)}, 0);
+    Card card = makeCard(TargetType::Enemy, {makeEffect(EffectKind::Damage, 6, 2)}, 0);
     assert(battle.addPlayer(80, {card, card}));
     assert(battle.addEnemy(std::make_unique<Combatant>(5)));
     assert(battle.startBattle());
@@ -175,8 +161,7 @@ void testVictory()
     std::cout << "Victory guard PASS\n";
 }
 
-int main()
-{
+int main() {
     testDamage();
     testPoison();
     testEffectOrder();

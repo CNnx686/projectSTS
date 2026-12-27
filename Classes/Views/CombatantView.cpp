@@ -6,17 +6,20 @@
 
 using namespace cocos2d;
 
-std::string CombatantView::statusName(const std::string& id)
-{
-    if (id == "vulnerable") return u8"脆弱";
-    if (id == "weak") return u8"虚弱";
-    if (id == "strength") return u8"力量";
-    if (id == "poison") return u8"中毒";
+std::string CombatantView::statusName(const std::string& id) {
+    if (id == "vulnerable")
+        return u8"脆弱";
+    if (id == "weak")
+        return u8"虚弱";
+    if (id == "strength")
+        return u8"力量";
+    if (id == "poison")
+        return u8"中毒";
     return id;
 }
 
-Node* CombatantView::create(BattleUI::PanelText& labels, const sts::Unit& unit, float width, const std::string& identity, bool active)
-{
+Node* CombatantView::create(BattleUI::PanelText& labels, const sts::Unit& unit, float width,
+                            const std::string& identity, bool active) {
     using namespace BattleUI;
     const float middle = width * .5f;
     const float inner = width - 12.f;
@@ -30,15 +33,15 @@ Node* CombatantView::create(BattleUI::PanelText& labels, const sts::Unit& unit, 
     if (player)
         labels.label(*view, identity, 16.f, {middle, 140.f}, {inner, 19.f}, active ? mint : gold);
     labels.label(*view, unit.name, 20.f, {middle, player ? 116.f : 130.f}, {inner, player ? 21.f : 34.f},
-        unit.hp > 0 ? ink : Color4B(180, 185, 180, 255));
+                 unit.hp > 0 ? ink : Color4B(180, 185, 180, 255));
 
-    const float fraction = unit.maxHp > 0 ?
-        std::clamp(static_cast<float>(unit.hp) / unit.maxHp, 0.f, 1.f) : 0.f;
+    const float fraction =
+        unit.maxHp > 0 ? std::clamp(static_cast<float>(unit.hp) / unit.maxHp, 0.f, 1.f) : 0.f;
     frame->drawSolidRect({6.f, 78.f}, {width - 6.f, 102.f}, {0.22f, 0.10f, 0.12f, 1.f});
     if (fraction > 0)
         frame->drawSolidRect({6.f, 78.f}, {6.f + fraction * inner, 102.f}, {0.63f, 0.16f, 0.18f, 1.f});
-    labels.label(*view, std::to_string(unit.hp) + " / " + std::to_string(unit.maxHp), 17.f,
-        {middle, 90.f}, {inner - 4.f, 22.f});
+    labels.label(*view, std::to_string(unit.hp) + " / " + std::to_string(unit.maxHp), 17.f, {middle, 90.f},
+                 {inner - 4.f, 22.f});
 
     const float cell = middle - 8.f;
     const auto stat = [&](int col, float y, const std::string& text, Color4B color) {
@@ -49,12 +52,12 @@ Node* CombatantView::create(BattleUI::PanelText& labels, const sts::Unit& unit, 
 
     std::string summary = unit.name;
     int index = 0;
-    for (const auto key : {"strength", "weak", "vulnerable", "poison"})
-    {
+    for (const auto key : {"strength", "weak", "vulnerable", "poison"}) {
         auto value = unit.statuses.find(key);
         if (value == unit.statuses.end() && std::string(key) == "strength")
             value = unit.statuses.find("Strength");
-        if (value == unit.statuses.end() || !value->second) continue;
+        if (value == unit.statuses.end() || !value->second)
+            continue;
         const float x = 4.f + index % 2 * middle;
         const float y = 41.f - index / 2 * 25.f;
         const float edge = width < 150.f ? 17.f : 22.f;

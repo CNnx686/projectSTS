@@ -10,10 +10,10 @@ if errorlevel 1 goto no_compiler
 
 rem Resolve the original SDK only for its bundled RapidJSON headers.
 set "ENGINE_ROOT="
-if defined COCOS2DX_ROOT if exist "%COCOS2DX_ROOT%\external\json\document.h" set "ENGINE_ROOT=%COCOS2DX_ROOT%"
+if exist "%~dp0cocos2d\external\json\document.h" set "ENGINE_ROOT=%~dp0cocos2d"
+if not defined ENGINE_ROOT if defined COCOS2DX_ROOT if exist "%COCOS2DX_ROOT%\external\json\document.h" set "ENGINE_ROOT=%COCOS2DX_ROOT%"
 if not defined ENGINE_ROOT if defined COCOS2DX_ROOT if exist "%COCOS2DX_ROOT%\external\rapidjson\include\json\document.h" set "ENGINE_ROOT=%COCOS2DX_ROOT%"
 if not defined ENGINE_ROOT if exist "%~dp0cocos2d\external\rapidjson\include\json\document.h" set "ENGINE_ROOT=%~dp0cocos2d"
-if not defined ENGINE_ROOT if exist "%~dp0cocos2d\external\json\document.h" set "ENGINE_ROOT=%~dp0cocos2d"
 if not defined ENGINE_ROOT goto no_engine
 
 set "OUT=%TEMP%\projectSTS-B-%RANDOM%-%RANDOM%"

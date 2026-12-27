@@ -35,8 +35,8 @@ bool isBattleKind(sts::NodeKind kind) {
 
 bool mapsEqual(const sts::Map& a, const sts::Map& b) {
     for (std::size_t i = 0; i < a.size(); ++i) {
-        if (a[i].id != b[i].id || a[i].lane != b[i].lane || a[i].row != b[i].row ||
-            a[i].kind != b[i].kind || a[i].next != b[i].next) {
+        if (a[i].id != b[i].id || a[i].lane != b[i].lane || a[i].row != b[i].row || a[i].kind != b[i].kind ||
+            a[i].next != b[i].next) {
             return false;
         }
     }
@@ -47,13 +47,17 @@ bool mapsEqual(const sts::Map& a, const sts::Map& b) {
 bool findFourBattlePath(const sts::Map& map, std::vector<int>& outPath) {
     outPath.clear();
     for (int n1 : map[kStartId].next) {
-        if (!isBattleKind(map[n1].kind)) continue;
+        if (!isBattleKind(map[n1].kind))
+            continue;
         for (int n2 : map[n1].next) {
-            if (!isBattleKind(map[n2].kind)) continue;
+            if (!isBattleKind(map[n2].kind))
+                continue;
             for (int n3 : map[n2].next) {
-                if (!isBattleKind(map[n3].kind)) continue;
+                if (!isBattleKind(map[n3].kind))
+                    continue;
                 for (int n4 : map[n3].next) {
-                    if (!isBattleKind(map[n4].kind)) continue;
+                    if (!isBattleKind(map[n4].kind))
+                        continue;
                     outPath = {n1, n2, n3, n4};
                     return true;
                 }
@@ -158,9 +162,8 @@ void testM3_FourConstraintsOver1000Seeds() {
 
                 if (kind == sts::NodeKind::Elite) {
                     ++totalElites;
-                    CHECK_MSG(row == 3 || row == 4,
-                              "Elite outside rows 3-4 at seed=" + std::to_string(seed) +
-                              " row=" + std::to_string(row));
+                    CHECK_MSG(row == 3 || row == 4, "Elite outside rows 3-4 at seed=" + std::to_string(seed) +
+                                                        " row=" + std::to_string(row));
                 }
                 if (isBattleKind(kind)) {
                     ++laneBattles[static_cast<std::size_t>(lane)];
@@ -171,17 +174,15 @@ void testM3_FourConstraintsOver1000Seeds() {
             }
         }
 
-        CHECK_MSG(totalElites <= 2,
-                  "Total elites > 2 at seed=" + std::to_string(seed) +
-                  " count=" + std::to_string(totalElites));
-        CHECK_MSG(earlyRests <= 1,
-                  "Rests outside row 5 > 1 at seed=" + std::to_string(seed) +
-                  " count=" + std::to_string(earlyRests));
+        CHECK_MSG(totalElites <= 2, "Total elites > 2 at seed=" + std::to_string(seed) +
+                                        " count=" + std::to_string(totalElites));
+        CHECK_MSG(earlyRests <= 1, "Rests outside row 5 > 1 at seed=" + std::to_string(seed) +
+                                       " count=" + std::to_string(earlyRests));
         for (int lane = 0; lane < kLanes; ++lane) {
             CHECK_MSG(laneBattles[static_cast<std::size_t>(lane)] >= 2,
                       "Lane battle count < 2 at seed=" + std::to_string(seed) +
-                      " lane=" + std::to_string(lane) +
-                      " battles=" + std::to_string(laneBattles[static_cast<std::size_t>(lane)]));
+                          " lane=" + std::to_string(lane) +
+                          " battles=" + std::to_string(laneBattles[static_cast<std::size_t>(lane)]));
         }
     }
 }
@@ -198,24 +199,23 @@ void testM4_VerticalAndLateralEdgeIntegrity() {
                 // Mandatory vertical edge
                 CHECK_MSG(std::find(next.begin(), next.end(), verticalDst) != next.end(),
                           "Missing vertical edge at seed=" + std::to_string(seed) +
-                          " src=" + std::to_string(srcId));
+                              " src=" + std::to_string(srcId));
 
                 // Unique targets and strict bounds (row + 1, |dst.lane - lane| <= 1)
                 std::set<int> seen;
                 for (int dst : next) {
-                    CHECK_MSG(seen.insert(dst).second,
-                              "Duplicate edge at seed=" + std::to_string(seed) +
-                              " src=" + std::to_string(srcId));
+                    CHECK_MSG(seen.insert(dst).second, "Duplicate edge at seed=" + std::to_string(seed) +
+                                                           " src=" + std::to_string(srcId));
                     CHECK_MSG(dst >= 1 && dst <= 25,
                               "Edge target out of intermediate range at seed=" + std::to_string(seed));
                     if (dst >= 1 && dst <= 25) {
                         CHECK_MSG(map[dst].row == row + 1,
                                   "Non-next-row edge at seed=" + std::to_string(seed) +
-                                  " src=" + std::to_string(srcId) + " dst=" + std::to_string(dst));
+                                      " src=" + std::to_string(srcId) + " dst=" + std::to_string(dst));
                         const int laneDiff = std::abs(map[dst].lane - lane);
                         CHECK_MSG(laneDiff <= 1,
                                   "Lateral edge jumps >1 lane at seed=" + std::to_string(seed) +
-                                  " src=" + std::to_string(srcId) + " dst=" + std::to_string(dst));
+                                      " src=" + std::to_string(srcId) + " dst=" + std::to_string(dst));
                     }
                 }
 
@@ -223,7 +223,7 @@ void testM4_VerticalAndLateralEdgeIntegrity() {
                 const std::size_t maxOut = (lane == 0 || lane == kLanes - 1) ? 2u : 3u;
                 CHECK_MSG(next.size() >= 1 && next.size() <= maxOut,
                           "Outgoing degree out of bounds at seed=" + std::to_string(seed) +
-                          " src=" + std::to_string(srcId));
+                              " src=" + std::to_string(srcId));
             }
         }
     }
@@ -238,8 +238,10 @@ void testM5_LateralForkProbability40Percent() {
         for (int row = 1; row <= 4; ++row) {
             for (int lane = 0; lane < kLanes; ++lane) {
                 const int srcId = expectedNodeId(row, lane);
-                if (lane > 0) ++candidateLateralEdges;
-                if (lane < kLanes - 1) ++candidateLateralEdges;
+                if (lane > 0)
+                    ++candidateLateralEdges;
+                if (lane < kLanes - 1)
+                    ++candidateLateralEdges;
                 for (int dst : map[srcId].next) {
                     if (map[dst].lane != lane) {
                         ++actualLateralEdges;
@@ -250,11 +252,9 @@ void testM5_LateralForkProbability40Percent() {
     }
 
     CHECK_EQ(candidateLateralEdges, 32000);
-    const double ratio = static_cast<double>(actualLateralEdges) /
-                         static_cast<double>(candidateLateralEdges);
-    std::cout << "  [INFO] M5 lateral forks: " << actualLateralEdges << " / "
-              << candidateLateralEdges << " (" << std::fixed << std::setprecision(2)
-              << (ratio * 100.0) << "%)\n";
+    const double ratio = static_cast<double>(actualLateralEdges) / static_cast<double>(candidateLateralEdges);
+    std::cout << "  [INFO] M5 lateral forks: " << actualLateralEdges << " / " << candidateLateralEdges << " ("
+              << std::fixed << std::setprecision(2) << (ratio * 100.0) << "%)\n";
     CHECK_IN_RANGE(ratio, 0.37, 0.43);
 }
 
@@ -293,7 +293,8 @@ void testM7_RunStateMovementGuardsAndNodeTransitions() {
     }
     CHECK_TRUE(chosenSeed != 0);
     CHECK_EQ(battlePath.size(), 4);
-    if (chosenSeed == 0 || battlePath.size() != 4) return;
+    if (chosenSeed == 0 || battlePath.size() != 4)
+        return;
 
     const sts::Result startRes = run.startRun("hayek", chosenSeed);
     CHECK_EQ(startRes.code, sts::Error::Ok);
@@ -370,17 +371,20 @@ void testM7_RunStateMovementGuardsAndNodeTransitions() {
     auto winAndSkip = [&]() {
         const auto input = run.battleInput();
         CHECK_TRUE(input.has_value());
-        if (!input) return;
+        if (!input)
+            return;
         CHECK_EQ(mock->beginBattle(*input).code, sts::Error::Ok);
         CHECK_EQ(mock->simulateWin().code, sts::Error::Ok);
         const auto out = mock->outcome();
         CHECK_TRUE(out.has_value());
-        if (!out) return;
+        if (!out)
+            return;
         CHECK_EQ(run.finishBattle(*out).code, sts::Error::Ok);
         CHECK_EQ(run.phase(), sts::Phase::Reward);
         const auto offer = run.currentOffer();
         CHECK_TRUE(offer.has_value());
-        if (!offer) return;
+        if (!offer)
+            return;
         CHECK_EQ(run.skipReward(offer->id).code, sts::Error::Ok);
         CHECK_EQ(run.phase(), sts::Phase::MapSelect);
     };
@@ -436,14 +440,22 @@ void testM7_RunStateMovementGuardsAndNodeTransitions() {
     }
 }
 
-}  // namespace
+} // namespace
 
 void registerMapGeneratorTests() {
-    sts_test::registerTest("M1", "27-node topology, IDs, start/row5/boss edges", &testM1_TopologyAndEndpoints, "M");
-    sts_test::registerTest("M2", "1000 seeds: row 1 is 4 Fight + 1 Chest, row 5 is 5 Rest", &testM2_Row1AndRow5Distribution, "M");
-    sts_test::registerTest("M3", "1000 seeds: all 4 generation constraints 100% satisfied", &testM3_FourConstraintsOver1000Seeds, "M");
-    sts_test::registerTest("M4", "1000 seeds: vertical edges mandatory and lateral edges in-bounds", &testM4_VerticalAndLateralEdgeIntegrity, "M");
-    sts_test::registerTest("M5", "1000 seeds (32000 candidates): lateral fork ratio in [37%, 43%]", &testM5_LateralForkProbability40Percent, "M");
-    sts_test::registerTest("M6", "same-seed determinism and cross-seed diversity", &testM6_SeedDeterminismAndDiversity, "M");
-    sts_test::registerTest("M7", "RunState legal/illegal moves, anti-double-click, M2-W3 Chest/Rest transitions", &testM7_RunStateMovementGuardsAndNodeTransitions, "M");
+    sts_test::registerTest("M1", "27-node topology, IDs, start/row5/boss edges", &testM1_TopologyAndEndpoints,
+                           "M");
+    sts_test::registerTest("M2", "1000 seeds: row 1 is 4 Fight + 1 Chest, row 5 is 5 Rest",
+                           &testM2_Row1AndRow5Distribution, "M");
+    sts_test::registerTest("M3", "1000 seeds: all 4 generation constraints 100% satisfied",
+                           &testM3_FourConstraintsOver1000Seeds, "M");
+    sts_test::registerTest("M4", "1000 seeds: vertical edges mandatory and lateral edges in-bounds",
+                           &testM4_VerticalAndLateralEdgeIntegrity, "M");
+    sts_test::registerTest("M5", "1000 seeds (32000 candidates): lateral fork ratio in [37%, 43%]",
+                           &testM5_LateralForkProbability40Percent, "M");
+    sts_test::registerTest("M6", "same-seed determinism and cross-seed diversity",
+                           &testM6_SeedDeterminismAndDiversity, "M");
+    sts_test::registerTest("M7",
+                           "RunState legal/illegal moves, anti-double-click, M2-W3 Chest/Rest transitions",
+                           &testM7_RunStateMovementGuardsAndNodeTransitions, "M");
 }

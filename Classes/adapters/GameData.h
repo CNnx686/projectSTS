@@ -11,11 +11,27 @@ namespace sts {
 
 enum class NodeKind { Start, Fight, Elite, Chest, Rest, Boss };
 using CardId = std::string;
-struct Pools { std::vector<CardId> common, exclusive; };
+struct Pools {
+    std::vector<CardId> common, exclusive;
+};
 
-enum class Error { Ok, BadCharacter, WrongPhase, Unreachable, Stale, NotOffered,
-                   WrongActor, BadCard, LowEnergy, BadTarget, BadResult };
-struct Result { Error code = Error::Ok; std::string message; };
+enum class Error {
+    Ok,
+    BadCharacter,
+    WrongPhase,
+    Unreachable,
+    Stale,
+    NotOffered,
+    WrongActor,
+    BadCard,
+    LowEnergy,
+    BadTarget,
+    BadResult
+};
+struct Result {
+    Error code = Error::Ok;
+    std::string message;
+};
 
 enum class Type { Attack, Skill, Power };
 enum class Target { Enemy, Self, AllEnemies, None };
@@ -53,19 +69,36 @@ struct Unit {
     std::string enemyContentId{}; // Optional catalog key, never a display name or file path.
 };
 namespace detail {
-template<class Enemy>
-std::string lookupEnemy(std::uint64_t current, const std::vector<Enemy>& enemies,
-                        std::uint64_t battleId, int unitId) {
+template <class Enemy>
+std::string lookupEnemy(std::uint64_t current, const std::vector<Enemy>& enemies, std::uint64_t battleId,
+                        int unitId) {
     if (current && current == battleId)
         for (const auto& enemy : enemies)
-            if (enemy.id == unitId) return enemy.enemyContentId;
+            if (enemy.id == unitId)
+                return enemy.enemyContentId;
     return {};
 }
 } // namespace detail
-struct HandCard { std::uint64_t instance; CardId card; };
+struct HandCard {
+    std::uint64_t instance;
+    CardId card;
+};
 enum class EventKind {
-    TurnStart, TurnEnd, CardPlayed, Damage, Block, Heal, StatusApplied, StatusTick,
-    RelicTriggered, PowerTriggered, ChainCast, Death, Victory, Defeat, System
+    TurnStart,
+    TurnEnd,
+    CardPlayed,
+    Damage,
+    Block,
+    Heal,
+    StatusApplied,
+    StatusTick,
+    RelicTriggered,
+    PowerTriggered,
+    ChainCast,
+    Death,
+    Victory,
+    Defeat,
+    System
 };
 struct BattleEvent {
     EventKind kind = EventKind::System;
@@ -107,7 +140,11 @@ struct BattleInput {
     std::vector<std::string> relics;
     std::uint32_t seed = 0;
 };
-struct BattleResult { std::uint64_t battleId; bool won; int hp; };
+struct BattleResult {
+    std::uint64_t battleId;
+    bool won;
+    int hp;
+};
 
 class BattleContentSource;
 class GameData {
@@ -124,8 +161,8 @@ public:
     virtual Result beginBattle(const BattleInput&) = 0;
     virtual BattleView battleView() const = 0;
     virtual std::string enemyContentId(std::uint64_t, int) const { return {}; }
-    virtual Result playCard(std::uint64_t battleId, std::uint64_t revision,
-                            std::uint64_t instance, std::optional<int> targetId) = 0;
+    virtual Result playCard(std::uint64_t battleId, std::uint64_t revision, std::uint64_t instance,
+                            std::optional<int> targetId) = 0;
     virtual Result endTurn(std::uint64_t battleId, std::uint64_t revision) = 0;
     virtual std::optional<BattleResult> outcome() const = 0;
     // Retire an issued encounter even before its first successful start.
@@ -148,9 +185,11 @@ public:
     virtual std::optional<std::string> relicName(const std::string&) const { return std::nullopt; }
     // Resolve legacy aliases to the stable ID used by saves and run state.
     virtual std::optional<std::string> canonicalRelicId(const std::string& id) const {
-        if (id.empty()) return std::nullopt;
+        if (id.empty())
+            return std::nullopt;
         return id;
     }
+
 private:
     friend class RunState;
     // Called when the owner allocates an ID, before publishing BattleInput.

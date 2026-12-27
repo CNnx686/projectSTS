@@ -14,27 +14,31 @@ constexpr float height = 408.f;
 constexpr float margin = 9.f;
 constexpr std::size_t maxEvents = 200;
 
-Color4B eventColor(sts::EventKind kind)
-{
+Color4B eventColor(sts::EventKind kind) {
     using Kind = sts::EventKind;
-    switch (kind)
-    {
-    case Kind::Damage: return Color4B(255, 148, 145, 255);
-    case Kind::Block: return Color4B(145, 204, 255, 255);
-    case Kind::Heal: return Color4B(139, 232, 181, 255);
+    switch (kind) {
+    case Kind::Damage:
+        return Color4B(255, 148, 145, 255);
+    case Kind::Block:
+        return Color4B(145, 204, 255, 255);
+    case Kind::Heal:
+        return Color4B(139, 232, 181, 255);
     case Kind::ChainCast:
     case Kind::RelicTriggered:
-    case Kind::PowerTriggered: return Color4B(247, 211, 143, 255);
+    case Kind::PowerTriggered:
+        return Color4B(247, 211, 143, 255);
     case Kind::StatusApplied:
-    case Kind::StatusTick: return Color4B(224, 178, 252, 255);
-    default: return Color4B(216, 220, 228, 255);
+    case Kind::StatusTick:
+        return Color4B(224, 178, 252, 255);
+    default:
+        return Color4B(216, 220, 228, 255);
     }
 }
 
-Label* rowLabel(const std::string& text, const Color4B& color, int fontSize)
-{
-    auto label = Label::createWithSystemFont(text, MenuUI::font, static_cast<float>(fontSize),
-        {width - 4.f * margin, 0.f}, TextHAlignment::LEFT, TextVAlignment::TOP);
+Label* rowLabel(const std::string& text, const Color4B& color, int fontSize) {
+    auto label =
+        Label::createWithSystemFont(text, MenuUI::font, static_cast<float>(fontSize),
+                                    {width - 4.f * margin, 0.f}, TextHAlignment::LEFT, TextVAlignment::TOP);
     label->setTextColor(color);
     label->setAnchorPoint({0.f, 1.f});
     return label;
@@ -47,13 +51,12 @@ Label* rowLabel(const std::string& text, const Color4B& color, int fontSize)
 struct BattleLogView::RowTitles {
     std::map<std::pair<sts::EventKind, std::string>, Texture2D*> textures;
 
-    Node* create(sts::EventKind kind, const std::string& text)
-    {
+    Node* create(sts::EventKind kind, const std::string& text) {
         const auto color = eventColor(kind);
-        if (text.empty()) return rowLabel(text, color, 17);
+        if (text.empty())
+            return rowLabel(text, color, 17);
         auto& texture = textures[{kind, text}];
-        if (!texture)
-        {
+        if (!texture) {
             FontDefinition font;
             font._fontName = MenuUI::font;
             font._fontSize = 17;
@@ -64,7 +67,8 @@ struct BattleLogView::RowTitles {
             font._fontAlpha = color.a;
             auto pixels = new Texture2D();
             pixels->autorelease();
-            if (!pixels->initWithString(text.c_str(), font)) return rowLabel(text, color, 17);
+            if (!pixels->initWithString(text.c_str(), font))
+                return rowLabel(text, color, 17);
             texture = pixels;
         }
         auto sprite = Sprite::createWithTexture(texture);
@@ -74,10 +78,8 @@ struct BattleLogView::RowTitles {
     }
 };
 
-bool BattleLogView::init()
-{
-    if (!Node::init())
-    {
+bool BattleLogView::init() {
+    if (!Node::init()) {
         return false;
     }
 
@@ -97,8 +99,7 @@ bool BattleLogView::init()
         const auto open = !log_->isVisible();
         log_->setVisible(open);
         toggle_->setTitleText(open ? u8"战斗日志 · 收起" : u8"战斗日志 · 展开");
-        if (open)
-        {
+        if (open) {
             log_->jumpToBottom();
         }
     });
@@ -106,12 +107,11 @@ bool BattleLogView::init()
     return true;
 }
 
-void BattleLogView::showEvents(const std::vector<sts::BattleEvent>& events, bool replace)
-{
-    if (!replace && events.empty()) return;
+void BattleLogView::showEvents(const std::vector<sts::BattleEvent>& events, bool replace) {
+    if (!replace && events.empty())
+        return;
 
-    if (replace || events_.empty() || events.size() >= maxEvents)
-    {
+    if (replace || events_.empty() || events.size() >= maxEvents) {
         // Also remove the placeholder when the first batch arrives.
         unschedule("battle-log-detail");
         expanded_.reset();
@@ -120,14 +120,14 @@ void BattleLogView::showEvents(const std::vector<sts::BattleEvent>& events, bool
         events_.clear();
     }
     const auto count = std::min(events.size(), maxEvents);
-    if (events_.size() + count > maxEvents)
-    {
+    if (events_.size() + count > maxEvents) {
         const auto drop = events_.size() + count - maxEvents;
-        for (std::size_t i = 0; i < drop; ++i)
-        {
+        for (std::size_t i = 0; i < drop; ++i) {
             rows_[i].node->removeFromParent();
-            if (rows_[i].detail) rows_[i].detail->removeFromParent();
-            if (expanded_ == events_[i].sequence) expanded_.reset();
+            if (rows_[i].detail)
+                rows_[i].detail->removeFromParent();
+            if (expanded_ == events_[i].sequence)
+                expanded_.reset();
         }
         rows_.erase(rows_.begin(), rows_.begin() + drop);
         events_.erase(events_.begin(), events_.begin() + drop);
@@ -136,26 +136,26 @@ void BattleLogView::showEvents(const std::vector<sts::BattleEvent>& events, bool
     rebuild();
 }
 
-void BattleLogView::toggleDetail(std::uint64_t sequence)
-{
-    scheduleOnce([this, sequence](float) {
-        // A large incoming batch may have evicted the clicked row before this tick.
-        if (std::none_of(events_.begin(), events_.end(),
-            [sequence](const auto& event) { return event.sequence == sequence; })) return;
-        expanded_ = expanded_ == sequence ? std::nullopt : std::optional<std::uint64_t>{sequence};
-        rebuild(sequence);
-    }, 0.f, "battle-log-detail");
+void BattleLogView::toggleDetail(std::uint64_t sequence) {
+    scheduleOnce(
+        [this, sequence](float) {
+            // A large incoming batch may have evicted the clicked row before this tick.
+            if (std::none_of(events_.begin(), events_.end(),
+                             [sequence](const auto& event) { return event.sequence == sequence; }))
+                return;
+            expanded_ = expanded_ == sequence ? std::nullopt : std::optional<std::uint64_t>{sequence};
+            rebuild(sequence);
+        },
+        0.f, "battle-log-detail");
 }
 
-BattleLogView::Row BattleLogView::createRow(const sts::BattleEvent& event, bool opened, RowTitles& titles)
-{
+BattleLogView::Row BattleLogView::createRow(const sts::BattleEvent& event, bool opened, RowTitles& titles) {
     const auto expandable = event.kind == sts::EventKind::Damage && !event.detail.empty();
     auto label = titles.create(event.kind, (expandable ? (opened ? u8"− " : u8"+ ") : "") + event.text);
     Row row;
     row.node = label;
     row.height = std::max(23.f, label->getContentSize().height + 5.f);
-    if (expandable)
-    {
+    if (expandable) {
         auto button = ui::Widget::create();
         button->setAnchorPoint({0.f, 1.f});
         button->setContentSize({width - 2.f * margin, row.height});
@@ -166,8 +166,7 @@ BattleLogView::Row BattleLogView::createRow(const sts::BattleEvent& event, bool 
         row.node = button;
     }
     log_->addChild(row.node);
-    if (opened)
-    {
+    if (opened) {
         row.detail = rowLabel(event.detail, Color4B(229, 222, 205, 255), 14);
         row.detailHeight = row.detail->getContentSize().height + 10.f;
         log_->addChild(row.detail);
@@ -175,10 +174,8 @@ BattleLogView::Row BattleLogView::createRow(const sts::BattleEvent& event, bool 
     return row;
 }
 
-void BattleLogView::rebuild(std::optional<std::uint64_t> keepVisible)
-{
-    if (events_.empty())
-    {
+void BattleLogView::rebuild(std::optional<std::uint64_t> keepVisible) {
+    if (events_.empty()) {
         auto label = rowLabel(u8"暂无战斗记录。", Color4B::WHITE, 15);
         log_->setInnerContainerSize({width, height});
         label->setPosition({margin, height - margin});
@@ -190,42 +187,37 @@ void BattleLogView::rebuild(std::optional<std::uint64_t> keepVisible)
     RowTitles titles;
     float offset = margin;
     float keepBottom = height;
-    for (std::size_t i = 0; i < events_.size(); ++i)
-    {
+    for (std::size_t i = 0; i < events_.size(); ++i) {
         const auto& event = events_[i];
         const bool opened = expanded_ == event.sequence;
         if (i == rows_.size())
             rows_.push_back(createRow(event, opened, titles));
-        else if (opened != (rows_[i].detail != nullptr))
-        {
+        else if (opened != (rows_[i].detail != nullptr)) {
             rows_[i].node->removeFromParent();
-            if (rows_[i].detail) rows_[i].detail->removeFromParent();
+            if (rows_[i].detail)
+                rows_[i].detail->removeFromParent();
             rows_[i] = createRow(event, opened, titles);
         }
         offset += rows_[i].height + rows_[i].detailHeight;
-        if (keepVisible == event.sequence) keepBottom = offset + margin;
+        if (keepVisible == event.sequence)
+            keepBottom = offset + margin;
     }
 
     const auto innerHeight = std::max(height, offset + margin);
     log_->setInnerContainerSize({width, innerHeight});
     offset = margin;
-    for (const auto& row : rows_)
-    {
+    for (const auto& row : rows_) {
         row.node->setPosition({margin, innerHeight - offset});
         offset += row.height;
-        if (row.detail)
-        {
+        if (row.detail) {
             row.detail->setPosition({margin, innerHeight - offset});
             offset += row.detailHeight;
         }
     }
-    if (keepVisible && innerHeight > height)
-    {
+    if (keepVisible && innerHeight > height) {
         const auto percent = (keepBottom - height) * 100.f / (innerHeight - height);
         log_->jumpToPercentVertical(std::clamp(percent, 0.f, 100.f));
-    }
-    else
-    {
+    } else {
         log_->jumpToBottom();
     }
 }

@@ -13,57 +13,47 @@ struct AdventureSession {
     explicit AdventureSession(std::shared_ptr<sts::GameData> source)
         : data(std::move(source)), run(data ? *data : throw std::invalid_argument("Missing game content")) {}
 
-    static sts::SaveManager saveSlot()
-    {
-        return sts::SaveManager(std::filesystem::u8path(cocos2d::FileUtils::getInstance()->getWritablePath())
-            / "save_slot1.json");
+    static sts::SaveManager saveSlot() {
+        return sts::SaveManager(
+            std::filesystem::u8path(cocos2d::FileUtils::getInstance()->getWritablePath()) /
+            "save_slot1.json");
     }
 
-    sts::SaveStatus restore(const sts::RunSnapshot& snapshot)
-    {
+    sts::SaveStatus restore(const sts::RunSnapshot& snapshot) {
         const auto status = run.restore(snapshot);
-        if (status == sts::SaveStatus::Ok)
-        {
+        if (status == sts::SaveStatus::Ok) {
             slotOwner = std::make_pair(snapshot.character, snapshot.mapSeed);
         }
         return status;
     }
 
-    bool clearOwnedSave() const
-    {
-        if (!slotOwner)
-        {
+    // 旧场景的退出回调可能晚于新开局，清档前必须再次核对角色和地图种子。
+    bool clearOwnedSave() const {
+        if (!slotOwner) {
             return true;
         }
         const auto slot = saveSlot();
         const auto saved = slot.load();
-        if (saved.status == sts::SaveStatus::Missing)
-        {
+        if (saved.status == sts::SaveStatus::Missing) {
             return true;
         }
-        if (saved.status != sts::SaveStatus::Ok || !saved.snapshot)
-        {
+        if (saved.status != sts::SaveStatus::Ok || !saved.snapshot) {
             return false;
         }
-        if (*slotOwner != std::make_pair(saved.snapshot->character, saved.snapshot->mapSeed))
-        {
+        if (*slotOwner != std::make_pair(saved.snapshot->character, saved.snapshot->mapSeed)) {
             return true;
         }
         return slot.clearSlot() == sts::SaveStatus::Ok;
     }
 
-    bool saveCheckpoint()
-    {
+    bool saveCheckpoint() {
         pending = run.checkpoint();
         return pending && retrySave();
     }
 
-    bool retrySave()
-    {
-        if (pending)
-        {
-            if (saveSlot().save(*pending) != sts::SaveStatus::Ok)
-            {
+    bool retrySave() {
+        if (pending) {
+            if (saveSlot().save(*pending) != sts::SaveStatus::Ok) {
                 return false;
             }
             slotOwner = std::make_pair(pending->character, pending->mapSeed);

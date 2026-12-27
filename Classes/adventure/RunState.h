@@ -8,7 +8,10 @@
 namespace sts {
 
 enum class Phase { Idle, MapSelect, Battle, Reward, Chest, Rest, Won, Lost };
-struct ChestOffer { std::uint64_t id; std::optional<std::string> relic; };
+struct ChestOffer {
+    std::uint64_t id;
+    std::optional<std::string> relic;
+};
 
 class RunState {
 public:

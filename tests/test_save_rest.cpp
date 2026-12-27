@@ -32,9 +32,9 @@ constexpr int kBossId = 26;
 
 // Exact UTF-8 byte sequences (pure ASCII source for MSVC CP936 and /utf-8 parity)
 constexpr const char* kUtf8DeckTooThin = "\xE7\x89\x8C\xE7\xBB\x84\xE5\xA4\xAA\xE8\x96\x84";
-constexpr const char* kUtf8IronWall    = "\xE9\x93\x81\xE5\xA3\x81";
-constexpr const char* kUtf8PoisonCoat  = "\xE6\xB7\xAC\xE6\xAF\x92";
-constexpr const char* kUtf8Embers      = "\xE4\xBD\x99\xE7\x83\xAC";
+constexpr const char* kUtf8IronWall = "\xE9\x93\x81\xE5\xA3\x81";
+constexpr const char* kUtf8PoisonCoat = "\xE6\xB7\xAC\xE6\xAF\x92";
+constexpr const char* kUtf8Embers = "\xE4\xBD\x99\xE7\x83\xAC";
 
 bool isBattleKind(sts::NodeKind kind) {
     return kind == sts::NodeKind::Fight || kind == sts::NodeKind::Elite;
@@ -42,8 +42,8 @@ bool isBattleKind(sts::NodeKind kind) {
 
 bool mapsEqual(const sts::Map& a, const sts::Map& b) {
     for (std::size_t i = 0; i < a.size(); ++i) {
-        if (a[i].id != b[i].id || a[i].lane != b[i].lane || a[i].row != b[i].row ||
-            a[i].kind != b[i].kind || a[i].next != b[i].next) {
+        if (a[i].id != b[i].id || a[i].lane != b[i].lane || a[i].row != b[i].row || a[i].kind != b[i].kind ||
+            a[i].next != b[i].next) {
             return false;
         }
     }
@@ -55,11 +55,10 @@ class TempDirGuard {
 public:
     explicit TempDirGuard(const std::string& tag) {
         static std::atomic<std::uint64_t> serial{0};
-        const auto tick = static_cast<std::uint64_t>(
-            std::chrono::steady_clock::now().time_since_epoch().count());
-        dir_ = fs::temp_directory_path() /
-               ("projectSTS_w3_" + tag + "_" + std::to_string(tick) + "_" +
-                std::to_string(serial.fetch_add(1, std::memory_order_relaxed)));
+        const auto tick =
+            static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+        dir_ = fs::temp_directory_path() / ("projectSTS_w3_" + tag + "_" + std::to_string(tick) + "_" +
+                                            std::to_string(serial.fetch_add(1, std::memory_order_relaxed)));
         std::error_code ec;
         fs::create_directories(dir_, ec);
     }
@@ -86,8 +85,7 @@ void writeRawFile(const fs::path& file, const std::string& content) {
 
 std::string readRawFile(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
-    return std::string((std::istreambuf_iterator<char>(in)),
-                       std::istreambuf_iterator<char>());
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
 // Find a path: Row1(Chest) -> Row2(Battle) -> Row3(Battle) -> Row4(Battle) -> Row5(Rest)
@@ -96,15 +94,20 @@ bool findChestThreeBattlesRestPath(std::uint32_t& outSeed, std::vector<int>& out
     for (std::uint32_t seed = 1; seed <= 1000; ++seed) {
         const sts::Map map = sts::MapGenerator::generate(seed);
         for (int n1 : map[kStartId].next) {
-            if (map[n1].kind != sts::NodeKind::Chest) continue;
+            if (map[n1].kind != sts::NodeKind::Chest)
+                continue;
             for (int n2 : map[n1].next) {
-                if (!isBattleKind(map[n2].kind)) continue;
+                if (!isBattleKind(map[n2].kind))
+                    continue;
                 for (int n3 : map[n2].next) {
-                    if (!isBattleKind(map[n3].kind)) continue;
+                    if (!isBattleKind(map[n3].kind))
+                        continue;
                     for (int n4 : map[n3].next) {
-                        if (!isBattleKind(map[n4].kind)) continue;
+                        if (!isBattleKind(map[n4].kind))
+                            continue;
                         for (int n5 : map[n4].next) {
-                            if (map[n5].kind != sts::NodeKind::Rest) continue;
+                            if (map[n5].kind != sts::NodeKind::Rest)
+                                continue;
                             outSeed = seed;
                             outPath = {n1, n2, n3, n4, n5};
                             return true;
@@ -160,20 +163,23 @@ bool findRow2ChestPath(std::uint32_t& outSeed, int& outRow1Node, int& outRow2Che
 void winCurrentBattle(sts::MockGameData& mock, sts::RunState& run, bool takeOneHit) {
     const auto input = run.battleInput();
     CHECK_TRUE(input.has_value());
-    if (!input) return;
+    if (!input)
+        return;
     CHECK_EQ(mock.beginBattle(*input).code, sts::Error::Ok);
     if (takeOneHit) {
         // Ensure player takes damage even if iron_wall granted initial 6 block
         for (int turn = 0; turn < 2; ++turn) {
             const auto view = mock.battleView();
-            if (view.player.hp < input->hp) break;
+            if (view.player.hp < input->hp)
+                break;
             CHECK_EQ(mock.endTurn(view.battleId, view.revision).code, sts::Error::Ok);
         }
     }
     CHECK_EQ(mock.simulateWin().code, sts::Error::Ok);
     const auto out = mock.outcome();
     CHECK_TRUE(out.has_value());
-    if (!out) return;
+    if (!out)
+        return;
     CHECK_EQ(run.finishBattle(*out).code, sts::Error::Ok);
 }
 
@@ -187,7 +193,8 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
     std::uint32_t seed = 0;
     std::vector<int> path;
     CHECK_TRUE(findChestThreeBattlesRestPath(seed, path));
-    if (path.size() != 5) return;
+    if (path.size() != 5)
+        return;
 
     auto mock1 = sts::makeMock();
     sts::RunState run1(*mock1);
@@ -198,7 +205,8 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
     CHECK_EQ(run1.phase(), sts::Phase::Chest);
     const auto chestOffer = run1.chestOffer();
     CHECK_TRUE(chestOffer.has_value() && chestOffer->relic.has_value());
-    if (!chestOffer || !chestOffer->relic) return;
+    if (!chestOffer || !chestOffer->relic)
+        return;
     CHECK_EQ(run1.takeRelic(chestOffer->id, *chestOffer->relic).code, sts::Error::Ok);
     CHECK_EQ(run1.phase(), sts::Phase::MapSelect);
 
@@ -209,7 +217,8 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
     CHECK_TRUE(run1.hp() < run1.character()->maxHp);
     const auto offer1 = run1.currentOffer();
     CHECK_TRUE(offer1.has_value() && !offer1->cards.empty());
-    if (!offer1 || offer1->cards.empty()) return;
+    if (!offer1 || offer1->cards.empty())
+        return;
     CHECK_EQ(run1.chooseReward(offer1->id, offer1->cards.front()).code, sts::Error::Ok);
 
     // 3. Row 3 Battle + choose reward card (by pigeonhole over 3 hayek exclusives,
@@ -219,7 +228,8 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
     CHECK_EQ(run1.phase(), sts::Phase::Reward);
     const auto offer2 = run1.currentOffer();
     CHECK_TRUE(offer2.has_value() && !offer2->cards.empty());
-    if (!offer2 || offer2->cards.empty()) return;
+    if (!offer2 || offer2->cards.empty())
+        return;
     CHECK_EQ(run1.chooseReward(offer2->id, offer2->cards.front()).code, sts::Error::Ok);
 
     std::set<sts::CardId> cappedCards;
@@ -233,7 +243,8 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
     // Capture ground truth and save checkpoint
     const auto cp1 = run1.checkpoint();
     CHECK_TRUE(cp1.has_value());
-    if (!cp1) return;
+    if (!cp1)
+        return;
     const sts::SaveManager slot(slotPath);
     CHECK_EQ(slot.save(*cp1), sts::SaveStatus::Ok);
 
@@ -254,7 +265,8 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
     const sts::LoadResult loaded = slot.load();
     CHECK_EQ(loaded.status, sts::SaveStatus::Ok);
     CHECK_TRUE(loaded.snapshot.has_value());
-    if (!loaded.snapshot) return;
+    if (!loaded.snapshot)
+        return;
     CHECK_EQ(loaded.snapshot->version, 1);
     CHECK_FALSE(loaded.snapshot->savedAt.empty());
     CHECK_EQ(loaded.snapshot->mapSeed, seed);
@@ -281,7 +293,8 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
     CHECK_EQ(run2.phase(), sts::Phase::Reward);
     const auto offer3 = run2.currentOffer();
     CHECK_TRUE(offer3.has_value());
-    if (!offer3) return;
+    if (!offer3)
+        return;
     for (const auto& cardId : offer3->cards) {
         CHECK_MSG(cappedCards.count(cardId) == 0,
                   "Reloaded run re-offered card already capped at 2: " + cardId);
@@ -294,7 +307,8 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
     CHECK_EQ(run2.restHeal(run2.nodeActionId()).code, sts::Error::Ok);
     const auto cp2 = run2.checkpoint();
     CHECK_TRUE(cp2.has_value());
-    if (!cp2) return;
+    if (!cp2)
+        return;
     CHECK_EQ(slot.save(*cp2), sts::SaveStatus::Ok);
 
     auto mock3 = sts::makeMock();
@@ -302,7 +316,8 @@ void testS1_SaveLoadRoundTripAndRewardAppearCount() {
     const auto loaded2 = slot.load();
     CHECK_EQ(loaded2.status, sts::SaveStatus::Ok);
     CHECK_TRUE(loaded2.snapshot.has_value());
-    if (!loaded2.snapshot) return;
+    if (!loaded2.snapshot)
+        return;
     CHECK_EQ(run3.restore(*loaded2.snapshot), sts::SaveStatus::Ok);
     CHECK_EQ(run3.hp(), run2.hp());
     CHECK_EQ(run3.currentNode(), path[4]);
@@ -345,9 +360,8 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
     // The format discriminator is mandatory; do not silently default a missing
     // version to the current in-memory version.
     {
-        writeRawFile(slotPath,
-                     "{\"character\":\"hayek\",\"mapSeed\":7,"
-                     "\"currentNode\":1,\"visitedNodes\":[0,1]}");
+        writeRawFile(slotPath, "{\"character\":\"hayek\",\"mapSeed\":7,"
+                               "\"currentNode\":1,\"visitedNodes\":[0,1]}");
         const auto res = slot.load();
         CHECK_EQ(res.status, sts::SaveStatus::Corrupt);
         CHECK_FALSE(res.snapshot.has_value());
@@ -358,9 +372,8 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
 
     // 4. Omitted optional fields -> filled with character defaults
     {
-        writeRawFile(slotPath,
-                     "{\"version\":1,\"character\":\"hayek\",\"mapSeed\":7,"
-                     "\"currentNode\":1,\"visitedNodes\":[0,1]}");
+        writeRawFile(slotPath, "{\"version\":1,\"character\":\"hayek\",\"mapSeed\":7,"
+                               "\"currentNode\":1,\"visitedNodes\":[0,1]}");
         const auto loaded = slot.load();
         CHECK_EQ(loaded.status, sts::SaveStatus::Ok);
         CHECK_TRUE(loaded.snapshot.has_value());
@@ -402,7 +415,8 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
             CHECK_EQ(run.phase(), sts::Phase::MapSelect);
             CHECK_EQ(run.hp(), 60);
             CHECK_TRUE(run.character().has_value());
-            if (oldCharacter && run.character()) CHECK_EQ(run.character()->id, oldCharacter->id);
+            if (oldCharacter && run.character())
+                CHECK_EQ(run.character()->id, oldCharacter->id);
             CHECK_TRUE(run.deck() == oldDeck);
             CHECK_TRUE(run.relics() == oldRelics);
             CHECK_EQ(run.currentNode(), oldNode);
@@ -431,8 +445,10 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
             old.relics = {"iron_wall", "poison_coating", "embers"};
             sts::RunState run(*mock);
             CHECK_EQ(run.restore(old), sts::SaveStatus::Ok);
-            CHECK_TRUE(run.deck() == std::vector<sts::CardId>({"strike", "defend", "strike", "defend", "strike"}));
-            CHECK_TRUE(run.relics() == std::vector<std::string>({"relic_iron_wall", "relic_poison", "relic_ember"}));
+            CHECK_TRUE(run.deck() ==
+                       std::vector<sts::CardId>({"strike", "defend", "strike", "defend", "strike"}));
+            CHECK_TRUE(run.relics() ==
+                       std::vector<std::string>({"relic_iron_wall", "relic_poison", "relic_ember"}));
             old.relics->push_back("relic_iron_wall");
             expectIncompatibleWithoutMutation(old);
         }
@@ -441,7 +457,8 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
         {
             std::string foreignExclusive;
             for (const auto& other : mock->characters()) {
-                if (other.id == defaultChar.id) continue;
+                if (other.id == defaultChar.id)
+                    continue;
                 const auto pools = mock->rewardPools(other.id);
                 if (!pools.exclusive.empty()) {
                     foreignExclusive = pools.exclusive.front();
@@ -613,9 +630,7 @@ void testS2_CorruptIncompatibleFallbacksAndClearSlot() {
     // filtering leaves only four cards. Return Corrupt and preserve existing RunState & disk slot without auto-filling.
     {
         auto bad = validSnap;
-        bad.deck = std::vector<sts::CardId>{
-            "strike", "strike", "defend", "defend", "unknown_card_id"
-        };
+        bad.deck = std::vector<sts::CardId>{"strike", "strike", "defend", "defend", "unknown_card_id"};
         CHECK_EQ(liveRun.restore(bad), sts::SaveStatus::Corrupt);
         assertLivePreserved();
     }
@@ -715,7 +730,8 @@ void testS3_AtomicSaveRetryAndBossBattleSaveRules() {
     std::vector<int> row4Path;
     int restNodeId = -1;
     CHECK_TRUE(findPathToRow5Rest(restSeed, row4Path, restNodeId));
-    if (restNodeId == -1) return;
+    if (restNodeId == -1)
+        return;
 
     // 2a. Rest heal retry
     {
@@ -733,16 +749,16 @@ void testS3_AtomicSaveRetryAndBossBattleSaveRules() {
         CHECK_EQ(run.restore(preRest), sts::SaveStatus::Ok);
 
         CHECK_EQ(run.enterNode(restNodeId).code, sts::Error::Ok);
-        CHECK_FALSE(run.checkpoint().has_value());  // No checkpoint mid-Rest
+        CHECK_FALSE(run.checkpoint().has_value()); // No checkpoint mid-Rest
         const auto actionId = run.nodeActionId();
         CHECK_EQ(run.restHeal(actionId).code, sts::Error::Ok);
-        CHECK_EQ(run.hp(), 64);  // 40 + floor(80 * 0.3) = 64
+        CHECK_EQ(run.hp(), 64); // 40 + floor(80 * 0.3) = 64
 
         const auto cp = run.checkpoint();
         CHECK_TRUE(cp.has_value());
         if (cp) {
-            CHECK_EQ(badPathSlot.save(*cp), sts::SaveStatus::IoError);  // First save fails
-            CHECK_EQ(slot.save(*cp), sts::SaveStatus::Ok);              // Retry succeeds
+            CHECK_EQ(badPathSlot.save(*cp), sts::SaveStatus::IoError); // First save fails
+            CHECK_EQ(slot.save(*cp), sts::SaveStatus::Ok);             // Retry succeeds
         }
         // Re-submitting heal must be rejected so heal never doubles
         CHECK_EQ(run.restHeal(actionId).code, sts::Error::Stale);
@@ -803,9 +819,9 @@ void testS3_AtomicSaveRetryAndBossBattleSaveRules() {
     {
         auto bMock = sts::makeMock();
         sts::RunState run(*bMock);
-        CHECK_FALSE(run.checkpoint().has_value());  // Phase::Idle
+        CHECK_FALSE(run.checkpoint().has_value()); // Phase::Idle
         CHECK_EQ(run.startRun("hayek", restSeed).code, sts::Error::Ok);
-        CHECK_FALSE(run.checkpoint().has_value());  // Start node (currentNode == 0)
+        CHECK_FALSE(run.checkpoint().has_value()); // Start node (currentNode == 0)
 
         int fightId = -1;
         for (int id : run.reachableNodes()) {
@@ -818,11 +834,11 @@ void testS3_AtomicSaveRetryAndBossBattleSaveRules() {
         if (fightId != -1) {
             CHECK_EQ(run.enterNode(fightId).code, sts::Error::Ok);
             CHECK_EQ(run.phase(), sts::Phase::Battle);
-            CHECK_FALSE(run.checkpoint().has_value());  // Never save during Battle!
+            CHECK_FALSE(run.checkpoint().has_value()); // Never save during Battle!
 
             winCurrentBattle(*bMock, run, /*takeOneHit=*/false);
             CHECK_EQ(run.phase(), sts::Phase::Reward);
-            CHECK_FALSE(run.checkpoint().has_value());  // Never save mid-Reward
+            CHECK_FALSE(run.checkpoint().has_value()); // Never save mid-Reward
 
             const auto offer = run.currentOffer();
             CHECK_TRUE(offer.has_value() && !offer->cards.empty());
@@ -864,7 +880,8 @@ void testS3_AtomicSaveRetryAndBossBattleSaveRules() {
 
         const auto preBossCp = run.checkpoint();
         CHECK_TRUE(preBossCp.has_value());
-        if (!preBossCp) return;
+        if (!preBossCp)
+            return;
         CHECK_EQ(slot.save(*preBossCp), sts::SaveStatus::Ok);
 
         // Enter Boss -> Phase::Battle -> checkpoint must be nullopt
@@ -878,7 +895,8 @@ void testS3_AtomicSaveRetryAndBossBattleSaveRules() {
         const auto loaded = slot.load();
         CHECK_EQ(loaded.status, sts::SaveStatus::Ok);
         CHECK_TRUE(loaded.snapshot.has_value());
-        if (!loaded.snapshot) return;
+        if (!loaded.snapshot)
+            return;
         // Abandon old run before resuming on same mock (or via new RunState + restore)
         CHECK_EQ(bossMock->abandonBattle(run.battleInput()->battleId).code, sts::Error::Ok);
         CHECK_EQ(resumed.restore(*loaded.snapshot), sts::SaveStatus::Ok);
@@ -908,12 +926,10 @@ void testS4_RestHealRemoveCardAndAntiDuplicate() {
     std::vector<int> row4Path;
     int restNodeId = -1;
     CHECK_TRUE(findPathToRow5Rest(seed, row4Path, restNodeId));
-    if (restNodeId == -1) return;
+    if (restNodeId == -1)
+        return;
 
-    auto setupAtRest = [&](sts::RunState& run,
-                           const std::string& charId,
-                           int hp,
-                           int maxHp,
+    auto setupAtRest = [&](sts::RunState& run, const std::string& charId, int hp, int maxHp,
                            const std::vector<sts::CardId>& deck) {
         sts::RunSnapshot snap;
         snap.version = 1;
@@ -938,20 +954,20 @@ void testS4_RestHealRemoveCardAndAntiDuplicate() {
         sts::RunState run(*mock);
         setupAtRest(run, "hayek", 40, 80, hayek.deck);
         CHECK_EQ(run.restHeal(run.nodeActionId()).code, sts::Error::Ok);
-        CHECK_EQ(run.hp(), 64);  // 40 + 24
+        CHECK_EQ(run.hp(), 64); // 40 + 24
         CHECK_EQ(run.phase(), sts::Phase::MapSelect);
 
         setupAtRest(run, "hayek", 70, 80, hayek.deck);
         CHECK_EQ(run.restHeal(run.nodeActionId()).code, sts::Error::Ok);
-        CHECK_EQ(run.hp(), 80);  // Clamped to maxHp
+        CHECK_EQ(run.hp(), 80); // Clamped to maxHp
 
         setupAtRest(run, "lainly", 20, 65, lainly.deck);
         CHECK_EQ(run.restHeal(run.nodeActionId()).code, sts::Error::Ok);
-        CHECK_EQ(run.hp(), 39);  // 20 + floor(65 * 0.3 = 19.5) = 39
+        CHECK_EQ(run.hp(), 39); // 20 + floor(65 * 0.3 = 19.5) = 39
 
         setupAtRest(run, "lainly", 60, 65, lainly.deck);
         CHECK_EQ(run.restHeal(run.nodeActionId()).code, sts::Error::Ok);
-        CHECK_EQ(run.hp(), 65);  // Clamped to maxHp
+        CHECK_EQ(run.hp(), 65); // Clamped to maxHp
     }
 
     // 2. T36: 10-card deck removes exact 1 copy at given index -> 9 cards
@@ -1002,9 +1018,7 @@ void testS4_RestHealRemoveCardAndAntiDuplicate() {
     // 3. T37 / Boundary 23: 5-card deck refuses removal with UTF-8 "牌组太薄"
     {
         sts::RunState run(*mock);
-        const std::vector<sts::CardId> thinDeck = {
-            "strike", "strike", "defend", "defend", "heavy_slash"
-        };
+        const std::vector<sts::CardId> thinDeck = {"strike", "strike", "defend", "defend", "heavy_slash"};
         setupAtRest(run, "hayek", 50, 80, thinDeck);
         const auto actionId = run.nodeActionId();
 
@@ -1013,7 +1027,7 @@ void testS4_RestHealRemoveCardAndAntiDuplicate() {
         CHECK_TRUE(remRes.message.find(kUtf8DeckTooThin) != std::string::npos);
         CHECK_EQ(run.deck().size(), 5);
         CHECK_TRUE(run.deck() == thinDeck);
-        CHECK_EQ(run.phase(), sts::Phase::Rest);  // Still allowed to choose restHeal
+        CHECK_EQ(run.phase(), sts::Phase::Rest); // Still allowed to choose restHeal
 
         // 4. Boundary 24: choose restHeal -> then clicking removeCardAt or restHeal is Stale
         CHECK_EQ(run.restHeal(actionId).code, sts::Error::Ok);
@@ -1061,19 +1075,20 @@ void testS5_ChestRelicOfferSkipAndAllOwnedFallback() {
             }
         }
         CHECK_NE(row1Chest, -1);
-        if (row1Chest == -1) return;
+        if (row1Chest == -1)
+            return;
 
         CHECK_EQ(run.enterNode(row1Chest).code, sts::Error::Ok);
         CHECK_EQ(run.phase(), sts::Phase::Chest);
         const auto offer = run.chestOffer();
         CHECK_TRUE(offer.has_value());
         CHECK_TRUE(offer && offer->relic.has_value());
-        if (!offer || !offer->relic) return;
+        if (!offer || !offer->relic)
+            return;
 
         CHECK_EQ(offer->id, run.nodeActionId());
         CHECK_TRUE(chestPool.count(*offer->relic) == 1);
-        CHECK_TRUE(std::find(run.relics().begin(), run.relics().end(), *offer->relic) ==
-                   run.relics().end());
+        CHECK_TRUE(std::find(run.relics().begin(), run.relics().end(), *offer->relic) == run.relics().end());
         CHECK_TRUE(mock->relicName(*offer->relic).has_value());
 
         // Wrong relic rejected with NotOffered while staying in Phase::Chest
@@ -1126,7 +1141,8 @@ void testS5_ChestRelicOfferSkipAndAllOwnedFallback() {
     int r1Node = -1;
     int r2Chest = -1;
     CHECK_TRUE(findRow2ChestPath(chestSeed, r1Node, r2Chest));
-    if (r2Chest == -1) return;
+    if (r2Chest == -1)
+        return;
 
     const auto hayek = mock->characters().front();
     {
@@ -1184,7 +1200,8 @@ void testS6_Issue13AbandonBattleAndCrossRunIsolation() {
 
     auto firstFightOf = [](const sts::RunState& run) -> int {
         for (int id : run.reachableNodes()) {
-            if (isBattleKind(run.map()[id].kind)) return id;
+            if (isBattleKind(run.map()[id].kind))
+                return id;
         }
         return -1;
     };
@@ -1194,11 +1211,13 @@ void testS6_Issue13AbandonBattleAndCrossRunIsolation() {
     CHECK_EQ(runA.startRun("hayek", 21).code, sts::Error::Ok);
     const int fightA = firstFightOf(runA);
     CHECK_NE(fightA, -1);
-    if (fightA == -1) return;
+    if (fightA == -1)
+        return;
     CHECK_EQ(runA.enterNode(fightA).code, sts::Error::Ok);
     const auto inputA = runA.battleInput();
     CHECK_TRUE(inputA.has_value());
-    if (!inputA) return;
+    if (!inputA)
+        return;
     CHECK_EQ(sharedMock->beginBattle(*inputA).code, sts::Error::Ok);
 
     const std::uint64_t battleIdA = inputA->battleId;
@@ -1214,11 +1233,13 @@ void testS6_Issue13AbandonBattleAndCrossRunIsolation() {
     CHECK_EQ(runB.startRun("lainly", 22).code, sts::Error::Ok);
     const int fightB = firstFightOf(runB);
     CHECK_NE(fightB, -1);
-    if (fightB == -1) return;
+    if (fightB == -1)
+        return;
     CHECK_EQ(runB.enterNode(fightB).code, sts::Error::Ok);
     const auto inputB = runB.battleInput();
     CHECK_TRUE(inputB.has_value());
-    if (!inputB) return;
+    if (!inputB)
+        return;
 
     // Issue #13 core check: beginBattle must return Ok with fresh battleIdB != battleIdA
     CHECK_EQ(sharedMock->beginBattle(*inputB).code, sts::Error::Ok);
@@ -1313,7 +1334,7 @@ void testS6_Issue13AbandonBattleAndCrossRunIsolation() {
                     CHECK_EQ(retryMock->beginBattle(*failedInputA).code, sts::Error::BadResult);
                 }
             }
-        }  // oldRun destroyed -> abandons its battleId
+        } // oldRun destroyed -> abandons its battleId
 
         sts::RunState newRunB(*retryMock);
         CHECK_EQ(newRunB.startRun("lainly", 27).code, sts::Error::Ok);
@@ -1347,12 +1368,14 @@ void testS7_BattleEventStreamCapAndCursorGap() {
         }
     }
     CHECK_NE(fightId, -1);
-    if (fightId == -1) return;
+    if (fightId == -1)
+        return;
 
     CHECK_EQ(run.enterNode(fightId).code, sts::Error::Ok);
     const auto inputA = run.battleInput();
     CHECK_TRUE(inputA.has_value());
-    if (!inputA) return;
+    if (!inputA)
+        return;
     CHECK_EQ(mock->beginBattle(*inputA).code, sts::Error::Ok);
     const std::uint64_t battleIdA = inputA->battleId;
 
@@ -1414,8 +1437,8 @@ void testS7_BattleEventStreamCapAndCursorGap() {
     for (const auto& ev : batchInc.events) {
         CHECK_TRUE(ev.sequence > lastSeq);
         lastSeq = ev.sequence;
-        if (ev.kind == sts::EventKind::Block && ev.target == viewBeforeEnd.player.id &&
-            ev.value == -2 && ev.before == 2 && ev.after == 0) {
+        if (ev.kind == sts::EventKind::Block && ev.target == viewBeforeEnd.player.id && ev.value == -2 &&
+            ev.before == 2 && ev.after == 0) {
             if (!sawTempShieldAbsorb) {
                 sawTempShieldAbsorb = true;
             } else {
@@ -1424,7 +1447,7 @@ void testS7_BattleEventStreamCapAndCursorGap() {
         }
         if (ev.kind == sts::EventKind::Damage && ev.target == viewBeforeEnd.player.id) {
             sawActualDamage = true;
-            CHECK_EQ(ev.value, 2);  // Actual HP lost = 6 - 2(temp) - 2(persistent)
+            CHECK_EQ(ev.value, 2); // Actual HP lost = 6 - 2(temp) - 2(persistent)
             CHECK_EQ(ev.before, hpBeforeEnd);
             CHECK_EQ(ev.after, hpBeforeEnd - 2);
             CHECK_FALSE(ev.detail.empty());
@@ -1442,7 +1465,10 @@ void testS7_BattleEventStreamCapAndCursorGap() {
         CHECK_EQ(mRun.startRun("hayek", 33).code, sts::Error::Ok);
         int fId = -1;
         for (int id : mRun.reachableNodes()) {
-            if (isBattleKind(mRun.map()[id].kind)) { fId = id; break; }
+            if (isBattleKind(mRun.map()[id].kind)) {
+                fId = id;
+                break;
+            }
         }
         CHECK_NE(fId, -1);
         if (fId != -1) {
@@ -1486,7 +1512,10 @@ void testS7_BattleEventStreamCapAndCursorGap() {
         CHECK_EQ(oRun.startRun("hayek", 34).code, sts::Error::Ok);
         int fId = -1;
         for (int id : oRun.reachableNodes()) {
-            if (isBattleKind(oRun.map()[id].kind)) { fId = id; break; }
+            if (isBattleKind(oRun.map()[id].kind)) {
+                fId = id;
+                break;
+            }
         }
         CHECK_NE(fId, -1);
         if (fId != -1) {
@@ -1515,8 +1544,8 @@ void testS7_BattleEventStreamCapAndCursorGap() {
                     if (ev.kind == sts::EventKind::TurnStart && ev.turn == 2) {
                         turn2StartSeq = ev.sequence;
                     }
-                    if (ev.kind == sts::EventKind::Block && ev.target == v0.player.id &&
-                        ev.before == 4 && ev.after == 0 && ev.value == -4) {
+                    if (ev.kind == sts::EventKind::Block && ev.target == v0.player.id && ev.before == 4 &&
+                        ev.after == 0 && ev.value == -4) {
                         shieldClearSeq = ev.sequence;
                     }
                 }
@@ -1539,11 +1568,13 @@ void testS7_BattleEventStreamCapAndCursorGap() {
         }
     }
     CHECK_NE(fightB, -1);
-    if (fightB == -1) return;
+    if (fightB == -1)
+        return;
     CHECK_EQ(runB.enterNode(fightB).code, sts::Error::Ok);
     const auto inputB = runB.battleInput();
     CHECK_TRUE(inputB.has_value());
-    if (!inputB) return;
+    if (!inputB)
+        return;
     CHECK_EQ(mock->beginBattle(*inputB).code, sts::Error::Ok);
     const std::uint64_t battleIdB = inputB->battleId;
     CHECK_NE(battleIdB, battleIdA);
@@ -1606,21 +1637,22 @@ void testS7_BattleEventStreamCapAndCursorGap() {
     }
 }
 
-
 // ===========================================================================
 // S8: RunState save restore against the production JSON-backed GameData catalog
 // ===========================================================================
 void testS8_ProductionJsonCatalogRestore() {
     auto data = sts::makeBattleGameData();
     CHECK_TRUE(data != nullptr);
-    if (!data) return;
+    if (!data)
+        return;
 
     const auto characters = data->characters();
     CHECK_TRUE(!characters.empty());
     const auto heroIt = std::find_if(characters.begin(), characters.end(),
-        [](const sts::Character& c) { return c.id == "hayek"; });
+                                     [](const sts::Character& c) { return c.id == "hayek"; });
     CHECK_TRUE(heroIt != characters.end());
-    if (heroIt == characters.end()) return;
+    if (heroIt == characters.end())
+        return;
 
     // Build a structurally valid checkpoint that references real production IDs.
     sts::RunSnapshot saved;
@@ -1646,9 +1678,11 @@ void testS8_ProductionJsonCatalogRestore() {
     sts::RunState restored(*restoredData);
     CHECK_EQ(restored.restore(saved), sts::SaveStatus::Ok);
     CHECK_TRUE(restored.character().has_value());
-    if (restored.character()) CHECK_EQ(restored.character()->id, "hayek");
+    if (restored.character())
+        CHECK_EQ(restored.character()->id, "hayek");
     CHECK_EQ(restored.hp(), 57);
-    if (restored.character()) CHECK_EQ(restored.character()->maxHp, heroIt->maxHp);
+    if (restored.character())
+        CHECK_EQ(restored.character()->maxHp, heroIt->maxHp);
     CHECK_TRUE(restored.deck() == *saved.deck);
     auto canonical = heroIt->relics;
     canonical.push_back("relic_iron_wall");
@@ -1694,7 +1728,8 @@ void testS8_ProductionJsonCatalogRestore() {
         CHECK_EQ(restored.appearances().at("execute"), 1u);
         old.deck = {"strike", "defend", "missing_production_card", "strike", "defend", "strike"};
         CHECK_EQ(restored.restore(old), sts::SaveStatus::Ok);
-        CHECK_TRUE(restored.deck() == std::vector<sts::CardId>({"strike", "defend", "strike", "defend", "strike"}));
+        CHECK_TRUE(restored.deck() ==
+                   std::vector<sts::CardId>({"strike", "defend", "strike", "defend", "strike"}));
         old.deck->pop_back();
         expectRejectedWithoutMutation(old, sts::SaveStatus::Corrupt);
     }
@@ -1720,18 +1755,19 @@ void testS8_ProductionJsonCatalogRestore() {
     }
 }
 
-
 // ===========================================================================
 // S9: Production catalog ID consistency across decks, relics and reward pools
 // ===========================================================================
 void testS9_ProductionCatalogRewardIdConsistency() {
     auto data = sts::makeBattleGameData();
     CHECK_TRUE(data != nullptr);
-    if (!data) return;
+    if (!data)
+        return;
 
     const auto characters = data->characters();
     CHECK_EQ(characters.size(), 2);
-    if (characters.empty()) return;
+    if (characters.empty())
+        return;
 
     for (const auto& character : characters) {
         CHECK_TRUE(!character.id.empty());
@@ -1742,7 +1778,8 @@ void testS9_ProductionCatalogRewardIdConsistency() {
         for (const auto& cardId : character.deck) {
             const auto card = data->card(cardId);
             CHECK_TRUE(card.has_value());
-            if (card && card->pool != "common") CHECK_EQ(card->pool, character.id);
+            if (card && card->pool != "common")
+                CHECK_EQ(card->pool, character.id);
         }
         for (const auto& relicId : character.relics) {
             const auto name = data->relicName(relicId);
@@ -1759,14 +1796,16 @@ void testS9_ProductionCatalogRewardIdConsistency() {
             CHECK_TRUE(commonIds.insert(cardId).second);
             const auto card = data->card(cardId);
             CHECK_TRUE(card.has_value());
-            if (card) CHECK_EQ(card->pool, "common");
+            if (card)
+                CHECK_EQ(card->pool, "common");
         }
         for (const auto& cardId : pools.exclusive) {
             CHECK_TRUE(exclusiveIds.insert(cardId).second);
             CHECK_TRUE(commonIds.count(cardId) == 0u);
             const auto card = data->card(cardId);
             CHECK_TRUE(card.has_value());
-            if (card) CHECK_EQ(card->pool, character.id);
+            if (card)
+                CHECK_EQ(card->pool, character.id);
         }
 
         // Exercise the actual reward sampler over multiple deterministic seeds.
@@ -1778,15 +1817,16 @@ void testS9_ProductionCatalogRewardIdConsistency() {
             for (const auto& cardId : offer) {
                 CHECK_TRUE(offered.insert(cardId).second);
                 CHECK_TRUE(data->card(cardId).has_value());
-                CHECK_TRUE(commonIds.count(cardId) == 1u ||
-                           exclusiveIds.count(cardId) == 1u);
+                CHECK_TRUE(commonIds.count(cardId) == 1u || exclusiveIds.count(cardId) == 1u);
             }
         }
 
         // Cards reaching the two-copy cap must not be offered again.
         sts::Counts capped;
-        for (const auto& cardId : pools.common) capped[cardId] = 2;
-        for (const auto& cardId : pools.exclusive) capped[cardId] = 2;
+        for (const auto& cardId : pools.common)
+            capped[cardId] = 2;
+        for (const auto& cardId : pools.exclusive)
+            capped[cardId] = 2;
         std::mt19937 cappedRng(9001u);
         CHECK_TRUE(sts::drawReward(pools, capped, cappedRng).empty());
     }
@@ -1842,17 +1882,34 @@ void testS10_RejectNonRegularSaveSlotTargets() {
 #endif
 }
 
-}  // namespace
+} // namespace
 
 void registerSaveRestTests() {
-    sts_test::registerTest("S1", "T28: SaveManager save/load round-trip and rewardAppearCount cap restoration", &testS1_SaveLoadRoundTripAndRewardAppearCount, "S");
-    sts_test::registerTest("S2", "T29-T30/B20: missing/corrupt/incompatible saves, fallbacks, rejection & clearSlot", &testS2_CorruptIncompatibleFallbacksAndClearSlot, "S");
-    sts_test::registerTest("S3", "atomic save, failure retry idempotency, pre-Boss save & no battle checkpoint", &testS3_AtomicSaveRetryAndBossBattleSaveRules, "S");
-    sts_test::registerTest("S4", "T36-T37/B23-B24: Rest heal/clamp, removeCardAt 10->9 / 5-card guard & anti-duplicate", &testS4_RestHealRemoveCardAndAntiDuplicate, "S");
-    sts_test::registerTest("S5", "Chest unowned relic offer, relicName, take/skip, Stale guard & all-owned fallback", &testS5_ChestRelicOfferSkipAndAllOwnedFallback, "S");
-    sts_test::registerTest("S6", "Issue #13 regression: abandonBattle & shared MockGameData cross-run isolation", &testS6_Issue13AbandonBattleAndCrossRunIsolation, "S");
-    sts_test::registerTest("S7", "BattleEvent ordered stream, shield vs damage detail, 200-cap & cursor gap", &testS7_BattleEventStreamCapAndCursorGap, "S");
-    sts_test::registerTest("S8", "production JSON restore: fallback, filtered deck, canonical relics and atomic rejection", &testS8_ProductionJsonCatalogRestore, "S");
-    sts_test::registerTest("S9", "production catalog deck/relic/reward ID consistency and reward sampling", &testS9_ProductionCatalogRewardIdConsistency, "S");
-    sts_test::registerTest("S10", "save slot regular-file policy and symlink rejection", &testS10_RejectNonRegularSaveSlotTargets, "S");
+    sts_test::registerTest("S1",
+                           "T28: SaveManager save/load round-trip and rewardAppearCount cap restoration",
+                           &testS1_SaveLoadRoundTripAndRewardAppearCount, "S");
+    sts_test::registerTest(
+        "S2", "T29-T30/B20: missing/corrupt/incompatible saves, fallbacks, rejection & clearSlot",
+        &testS2_CorruptIncompatibleFallbacksAndClearSlot, "S");
+    sts_test::registerTest("S3",
+                           "atomic save, failure retry idempotency, pre-Boss save & no battle checkpoint",
+                           &testS3_AtomicSaveRetryAndBossBattleSaveRules, "S");
+    sts_test::registerTest(
+        "S4", "T36-T37/B23-B24: Rest heal/clamp, removeCardAt 10->9 / 5-card guard & anti-duplicate",
+        &testS4_RestHealRemoveCardAndAntiDuplicate, "S");
+    sts_test::registerTest(
+        "S5", "Chest unowned relic offer, relicName, take/skip, Stale guard & all-owned fallback",
+        &testS5_ChestRelicOfferSkipAndAllOwnedFallback, "S");
+    sts_test::registerTest("S6",
+                           "Issue #13 regression: abandonBattle & shared MockGameData cross-run isolation",
+                           &testS6_Issue13AbandonBattleAndCrossRunIsolation, "S");
+    sts_test::registerTest("S7", "BattleEvent ordered stream, shield vs damage detail, 200-cap & cursor gap",
+                           &testS7_BattleEventStreamCapAndCursorGap, "S");
+    sts_test::registerTest(
+        "S8", "production JSON restore: fallback, filtered deck, canonical relics and atomic rejection",
+        &testS8_ProductionJsonCatalogRestore, "S");
+    sts_test::registerTest("S9", "production catalog deck/relic/reward ID consistency and reward sampling",
+                           &testS9_ProductionCatalogRewardIdConsistency, "S");
+    sts_test::registerTest("S10", "save slot regular-file policy and symlink rejection",
+                           &testS10_RejectNonRegularSaveSlotTargets, "S");
 }

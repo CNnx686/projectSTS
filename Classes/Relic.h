@@ -9,13 +9,7 @@ struct BattlePlayer;
 
 // JSON relic definitions are data, not per-ID C++ branches.
 enum class RelicTrigger { BattleStart, TurnStart, TurnEnd, CardPlayed };
-enum class RelicEffectKind {
-    Block,
-    PoisonBonus,
-    DamageAll,
-    FirstAttackMultiplier,
-    RandomEnergy
-};
+enum class RelicEffectKind { Block, PoisonBonus, DamageAll, FirstAttackMultiplier, RandomEnergy };
 
 struct RelicDefinition {
     std::string id;
@@ -45,8 +39,7 @@ public:
 
 class DataRelic final : public Relic {
 public:
-    explicit DataRelic(const RelicDefinition& definition)
-        : definition_(definition) {}
+    explicit DataRelic(const RelicDefinition& definition) : definition_(definition) {}
     std::string id() const override { return definition_.id; }
     const RelicDefinition& definition() const { return definition_; }
     void onBattleStart(Battle&, BattlePlayer&) override;
@@ -55,6 +48,7 @@ public:
     void onTurnEnd(Battle&, BattlePlayer&) override;
     void onCardPlayed(Battle&, BattlePlayer&, const Card&, int) override;
     double cardDamageMultiplier(const Card& card) const override;
+
 private:
     RelicDefinition definition_;
     bool usedThisBattle_ = false;
@@ -70,6 +64,7 @@ public:
         openingBlockPending_ = false;
         return preserve ? 6 : 0;
     }
+
 private:
     bool openingBlockPending_ = false;
 };
@@ -91,8 +86,10 @@ public:
         return !usedThisBattle_ && card.type == CardType::Attack ? 2.0 : 1.0;
     }
     void onCardPlayed(Battle&, BattlePlayer&, const Card& card, int) override {
-        if (card.type == CardType::Attack) usedThisBattle_ = true;
+        if (card.type == CardType::Attack)
+            usedThisBattle_ = true;
     }
+
 private:
     bool usedThisBattle_ = false;
 };
@@ -103,10 +100,15 @@ public:
 };
 
 inline std::unique_ptr<Relic> makeRelic(const std::string& id) {
-    if (id == "relic_iron_wall" || id == "iron_wall") return std::make_unique<IronWallRelic>();
-    if (id == "relic_poison" || id == "poison_coating") return std::make_unique<VenomRelic>();
-    if (id == "relic_ember" || id == "embers") return std::make_unique<EmberRelic>();
-    if (id == "veteran_gloves") return std::make_unique<VeteranGloves>();
-    if (id == "star_poker") return std::make_unique<StarPoker>();
+    if (id == "relic_iron_wall" || id == "iron_wall")
+        return std::make_unique<IronWallRelic>();
+    if (id == "relic_poison" || id == "poison_coating")
+        return std::make_unique<VenomRelic>();
+    if (id == "relic_ember" || id == "embers")
+        return std::make_unique<EmberRelic>();
+    if (id == "veteran_gloves")
+        return std::make_unique<VeteranGloves>();
+    if (id == "star_poker")
+        return std::make_unique<StarPoker>();
     return nullptr;
 }

@@ -11,8 +11,7 @@ enum class Category { Character, Enemy, Icon, CardFrame, Background };
 // Relative to the FileUtils resource root. Unregistered pairs return an empty path.
 std::string pathFor(Category category, const std::string& id);
 
-struct Artwork
-{
+struct Artwork {
     cocos2d::Node* node;     // Autoreleased, centered, fixed to the requested bounds.
     cocos2d::Sprite* sprite; // Owned by node. Null when node displays a placeholder.
 };

@@ -14,7 +14,8 @@ bool TcpClient::connect(const std::string& ipv4, std::uint16_t port) {
         reset(Link::Error);
         return false;
     }
-    if (!openSocket()) return false;
+    if (!openSocket())
+        return false;
     if (::connect(handle_, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0) {
         state_ = Link::Connected;
     } else if (WSAGetLastError() != WSAEWOULDBLOCK) {
@@ -33,7 +34,8 @@ Link TcpClient::poll(std::vector<Message>& incoming) {
         FD_SET(handle_, &failed);
         timeval now{};
         const int ready = select(0, nullptr, &writable, &failed, &now);
-        if (ready == 0) return state_;
+        if (ready == 0)
+            return state_;
         int error = 0;
         int size = sizeof(error);
         if (ready == SOCKET_ERROR || FD_ISSET(handle_, &failed) ||
@@ -47,6 +49,10 @@ Link TcpClient::poll(std::vector<Message>& incoming) {
     return receive(incoming);
 }
 
-bool TcpClient::send(const Message& msg) { return queue(msg); }
-void TcpClient::close() { reset(Link::Closed); }
+bool TcpClient::send(const Message& msg) {
+    return queue(msg);
+}
+void TcpClient::close() {
+    reset(Link::Closed);
+}
 } // namespace sts::net

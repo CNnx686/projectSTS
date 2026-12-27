@@ -80,14 +80,15 @@ public:
     Result startBattle(std::uint32_t seed);
     Result startBattle(std::uint32_t seed, const CoopEncounter& encounter);
     // Client Ok means queued; host verdict arrives via poll(). Read state after polling.
-    Result playCard(std::uint64_t battleId, std::uint64_t revision,
-                    std::uint64_t instance, std::optional<int> targetId);
+    Result playCard(std::uint64_t battleId, std::uint64_t revision, std::uint64_t instance,
+                    std::optional<int> targetId);
     Result endTurn(std::uint64_t battleId, std::uint64_t revision);
     const RoomView& room() const;
     const std::optional<CoopSnapshot>& snapshot() const;
     std::string enemyContentId(std::uint64_t battleId, int unitId) const;
     std::vector<CoopNotice> poll();
     void leave();
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

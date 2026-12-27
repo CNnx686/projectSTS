@@ -5,8 +5,7 @@
 #include <iostream>
 
 // 辅助函数：创建测试卡牌
-Card makeStrike()
-{
+Card makeStrike() {
     Card card;
 
     card.id = "strike";
@@ -25,12 +24,10 @@ Card makeStrike()
     return card;
 }
 
-
 // ==================================================
 // 测试1：默认实例编号
 // ==================================================
-void testDefaultInstance()
-{
+void testDefaultInstance() {
     CardInstance instance;
 
     assert(instance.instance == 0);
@@ -38,12 +35,10 @@ void testDefaultInstance()
     std::cout << "Default instance PASS\n";
 }
 
-
 // ==================================================
 // 测试2：相同卡牌定义，不同实例编号
 // ==================================================
-void testDifferentInstances()
-{
+void testDifferentInstances() {
     Card strike = makeStrike();
 
     CardInstance a;
@@ -68,12 +63,10 @@ void testDifferentInstances()
     std::cout << "Different instances PASS\n";
 }
 
-
 // ==================================================
 // 测试3：复制实例后保留编号和数据
 // ==================================================
-void testInstanceCopy()
-{
+void testInstanceCopy() {
     CardInstance original;
 
     original.instance = 1001;
@@ -89,12 +82,10 @@ void testInstanceCopy()
     std::cout << "Instance copy PASS\n";
 }
 
-
 // ==================================================
 // 测试4：卡牌数据相互独立
 // ==================================================
-void testIndependentData()
-{
+void testIndependentData() {
     Card strike = makeStrike();
 
     CardInstance a;
@@ -122,12 +113,10 @@ void testIndependentData()
     std::cout << "Independent data PASS\n";
 }
 
-
 // ==================================================
 // 测试5：实例编号类型
 // ==================================================
-void testInstanceId()
-{
+void testInstanceId() {
     CardInstanceId id = 1;
 
     ++id;
@@ -138,12 +127,10 @@ void testInstanceId()
     std::cout << "Instance ID type PASS\n";
 }
 
-
 // ==================================================
 // 主函数
 // ==================================================
-int main()
-{
+int main() {
     testDefaultInstance();
     testDifferentInstances();
     testInstanceCopy();

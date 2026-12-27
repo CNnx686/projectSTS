@@ -19,10 +19,13 @@
 namespace fs = std::filesystem;
 using content::CardLibrary;
 
-#define CHECK_TRUE(value) do { if (!(value)) { \
-    std::cerr << "CHECK failed at line " << __LINE__ << ": " #value "\n"; \
-    std::abort(); \
-} } while (false)
+#define CHECK_TRUE(value)                                                                                    \
+    do {                                                                                                     \
+        if (!(value)) {                                                                                      \
+            std::cerr << "CHECK failed at line " << __LINE__ << ": " #value "\n";                            \
+            std::abort();                                                                                    \
+        }                                                                                                    \
+    } while (false)
 
 static std::string readText(const fs::path& path) {
     std::ifstream input(path, std::ios::binary);
@@ -49,8 +52,8 @@ static void replaceAll(std::string& text, const std::string& from, const std::st
         at = text.find(from, at + to.size());
     }
 }
-static void replaceAfter(std::string& text, const std::string& anchor,
-                         const std::string& from, const std::string& to) {
+static void replaceAfter(std::string& text, const std::string& anchor, const std::string& from,
+                         const std::string& to) {
     const std::size_t start = text.find(anchor);
     CHECK_TRUE(start != std::string::npos);
     const std::size_t at = text.find(from, start + anchor.size());
@@ -61,13 +64,17 @@ static void replaceAfter(std::string& text, const std::string& anchor,
 struct TempContent {
     fs::path root;
     TempContent() { reset(); }
-    ~TempContent() { std::error_code ec; fs::remove_all(root, ec); }
+    ~TempContent() {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+    }
     void reset() {
         std::error_code ec;
-        if (!root.empty()) fs::remove_all(root, ec);
+        if (!root.empty())
+            fs::remove_all(root, ec);
         root = fs::temp_directory_path() /
-            ("projectSTS-partB-" + std::to_string(
-                std::chrono::steady_clock::now().time_since_epoch().count()));
+               ("projectSTS-partB-" +
+                std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
         fs::create_directories(root);
         for (const auto& entry : fs::directory_iterator(sts::defaultContentDirectory())) {
             if (entry.path().extension() == ".json")
@@ -80,7 +87,8 @@ struct TempContent {
 static void load(CardLibrary& library, const std::string& directory) {
     std::string error;
     const bool ok = library.loadDirectory(directory, error);
-    if (!ok) std::cerr << error << '\n';
+    if (!ok)
+        std::cerr << error << '\n';
     CHECK_TRUE(ok);
 }
 static void expectFailure(CardLibrary& library, const std::string& directory) {
@@ -115,19 +123,22 @@ static Card poisonCard(bool attack = false) {
     card.cost = 0;
     card.type = attack ? CardType::Attack : CardType::Skill;
     card.target = TargetType::Enemy;
-    if (attack) card.effects.push_back({EffectKind::Damage, 4, 1, StatusType::Strength, {}, 0});
+    if (attack)
+        card.effects.push_back({EffectKind::Damage, 4, 1, StatusType::Strength, {}, 0});
     card.effects.push_back({EffectKind::Poison, 3, 1, StatusType::Strength, {}, 0});
     return card;
 }
 static void nextRound(Battle& battle) {
     while (battle.getPhase() == BattlePhase::PlayerTurn)
         CHECK_TRUE(battle.endTurn(battle.getCurrentPlayerIndex()) == PlayCardResult::Success);
-    if (battle.getPhase() == BattlePhase::EnemyTurn) CHECK_TRUE(battle.resolveEnemyTurn());
+    if (battle.getPhase() == BattlePhase::EnemyTurn)
+        CHECK_TRUE(battle.resolveEnemyTurn());
 }
 static int handIndex(const Battle& battle, const std::string& id) {
     const auto& hand = battle.getPlayer(0).deck.getHand();
     for (int i = 0; i < static_cast<int>(hand.size()); ++i)
-        if (hand[i].card.id == id) return i;
+        if (hand[i].card.id == id)
+            return i;
     return -1;
 }
 static void playById(Battle& battle, const std::string& id, int target = -1) {
@@ -173,19 +184,19 @@ static void testBattleNumericSaturation() {
     // Extreme custom multipliers must not cause an out-of-range float-to-int cast.
     Combatant attacker(10);
     Combatant defender(10);
-    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(),
-        attacker, defender, 1.0) == (std::numeric_limits<int>::max)());
-    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(),
-        attacker, defender, 1.0e300) == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(), attacker, defender, 1.0) ==
+               (std::numeric_limits<int>::max)());
+    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(), attacker, defender, 1.0e300) ==
+               (std::numeric_limits<int>::max)());
     CHECK_TRUE(Battle::calculateDamage(-100, attacker, defender, 1.0e300) == 0);
-    CHECK_TRUE(Battle::calculateDamage(10, attacker, defender,
-        std::numeric_limits<double>::quiet_NaN()) == 0);
+    CHECK_TRUE(Battle::calculateDamage(10, attacker, defender, std::numeric_limits<double>::quiet_NaN()) ==
+               0);
 
     attacker.addStatus(StatusType::Strength, 1);
-    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(),
-        attacker, defender, 0.5) == 1073741824);
-    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(),
-        attacker, defender) == (std::numeric_limits<int>::max)());
+    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(), attacker, defender, 0.5) ==
+               1073741824);
+    CHECK_TRUE(Battle::calculateDamage((std::numeric_limits<int>::max)(), attacker, defender) ==
+               (std::numeric_limits<int>::max)());
 
     Card repeated = damageCard(0);
     repeated.effects[0].times = 101;
@@ -234,18 +245,22 @@ static void testDamageLimits() {
 
         TempContent temp;
         CardLibrary library;
-        const auto check = [&](const std::string& file, const std::string& oldValue, const std::string& prefix) {
+        const auto check = [&](const std::string& file, const std::string& oldValue,
+                               const std::string& prefix) {
             const auto path = temp.file(file);
             const auto original = readText(path);
             auto json = original;
             replaceFirst(json, oldValue, prefix + std::to_string(damage));
             writeText(path, json);
-            if (valid) load(library, temp.root.string());
-            else expectFailureContaining(library, temp.root.string(), file);
+            if (valid)
+                load(library, temp.root.string());
+            else
+                expectFailureContaining(library, temp.root.string(), file);
             writeText(path, original);
         };
         check("cards.json", "\"kind\": \"damage\", \"value\": 6", "\"kind\": \"damage\", \"value\": ");
-        check("cards.json", "\"kind\": \"damage_random\", \"value\": 2", "\"kind\": \"damage_random\", \"value\": ");
+        check("cards.json", "\"kind\": \"damage_random\", \"value\": 2",
+              "\"kind\": \"damage_random\", \"value\": ");
         check("cards.json", "\"lowHpDamage\": 36", "\"lowHpDamage\": ");
         check("cards.json", "\"kind\": \"add_power\", \"value\": 1, \"powerId\": \"thousand_blades\"",
               "\"kind\": \"add_power\", \"powerId\": \"thousand_blades\", \"value\": ");
@@ -267,8 +282,10 @@ static void testOfficialCatalog() {
     std::set<EffectKind> kinds;
     int zeroCost = 0;
     for (const auto& definition : library.cards()) {
-        if (definition.card.cost == 0) ++zeroCost;
-        for (const auto& effect : definition.card.effects) kinds.insert(effect.kind);
+        if (definition.card.cost == 0)
+            ++zeroCost;
+        for (const auto& effect : definition.card.effects)
+            kinds.insert(effect.kind);
     }
     CHECK_TRUE(zeroCost >= 2);
     CHECK_TRUE(kinds.size() >= 8);
@@ -345,10 +362,9 @@ static void testEnemyJsonExecution() {
         CHECK_TRUE(battle.addPlayer(500, {}));
         CHECK_TRUE(battle.addRuleEnemy(CoreEnemyKind::Slime, 0, false, &library));
         CHECK_TRUE(battle.startBattle());
-        const CoreIntentKind expected[] = {
-            CoreIntentKind::Attack, CoreIntentKind::Attack, CoreIntentKind::Defend,
-            CoreIntentKind::Attack, CoreIntentKind::Debuff
-        };
+        const CoreIntentKind expected[] = {CoreIntentKind::Attack, CoreIntentKind::Attack,
+                                           CoreIntentKind::Defend, CoreIntentKind::Attack,
+                                           CoreIntentKind::Debuff};
         for (int i = 0; i < 5; ++i) {
             CHECK_TRUE(battle.getEnemyIntent(0)->kind == expected[i]);
             nextRound(battle);
@@ -446,9 +462,12 @@ static void testRelicJsonExecution() {
         CHECK_TRUE(battle.getEnemy(0).getStatus(StatusType::Poison) == 4);
         int glove = -1, venom = -1, sequence = 0;
         for (const auto& event : battle.getEventLog().entries()) {
-            if (event.kind != CoreEventKind::RelicTriggered) continue;
-            if (event.detail == "veteran_gloves x2.000000") glove = sequence;
-            if (event.detail == "relic_poison") venom = sequence;
+            if (event.kind != CoreEventKind::RelicTriggered)
+                continue;
+            if (event.detail == "veteran_gloves x2.000000")
+                glove = sequence;
+            if (event.detail == "relic_poison")
+                venom = sequence;
             ++sequence;
         }
         CHECK_TRUE(glove >= 0 && venom > glove);
@@ -535,8 +554,8 @@ static void testCardEffectExecution() {
     }
     {
         Battle b;
-        CHECK_TRUE(b.addPlayer(80, {card("battle_spirit"), card("break_guard"),
-                                    card("light_strike"), card("heavy_slash")}));
+        CHECK_TRUE(b.addPlayer(
+            80, {card("battle_spirit"), card("break_guard"), card("light_strike"), card("heavy_slash")}));
         CHECK_TRUE(b.addEnemy(std::make_unique<Combatant>(100)));
         CHECK_TRUE(b.startBattle());
         playById(b, "battle_spirit");
@@ -564,8 +583,7 @@ static void testCardEffectExecution() {
 static void testDefaultSourceSentinel() {
     TempContent temp;
     std::string json = readText(temp.file("cards.json"));
-    replaceFirst(json, "\"kind\": \"damage\", \"value\": 6",
-                 "\"kind\": \"damage\", \"value\": 23");
+    replaceFirst(json, "\"kind\": \"damage\", \"value\": 6", "\"kind\": \"damage\", \"value\": 23");
     writeText(temp.file("cards.json"), json);
     auto source = sts::makeContentSource(temp.root.string());
     sts::BattleGameData data(source);
@@ -605,7 +623,8 @@ static void testDefaultSourceSentinel() {
         CHECK_TRUE(rangedGame.beginBattle(rangedInput).code == sts::Error::Ok);
         const auto rangedView = rangedGame.battleView();
         for (const auto& enemy : rangedView.enemies) {
-            if (enemy.name != "史莱姆") continue;
+            if (enemy.name != "史莱姆")
+                continue;
             CHECK_TRUE(enemy.maxHp >= 17 && enemy.maxHp <= 18);
             sawSlime = true;
         }
@@ -629,7 +648,8 @@ static void testDefaultSourceSentinel() {
         const auto coopView = host.snapshot();
         CHECK_TRUE(coopView.enemies.size() == 1 || coopView.enemies.size() == 2);
         for (const auto& enemy : coopView.enemies) {
-            if (enemy.name != "史莱姆") continue;
+            if (enemy.name != "史莱姆")
+                continue;
             CHECK_TRUE(enemy.maxHp == 31 || enemy.maxHp == 33);
             CHECK_TRUE(enemy.intent.has_value());
             CHECK_TRUE(enemy.intent->damage == 3 && enemy.intent->hits == 2);
@@ -726,7 +746,8 @@ static void testDataDrivenSentinels() {
     {
         TempContent temp;
         std::string json = readText(temp.file("relics.json"));
-        replaceFirst(json,
+        replaceFirst(
+            json,
             "\"trigger\": \"card_played\",\n      \"effect\": { \"type\": \"poison_bonus\", \"value\": 1 },",
             "\"trigger\": \"turn_end\",\n      \"effect\": { \"type\": \"damage_all\", \"value\": 3 },");
         writeText(temp.file("relics.json"), json);
@@ -756,8 +777,7 @@ static void testDataDrivenSentinels() {
 
         TempContent temp;
         std::string json = readText(temp.file("cards.json"));
-        replaceFirst(json, "\"kind\": \"block\", \"value\": 5",
-                     "\"kind\": \"block\", \"value\": 9");
+        replaceFirst(json, "\"kind\": \"block\", \"value\": 5", "\"kind\": \"block\", \"value\": 9");
         writeText(temp.file("cards.json"), json);
         CardLibrary changed;
         load(changed, temp.root.string());
@@ -788,9 +808,12 @@ static void testDataDrivenSentinels() {
         CHECK_TRUE(roster[0].deck.size() == 10);
         const auto lainly = source->rewardPools("lainly");
         for (const auto* excluded : {"strike", "defend"})
-            CHECK_TRUE(std::find(lainly.common.begin(), lainly.common.end(), excluded) == lainly.common.end());
+            CHECK_TRUE(std::find(lainly.common.begin(), lainly.common.end(), excluded) ==
+                       lainly.common.end());
         int insights = 0;
-        for (const auto& id : roster[0].deck) if (id == "insight") ++insights;
+        for (const auto& id : roster[0].deck)
+            if (id == "insight")
+                ++insights;
         CHECK_TRUE(insights == 10);
         sts::BattleInput input;
         input.battleId = 1;
@@ -802,7 +825,8 @@ static void testDataDrivenSentinels() {
         CHECK_TRUE(data.beginBattle(input).code == sts::Error::Ok);
         const auto view = data.battleView();
         CHECK_TRUE(view.hand.size() == 5);
-        for (const auto& card : view.hand) CHECK_TRUE(card.card == "insight");
+        for (const auto& card : view.hand)
+            CHECK_TRUE(card.card == "insight");
         std::cout << "F changed character deck (10 insight) reaches real battle hand PASS\n";
     }
 }
@@ -869,8 +893,8 @@ static void testCatalogIsolation() {
     replaceFirst(relics, "\"type\": \"block\", \"value\": 6", "\"type\": \"block\", \"value\": 11");
     writeText(temp.file("relics.json"), relics);
 
-    const auto check = [](const std::shared_ptr<const sts::BattleContentSource>& source,
-                          int damage, int shield) {
+    const auto check = [](const std::shared_ptr<const sts::BattleContentSource>& source, int damage,
+                          int shield) {
         sts::BattleGameData game(source);
         sts::BattleInput in;
         in.battleId = 1;
@@ -918,8 +942,8 @@ static void testIncompleteDirectories() {
 #ifdef _WIN32
         CHECK_TRUE(_putenv_s("PROJECTSTS_CONTENT_DIR", path.c_str()) == 0);
 #else
-        CHECK_TRUE((path.empty() ? unsetenv("PROJECTSTS_CONTENT_DIR") :
-            setenv("PROJECTSTS_CONTENT_DIR", path.c_str(), 1)) == 0);
+        CHECK_TRUE((path.empty() ? unsetenv("PROJECTSTS_CONTENT_DIR")
+                                 : setenv("PROJECTSTS_CONTENT_DIR", path.c_str(), 1)) == 0);
 #endif
     };
     TempContent temp;
@@ -932,8 +956,10 @@ static void testIncompleteDirectories() {
         for (bool direct : {true, false}) {
             bool rejected = false;
             try {
-                if (direct) sts::makeContentSource(temp.root.string());
-                else sts::makeDefaultContentSource();
+                if (direct)
+                    sts::makeContentSource(temp.root.string());
+                else
+                    sts::makeDefaultContentSource();
             } catch (const std::invalid_argument& error) {
                 rejected = std::string(error.what()).find(file) != std::string::npos;
             }
@@ -962,7 +988,7 @@ static void testCoopHostUsesCharacterChainData() {
         sts::CoopBattleInput input;
         input.battleId = 1000 + seed;
         input.seed = seed;
-        input.characterIds = { "lainly", "hayek" };
+        input.characterIds = {"lainly", "hayek"};
         CHECK_TRUE(host.beginBattle(input).code == sts::Error::Ok);
 
         const auto before = host.snapshot();
@@ -973,10 +999,11 @@ static void testCoopHostUsesCharacterChainData() {
                 break;
             }
         }
-        if (!defendInstance) continue;
+        if (!defendInstance)
+            continue;
 
-        CHECK_TRUE(host.playCard(0, before.battleId, before.revision,
-                                 defendInstance, std::nullopt).code == sts::Error::Ok);
+        CHECK_TRUE(host.playCard(0, before.battleId, before.revision, defendInstance, std::nullopt).code ==
+                   sts::Error::Ok);
         const auto after = host.snapshot();
         CHECK_TRUE(after.players[0].unit.block == 4);
         exercised = true;
@@ -1077,8 +1104,7 @@ static void testStrictSemanticContracts() {
     {
         TempContent temp;
         std::string json = readText(temp.file("relics.json"));
-        replaceFirst(json, "\"aliases\": [\"embers\"]",
-                     "\"aliases\": [\"embers\", \"veteran_gloves\"]");
+        replaceFirst(json, "\"aliases\": [\"embers\"]", "\"aliases\": [\"embers\", \"veteran_gloves\"]");
         writeText(temp.file("relics.json"), json);
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "duplicate relic ID or alias");
@@ -1087,8 +1113,7 @@ static void testStrictSemanticContracts() {
     {
         TempContent temp;
         std::string json = readText(temp.file("relics.json"));
-        replaceFirst(json, "\"aliases\": [\"embers\"]",
-                     "\"aliases\": [\"embers\", \"embers\"]");
+        replaceFirst(json, "\"aliases\": [\"embers\"]", "\"aliases\": [\"embers\", \"embers\"]");
         writeText(temp.file("relics.json"), json);
         CardLibrary library;
         expectFailureContaining(library, temp.root.string(), "duplicate relic ID or alias");
@@ -1157,8 +1182,7 @@ static void testStrictSemanticContracts() {
     {
         TempContent temp;
         std::string json = readText(temp.file("characters.json"));
-        replaceFirst(json, "\"name\": \"战士·哈耶克\"",
-                     "\"name\": \"" + std::string(257, 'X') + "\"");
+        replaceFirst(json, "\"name\": \"战士·哈耶克\"", "\"name\": \"" + std::string(257, 'X') + "\"");
         writeText(temp.file("characters.json"), json);
         CardLibrary library;
         expectFailure(library, temp.root.string());
@@ -1200,7 +1224,8 @@ static void testStrictSemanticContracts() {
         CardLibrary library;
         expectFailure(library, temp.root.string());
     }
-    std::cout << "BOM, effect/relic parameter contracts, enemy identity, random bounds and reward exclusions PASS\n";
+    std::cout
+        << "BOM, effect/relic parameter contracts, enemy identity, random bounds and reward exclusions PASS\n";
 }
 
 static void testValidationFailures() {

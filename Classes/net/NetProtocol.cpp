@@ -16,6 +16,7 @@
 
 namespace sts::net::detail {
 namespace {
+// TCP 可能分段或合并多帧，解码时只消费已收齐的完整帧。
 // Network byte order. u32 payload size, u8 Msg, u16 field count, followed
 // by (u32 size, raw string bytes) per field. Empty and binary fields are valid.
 constexpr std::size_t maxPayload = 1024 * 1024;
@@ -41,17 +42,21 @@ std::uint32_t getUint(const char* at, unsigned bytes) {
 
 bool decode(std::string_view payload, Message& msg) {
     const auto type = static_cast<unsigned char>(payload[0]);
-    if (type > static_cast<unsigned>(Msg::Room)) return false;
+    if (type > static_cast<unsigned>(Msg::Room))
+        return false;
     msg.type = static_cast<Msg>(type);
     const auto count = getUint(payload.data() + 1, 2);
     payload.remove_prefix(3);
-    if (count > maxFields || count > payload.size() / 4) return false;
+    if (count > maxFields || count > payload.size() / 4)
+        return false;
     msg.fields.reserve(count);
     for (std::uint32_t i = 0; i < count; ++i) {
-        if (payload.size() < 4) return false;
+        if (payload.size() < 4)
+            return false;
         const auto length = getUint(payload.data(), 4);
         payload.remove_prefix(4);
-        if (length > payload.size()) return false;
+        if (length > payload.size())
+            return false;
         msg.fields.emplace_back(payload.substr(0, length));
         payload.remove_prefix(length);
     }
@@ -66,11 +71,13 @@ Stream::Stream() : handle_(INVALID_SOCKET) {
 
 Stream::~Stream() {
     reset(Link::Closed);
-    if (winsockReady_) WSACleanup();
+    if (winsockReady_)
+        WSACleanup();
 }
 
 void Stream::reset(Link state) {
-    if (handle_ != INVALID_SOCKET) closesocket(handle_);
+    if (handle_ != INVALID_SOCKET)
+        closesocket(handle_);
     handle_ = INVALID_SOCKET;
     state_ = state;
     input_.clear();
@@ -81,9 +88,11 @@ void Stream::reset(Link state) {
 
 bool Stream::openSocket() {
     reset(Link::Error);
-    if (!winsockReady_) return false;
+    if (!winsockReady_)
+        return false;
     handle_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (handle_ == INVALID_SOCKET) return false;
+    if (handle_ == INVALID_SOCKET)
+        return false;
     u_long nonblocking = 1;
     if (ioctlsocket(handle_, FIONBIO, &nonblocking) != 0) {
         reset(Link::Error);
@@ -95,14 +104,16 @@ bool Stream::openSocket() {
 
 bool Stream::queue(const Message& msg) {
     if (state_ != Link::Connected || output_.size() >= maxQueuedFrames ||
-        static_cast<unsigned>(msg.type) > static_cast<unsigned>(Msg::Room) ||
-        msg.fields.size() > maxFields) return false;
+        static_cast<unsigned>(msg.type) > static_cast<unsigned>(Msg::Room) || msg.fields.size() > maxFields)
+        return false;
     std::size_t size = 3;
     for (const auto& field : msg.fields) {
-        if (size > maxPayload - 4 || field.size() > maxPayload - size - 4) return false;
+        if (size > maxPayload - 4 || field.size() > maxPayload - size - 4)
+            return false;
         size += 4 + field.size();
     }
-    if (size + 4 > maxQueued - queuedBytes_) return false;
+    if (size + 4 > maxQueued - queuedBytes_)
+        return false;
     std::string frame;
     frame.reserve(size + 4);
     putUint(frame, static_cast<std::uint32_t>(size), 4);
@@ -124,7 +135,8 @@ Link Stream::pump() {
         const auto count = std::min(budget, frame.size() - writeOffset_);
         const int sent = ::send(handle_, frame.data() + writeOffset_, static_cast<int>(count), 0);
         if (sent <= 0) {
-            if (sent == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK) break;
+            if (sent == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK)
+                break;
             reset(Link::Error);
             break;
         }
@@ -141,12 +153,14 @@ Link Stream::pump() {
 }
 
 Link Stream::receive(std::vector<Message>& incoming) {
-    if (state_ != Link::Connected || pump() != Link::Connected) return state_;
+    if (state_ != Link::Connected || pump() != Link::Connected)
+        return state_;
     // One bounded read per tick. Keep an incomplete suffix for the next poll.
     std::array<char, 16 * 1024> chunk;
     const int count = recv(handle_, chunk.data(), static_cast<int>(chunk.size()), 0);
     if (count == SOCKET_ERROR) {
-        if (WSAGetLastError() != WSAEWOULDBLOCK) reset(Link::Error);
+        if (WSAGetLastError() != WSAEWOULDBLOCK)
+            reset(Link::Error);
         return state_;
     }
     if (count == 0) {
@@ -161,7 +175,8 @@ Link Stream::receive(std::vector<Message>& incoming) {
             reset(Link::Error);
             return state_;
         }
-        if (length > input_.size() - offset - 4) break;
+        if (length > input_.size() - offset - 4)
+            break;
         Message msg{};
         if (!decode(std::string_view(input_.data() + offset + 4, length), msg)) {
             reset(Link::Error);
@@ -170,7 +185,8 @@ Link Stream::receive(std::vector<Message>& incoming) {
         incoming.push_back(std::move(msg));
         offset += 4 + length;
     }
-    if (offset) input_.erase(0, offset);
+    if (offset)
+        input_.erase(0, offset);
     return state_;
 }
 } // namespace sts::net::detail

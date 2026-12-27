@@ -29,13 +29,17 @@ bool findFourBattlePath(std::uint32_t& outSeed, std::vector<int>& outPath) {
     for (std::uint32_t seed = 1; seed <= 500; ++seed) {
         const sts::Map map = sts::MapGenerator::generate(seed);
         for (int n1 : map[0].next) {
-            if (!isBattleKind(map[n1].kind)) continue;
+            if (!isBattleKind(map[n1].kind))
+                continue;
             for (int n2 : map[n1].next) {
-                if (!isBattleKind(map[n2].kind)) continue;
+                if (!isBattleKind(map[n2].kind))
+                    continue;
                 for (int n3 : map[n2].next) {
-                    if (!isBattleKind(map[n3].kind)) continue;
+                    if (!isBattleKind(map[n3].kind))
+                        continue;
                     for (int n4 : map[n3].next) {
-                        if (!isBattleKind(map[n4].kind)) continue;
+                        if (!isBattleKind(map[n4].kind))
+                            continue;
                         outSeed = seed;
                         outPath = {n1, n2, n3, n4};
                         return true;
@@ -61,43 +65,48 @@ bool allUnique(const std::vector<sts::CardId>& list) {
 }
 
 bool intentsEqual(const std::optional<sts::Intent>& a, const std::optional<sts::Intent>& b) {
-    if (a.has_value() != b.has_value()) return false;
-    if (!a) return true;
-    return a->kind == b->kind && a->damage == b->damage && a->hits == b->hits &&
-           a->block == b->block && a->stacks == b->stacks && a->status == b->status;
+    if (a.has_value() != b.has_value())
+        return false;
+    if (!a)
+        return true;
+    return a->kind == b->kind && a->damage == b->damage && a->hits == b->hits && a->block == b->block &&
+           a->stacks == b->stacks && a->status == b->status;
 }
 
 bool unitsEqual(const sts::Unit& a, const sts::Unit& b) {
-    return a.id == b.id && a.hp == b.hp && a.maxHp == b.maxHp &&
-           a.block == b.block && a.persistentBlock == b.persistentBlock &&
-           a.name == b.name && a.statuses == b.statuses &&
+    return a.id == b.id && a.hp == b.hp && a.maxHp == b.maxHp && a.block == b.block &&
+           a.persistentBlock == b.persistentBlock && a.name == b.name && a.statuses == b.statuses &&
            intentsEqual(a.intent, b.intent);
 }
 
-bool outcomesEqual(const std::optional<sts::BattleResult>& a,
-                   const std::optional<sts::BattleResult>& b) {
-    if (a.has_value() != b.has_value()) return false;
-    if (!a) return true;
+bool outcomesEqual(const std::optional<sts::BattleResult>& a, const std::optional<sts::BattleResult>& b) {
+    if (a.has_value() != b.has_value())
+        return false;
+    if (!a)
+        return true;
     return a->battleId == b->battleId && a->won == b->won && a->hp == b->hp;
 }
 
 bool viewsEqual(const sts::BattleView& a, const sts::BattleView& b) {
-    if (a.battleId != b.battleId || a.revision != b.revision || a.turn != b.turn ||
-        a.energy != b.energy || a.playerTurn != b.playerTurn ||
-        a.drawCount != b.drawCount || a.discardCount != b.discardCount ||
+    if (a.battleId != b.battleId || a.revision != b.revision || a.turn != b.turn || a.energy != b.energy ||
+        a.playerTurn != b.playerTurn || a.drawCount != b.drawCount || a.discardCount != b.discardCount ||
         a.exhaustCount != b.exhaustCount) {
         return false;
     }
-    if (!unitsEqual(a.player, b.player)) return false;
-    if (a.hand.size() != b.hand.size()) return false;
+    if (!unitsEqual(a.player, b.player))
+        return false;
+    if (a.hand.size() != b.hand.size())
+        return false;
     for (std::size_t i = 0; i < a.hand.size(); ++i) {
         if (a.hand[i].instance != b.hand[i].instance || a.hand[i].card != b.hand[i].card) {
             return false;
         }
     }
-    if (a.enemies.size() != b.enemies.size()) return false;
+    if (a.enemies.size() != b.enemies.size())
+        return false;
     for (std::size_t i = 0; i < a.enemies.size(); ++i) {
-        if (!unitsEqual(a.enemies[i], b.enemies[i])) return false;
+        if (!unitsEqual(a.enemies[i], b.enemies[i]))
+            return false;
     }
     return true;
 }
@@ -115,8 +124,8 @@ public:
 
     sts::Result beginBattle(const sts::BattleInput& input) override { return inner_->beginBattle(input); }
     sts::BattleView battleView() const override { return inner_->battleView(); }
-    sts::Result playCard(std::uint64_t battleId, std::uint64_t revision,
-                         std::uint64_t instance, std::optional<int> targetId) override {
+    sts::Result playCard(std::uint64_t battleId, std::uint64_t revision, std::uint64_t instance,
+                         std::optional<int> targetId) override {
         return inner_->playCard(battleId, revision, instance, targetId);
     }
     sts::Result endTurn(std::uint64_t battleId, std::uint64_t revision) override {
@@ -213,10 +222,13 @@ void testR2_RewardCompositionAndLainlyStrikeToggle() {
         for (const auto& id : offerH) {
             const auto card = defaultMock->card(id);
             CHECK_TRUE(card.has_value());
-            if (!card) continue;
+            if (!card)
+                continue;
             CHECK_NE(card->pool, "lainly");
-            if (card->pool == "common") ++commonCnt;
-            if (card->pool == "hayek") ++exclCnt;
+            if (card->pool == "common")
+                ++commonCnt;
+            if (card->pool == "hayek")
+                ++exclCnt;
         }
         CHECK_EQ(commonCnt, 1);
         CHECK_EQ(exclCnt, 2);
@@ -229,11 +241,14 @@ void testR2_RewardCompositionAndLainlyStrikeToggle() {
         for (const auto& id : offerL) {
             const auto card = defaultMock->card(id);
             CHECK_TRUE(card.has_value());
-            if (!card) continue;
+            if (!card)
+                continue;
             CHECK_NE(card->pool, "hayek");
             CHECK_NE(card->id, "strike");
-            if (card->pool == "common") ++commonCnt;
-            if (card->pool == "lainly") ++exclCnt;
+            if (card->pool == "common")
+                ++commonCnt;
+            if (card->pool == "lainly")
+                ++exclCnt;
         }
         CHECK_EQ(commonCnt, 1);
         CHECK_EQ(exclCnt, 2);
@@ -250,9 +265,8 @@ void testR3_OfferDeduplication() {
             sts::Counts counts;
             for (int round = 0; round < 12; ++round) {
                 const auto offer = sts::drawReward(pools, counts, rng);
-                CHECK_MSG(allUnique(offer),
-                          "Duplicate card in single offer for role=" + role +
-                          " seed=" + std::to_string(seed) + " round=" + std::to_string(round));
+                CHECK_MSG(allUnique(offer), "Duplicate card in single offer for role=" + role + " seed=" +
+                                                std::to_string(seed) + " round=" + std::to_string(round));
                 for (const auto& id : offer) {
                     ++counts[id];
                 }
@@ -272,7 +286,8 @@ void testR4_AppearanceCapAndIdempotentRead() {
     std::uint32_t seed = 0;
     std::vector<int> path;
     CHECK_TRUE(findFourBattlePath(seed, path));
-    if (seed == 0) return;
+    if (seed == 0)
+        return;
 
     auto mock = sts::makeMock();
     sts::RunState run(*mock);
@@ -283,18 +298,21 @@ void testR4_AppearanceCapAndIdempotentRead() {
         CHECK_EQ(run.enterNode(nodeId).code, sts::Error::Ok);
         const auto input = run.battleInput();
         CHECK_TRUE(input.has_value());
-        if (!input) return;
+        if (!input)
+            return;
         CHECK_EQ(mock->beginBattle(*input).code, sts::Error::Ok);
         CHECK_EQ(mock->simulateWin().code, sts::Error::Ok);
         const auto out = mock->outcome();
         CHECK_TRUE(out.has_value());
-        if (!out) return;
+        if (!out)
+            return;
         CHECK_EQ(run.finishBattle(*out).code, sts::Error::Ok);
 
         // First display increments appearances immediately
         const auto offer1 = run.currentOffer();
         CHECK_TRUE(offer1.has_value());
-        if (!offer1) return;
+        if (!offer1)
+            return;
         CHECK_TRUE(allUnique(offer1->cards));
         for (const auto& id : offer1->cards) {
             CHECK_MSG(expectedCounts[id] < 2u, "Card appeared more than twice: " + id);
@@ -346,7 +364,8 @@ void testR5_WarriorFourthBattleBackfillsWithCommon() {
     std::uint32_t seed = 0;
     std::vector<int> path;
     CHECK_TRUE(findFourBattlePath(seed, path));
-    if (seed == 0) return;
+    if (seed == 0)
+        return;
 
     auto mock = sts::makeMock();
     sts::RunState run(*mock);
@@ -363,7 +382,8 @@ void testR5_WarriorFourthBattleBackfillsWithCommon() {
         for (const auto& id : hayekPools.exclusive) {
             const auto it = run.appearances().find(id);
             const unsigned cnt = (it == run.appearances().end()) ? 0u : it->second;
-            if (cnt < 2u) ++eligibleExclBefore;
+            if (cnt < 2u)
+                ++eligibleExclBefore;
         }
         const int expectedExcl = std::min(2, eligibleExclBefore);
         const int expectedCommon = 3 - expectedExcl;
@@ -371,14 +391,16 @@ void testR5_WarriorFourthBattleBackfillsWithCommon() {
         CHECK_EQ(run.enterNode(path[round]).code, sts::Error::Ok);
         const auto input = run.battleInput();
         CHECK_TRUE(input.has_value());
-        if (!input) return;
+        if (!input)
+            return;
         CHECK_EQ(mock->beginBattle(*input).code, sts::Error::Ok);
         CHECK_EQ(mock->simulateWin().code, sts::Error::Ok);
         CHECK_EQ(run.finishBattle(*mock->outcome()).code, sts::Error::Ok);
 
         const auto offer = run.currentOffer();
         CHECK_TRUE(offer.has_value());
-        if (!offer) return;
+        if (!offer)
+            return;
         CHECK_EQ(offer->cards.size(), 3);
         CHECK_TRUE(allUnique(offer->cards));
 
@@ -387,14 +409,18 @@ void testR5_WarriorFourthBattleBackfillsWithCommon() {
         for (const auto& id : offer->cards) {
             const auto card = mock->card(id);
             CHECK_TRUE(card.has_value());
-            if (!card) continue;
-            if (card->pool == "common") ++commonCount;
-            if (card->pool == "hayek") ++exclusiveCount;
+            if (!card)
+                continue;
+            if (card->pool == "common")
+                ++commonCount;
+            if (card->pool == "hayek")
+                ++exclusiveCount;
         }
 
         CHECK_EQ(exclusiveCount, expectedExcl);
         CHECK_EQ(commonCount, expectedCommon);
-        if (commonCount > 1) backfillObserved = true;
+        if (commonCount > 1)
+            backfillObserved = true;
         totalCommonAcross4Rounds += commonCount;
         totalExclusiveAcross4Rounds += exclusiveCount;
 
@@ -436,9 +462,12 @@ void testR5_WarriorFourthBattleBackfillsWithCommon() {
         for (const auto& id : offer) {
             const auto c = mock->card(id);
             CHECK_TRUE(c.has_value());
-            if (!c) continue;
-            if (c->pool == "common") ++commonCnt;
-            if (c->pool == "hayek") ++exclCnt;
+            if (!c)
+                continue;
+            if (c->pool == "common")
+                ++commonCnt;
+            if (c->pool == "hayek")
+                ++exclCnt;
         }
         CHECK_EQ(exclCnt, 1);
         CHECK_EQ(commonCnt, 2);
@@ -459,8 +488,10 @@ void testR6_ExtremePoolExhaustion() {
     for (int round = 0; round < 20; ++round) {
         const auto offer = sts::drawReward(fullPools, counts, rng);
         CHECK_TRUE(allUnique(offer));
-        if (offer.size() < 3 && !offer.empty()) sawShortOffer = true;
-        if (offer.empty()) sawEmptyOffer = true;
+        if (offer.size() < 3 && !offer.empty())
+            sawShortOffer = true;
+        if (offer.empty())
+            sawEmptyOffer = true;
         for (const auto& id : offer) {
             CHECK_TRUE(counts[id] < 2u);
             ++counts[id];
@@ -476,7 +507,8 @@ void testR6_ExtremePoolExhaustion() {
     std::uint32_t seed = 0;
     std::vector<int> path;
     CHECK_TRUE(findFourBattlePath(seed, path));
-    if (seed == 0) return;
+    if (seed == 0)
+        return;
 
     CustomPoolsGameData customData(sts::makeMock(), sts::Pools{{"heavy_slash"}, {"execute"}});
     sts::RunState run(customData);
@@ -490,7 +522,8 @@ void testR6_ExtremePoolExhaustion() {
 
         const auto offer = run.currentOffer();
         CHECK_TRUE(offer.has_value());
-        if (!offer) return;
+        if (!offer)
+            return;
         if (round < 2) {
             CHECK_EQ(offer->cards.size(), 2);
         } else {
@@ -525,14 +558,15 @@ void testR6b_SingleGenericAndSingleExclusiveRegression() {
         CHECK_TRUE(allUnique(offer));
         CHECK_TRUE(containsCard(offer, cardG));
         CHECK_TRUE(containsCard(offer, cardE));
-        CHECK_EQ(countCard(offer, cardG), 1);  // Never duplicate G during backfill!
+        CHECK_EQ(countCard(offer, cardG), 1); // Never duplicate G during backfill!
     }
 
     // Part 2: End-to-end RunState verification (offer creation, redraw idempotency, skip)
     std::uint32_t seed = 0;
     std::vector<int> path;
     CHECK_TRUE(findFourBattlePath(seed, path));
-    if (seed == 0) return;
+    if (seed == 0)
+        return;
 
     CustomPoolsGameData customData(sts::makeMock(), sts::Pools{{cardG}, {cardE}});
     sts::RunState run(customData);
@@ -546,7 +580,8 @@ void testR6b_SingleGenericAndSingleExclusiveRegression() {
 
     const auto offer1 = run.currentOffer();
     CHECK_TRUE(offer1.has_value());
-    if (!offer1) return;
+    if (!offer1)
+        return;
     CHECK_EQ(offer1->cards.size(), 2);
     CHECK_TRUE(allUnique(offer1->cards));
     CHECK_TRUE(containsCard(offer1->cards, cardG));
@@ -578,7 +613,8 @@ void testR7_ChooseSkipAndStaleOfferGuards() {
     std::uint32_t seed = 0;
     std::vector<int> path;
     CHECK_TRUE(findFourBattlePath(seed, path));
-    if (seed == 0) return;
+    if (seed == 0)
+        return;
 
     auto mock = sts::makeMock();
     sts::RunState run(*mock);
@@ -593,7 +629,8 @@ void testR7_ChooseSkipAndStaleOfferGuards() {
 
     const auto offer1 = run.currentOffer();
     CHECK_TRUE(offer1.has_value());
-    if (!offer1 || offer1->cards.empty()) return;
+    if (!offer1 || offer1->cards.empty())
+        return;
     const sts::CardId picked = offer1->cards.front();
 
     // Wrong offerId rejected
@@ -627,7 +664,8 @@ void testR7_ChooseSkipAndStaleOfferGuards() {
 
     const auto offer2 = run.currentOffer();
     CHECK_TRUE(offer2.has_value());
-    if (!offer2) return;
+    if (!offer2)
+        return;
     CHECK_NE(offer2->id, offer1->id);
     const auto deckBeforeSkip = run.deck();
     CHECK_EQ(run.skipReward(offer2->id).code, sts::Error::Ok);
@@ -646,24 +684,26 @@ void testR8_MockGameDataContractCoverage() {
 
     // 20 cards queryable with accurate types/pools/costs
     const std::array<std::string, 20> allCardIds = {
-        "strike", "heavy_slash", "double_hit", "armor_break", "poison_blade",
-        "defend", "iron_wall", "insight", "weaken", "corrode",
-        "metallicize", "blood_rage", "thousand_blades",
-        "battle_spirit", "break_guard", "execute",
-        "light_strike", "spark", "chain_boost", "all_in"
-    };
+        "strike",      "heavy_slash",  "double_hit",      "armor_break",   "poison_blade",
+        "defend",      "iron_wall",    "insight",         "weaken",        "corrode",
+        "metallicize", "blood_rage",   "thousand_blades", "battle_spirit", "break_guard",
+        "execute",     "light_strike", "spark",           "chain_boost",   "all_in"};
     int attackCount = 0;
     int skillCount = 0;
     int powerCount = 0;
     for (const auto& id : allCardIds) {
         const auto c = mock->card(id);
         CHECK_MSG(c.has_value(), "Missing card in MockGameData: " + id);
-        if (!c) continue;
+        if (!c)
+            continue;
         CHECK_FALSE(c->name.empty());
         CHECK_FALSE(c->text.empty());
-        if (c->type == sts::Type::Attack) ++attackCount;
-        if (c->type == sts::Type::Skill) ++skillCount;
-        if (c->type == sts::Type::Power) ++powerCount;
+        if (c->type == sts::Type::Attack)
+            ++attackCount;
+        if (c->type == sts::Type::Skill)
+            ++skillCount;
+        if (c->type == sts::Type::Power)
+            ++powerCount;
     }
     CHECK_EQ(attackCount, 8);
     CHECK_EQ(skillCount, 8);
@@ -700,17 +740,21 @@ void testR8_MockGameDataContractCoverage() {
     std::uint64_t metallicizeInst = 0;
     std::uint64_t heavySlashInst = 0;
     for (const auto& h : v0.hand) {
-        if (h.card == "strike") strikeInstances.push_back(h.instance);
-        if (h.card == "battle_spirit") battleSpiritInst = h.instance;
-        if (h.card == "metallicize") metallicizeInst = h.instance;
-        if (h.card == "heavy_slash") heavySlashInst = h.instance;
+        if (h.card == "strike")
+            strikeInstances.push_back(h.instance);
+        if (h.card == "battle_spirit")
+            battleSpiritInst = h.instance;
+        if (h.card == "metallicize")
+            metallicizeInst = h.instance;
+        if (h.card == "heavy_slash")
+            heavySlashInst = h.instance;
     }
     CHECK_EQ(strikeInstances.size(), 2);
     CHECK_NE(battleSpiritInst, 0u);
     CHECK_NE(metallicizeInst, 0u);
     CHECK_NE(heavySlashInst, 0u);
     if (strikeInstances.size() == 2) {
-        CHECK_NE(strikeInstances[0], strikeInstances[1]);  // Distinct instance IDs for duplicate names
+        CHECK_NE(strikeInstances[0], strikeInstances[1]); // Distinct instance IDs for duplicate names
     }
 
     // Energy = 0: >=1 cost rejected with reason and unchanged state
@@ -770,8 +814,10 @@ void testR8_MockGameDataContractCoverage() {
         bool foundFirst = false;
         bool foundSecond = false;
         for (const auto& h : afterFirst.hand) {
-            if (h.instance == strikeInstances[0]) foundFirst = true;
-            if (h.instance == strikeInstances[1]) foundSecond = true;
+            if (h.instance == strikeInstances[0])
+                foundFirst = true;
+            if (h.instance == strikeInstances[1])
+                foundSecond = true;
         }
         CHECK_FALSE(foundFirst);
         CHECK_TRUE(foundSecond);
@@ -811,15 +857,13 @@ void testR8_MockGameDataContractCoverage() {
     }
 
     // Polymorphic enemy intents with direct numeric fields (including 3x2 Attack)
-    const std::array<sts::Intent, 7> intents = {{
-        {sts::IntentKind::Attack, 3, 2, 0, 0, {}},
-        {sts::IntentKind::Defend, 0, 0, 11, 0, {}},
-        {sts::IntentKind::Buff, 0, 0, 0, 2, "strength"},
-        {sts::IntentKind::Debuff, 0, 0, 0, 2, "weak"},
-        {sts::IntentKind::Burrow, 0, 0, 8, 0, {}},
-        {sts::IntentKind::Stunned, 0, 0, 0, 0, {}},
-        {sts::IntentKind::Unknown, 0, 0, 0, 0, {}}
-    }};
+    const std::array<sts::Intent, 7> intents = {{{sts::IntentKind::Attack, 3, 2, 0, 0, {}},
+                                                 {sts::IntentKind::Defend, 0, 0, 11, 0, {}},
+                                                 {sts::IntentKind::Buff, 0, 0, 0, 2, "strength"},
+                                                 {sts::IntentKind::Debuff, 0, 0, 0, 2, "weak"},
+                                                 {sts::IntentKind::Burrow, 0, 0, 8, 0, {}},
+                                                 {sts::IntentKind::Stunned, 0, 0, 0, 0, {}},
+                                                 {sts::IntentKind::Unknown, 0, 0, 0, 0, {}}}};
     for (const auto& intent : intents) {
         sts::MockCase ic = c2;
         ic.intent = intent;
@@ -852,12 +896,13 @@ void testR8b_CrossBattleAndOldRevisionStale() {
     auto mock = sts::makeMock();
     const auto chars = mock->characters();
     CHECK_FALSE(chars.empty());
-    if (chars.empty()) return;
+    if (chars.empty())
+        return;
     const sts::Character hayek = chars.front();
 
     // Start Battle A
-    sts::BattleInput inputA{1001u, 1, sts::NodeKind::Fight, hayek, hayek.maxHp,
-                            hayek.deck, hayek.relics, 42u};
+    sts::BattleInput inputA{1001u,       1,          sts::NodeKind::Fight, hayek,
+                            hayek.maxHp, hayek.deck, hayek.relics,         42u};
     CHECK_EQ(mock->beginBattle(inputA).code, sts::Error::Ok);
     const sts::BattleView viewA = mock->battleView();
     CHECK_EQ(viewA.battleId, 1001u);
@@ -865,21 +910,21 @@ void testR8b_CrossBattleAndOldRevisionStale() {
 
     // Finish Battle A and enter Battle B (also at revision 1)
     CHECK_EQ(mock->simulateWin().code, sts::Error::Ok);
-    sts::BattleInput inputB{1002u, 6, sts::NodeKind::Fight, hayek, hayek.maxHp - 5,
-                            hayek.deck, hayek.relics, 99u};
+    sts::BattleInput inputB{1002u,           6,          sts::NodeKind::Fight, hayek,
+                            hayek.maxHp - 5, hayek.deck, hayek.relics,         99u};
     CHECK_EQ(mock->beginBattle(inputB).code, sts::Error::Ok);
     const sts::BattleView viewB = mock->battleView();
     const auto outcomeB = mock->outcome();
     CHECK_EQ(viewB.battleId, 1002u);
-    CHECK_EQ(viewB.revision, viewA.revision);  // Same revision across different battles
+    CHECK_EQ(viewB.revision, viewA.revision); // Same revision across different battles
     CHECK_FALSE(viewB.hand.empty());
     CHECK_FALSE(viewB.enemies.empty());
     CHECK_FALSE(outcomeB.has_value());
 
     // Replay stale Battle A playCard with matching revision -> must return Stale and not mutate Battle B
     {
-        const sts::Result stalePlay = mock->playCard(
-            viewA.battleId, viewA.revision, viewB.hand.front().instance, viewB.enemies.front().id);
+        const sts::Result stalePlay = mock->playCard(viewA.battleId, viewA.revision,
+                                                     viewB.hand.front().instance, viewB.enemies.front().id);
         CHECK_EQ(stalePlay.code, sts::Error::Stale);
         CHECK_FALSE(stalePlay.message.empty());
         CHECK_TRUE(viewsEqual(mock->battleView(), viewB));
@@ -920,8 +965,7 @@ void testR8c_BeginBattleRetryAndIdempotency() {
     auto retryMock = sts::makeMock();
     const sts::Character hayek = refMock->characters().front();
 
-    const sts::BattleInput input{2001u, 2, sts::NodeKind::Fight, hayek, 72,
-                                 hayek.deck, hayek.relics, 7777u};
+    const sts::BattleInput input{2001u, 2, sts::NodeKind::Fight, hayek, 72, hayek.deck, hayek.relics, 7777u};
 
     // Baseline: single clean beginBattle succeeds
     CHECK_EQ(refMock->beginBattle(input).code, sts::Error::Ok);
@@ -975,8 +1019,8 @@ void testR8c_BeginBattleRetryAndIdempotency() {
     CHECK_TRUE(outcomesEqual(retryMock->outcome(), settledOutcome));
 
     // Also verify failing a subsequent battle start preserves previous settled BattleView & outcome
-    const sts::BattleInput nextInput{2002u, 7, sts::NodeKind::Fight, hayek, 72,
-                                     hayek.deck, hayek.relics, 8888u};
+    const sts::BattleInput nextInput{2002u, 7,          sts::NodeKind::Fight, hayek,
+                                     72,    hayek.deck, hayek.relics,         8888u};
     retryMock->failNextBegin();
     const sts::Result failNextRes = retryMock->beginBattle(nextInput);
     CHECK_EQ(failNextRes.code, sts::Error::BadResult);
@@ -984,18 +1028,33 @@ void testR8c_BeginBattleRetryAndIdempotency() {
     CHECK_TRUE(outcomesEqual(retryMock->outcome(), settledOutcome));
 }
 
-}  // namespace
+} // namespace
 
 void registerRunStateRewardTests() {
-    sts_test::registerTest("R1", "dual-character initialization (hayek & lainly)", &testR1_DualCharacterInitialization, "R");
-    sts_test::registerTest("R2", "T40: 1 common + 2 exclusive reward composition & lainly strike toggle", &testR2_RewardCompositionAndLainlyStrikeToggle, "R");
-    sts_test::registerTest("R3", "boundary 26: deduplication within every single reward offer", &testR3_OfferDeduplication, "R");
-    sts_test::registerTest("R4", "T41: first-display counting, cap 2, redraw idempotency, skip keeps count", &testR4_AppearanceCapAndIdempotentRead, "R");
-    sts_test::registerTest("R5", "boundary 25: warrior 4th battle backfills with common cards", &testR5_WarriorFourthBattleBackfillsWithCommon, "R");
-    sts_test::registerTest("R6", "boundary 25 extreme: both pools near/fully exhausted without crash", &testR6_ExtremePoolExhaustion, "R");
-    sts_test::registerTest("R6b", "regression: unique generic G + unique exclusive E returns [G, E] without duplicating G", &testR6b_SingleGenericAndSingleExclusiveRegression, "R");
-    sts_test::registerTest("R7", "reward choose/skip, duplicate submit rejection, invalid offerId guard", &testR7_ChooseSkipAndStaleOfferGuards, "R");
-    sts_test::registerTest("R8", "GameData / MockGameData full contract (2 chars, 20 cards, energy, shields, intents, win)", &testR8_MockGameDataContractCoverage, "R");
-    sts_test::registerTest("R8b", "cross-battle stale battleId + same revision returns Stale without mutating state", &testR8b_CrossBattleAndOldRevisionStale, "R");
-    sts_test::registerTest("R8c", "beginBattle failure retry matches fresh start and duplicate send does not reset state", &testR8c_BeginBattleRetryAndIdempotency, "R");
+    sts_test::registerTest("R1", "dual-character initialization (hayek & lainly)",
+                           &testR1_DualCharacterInitialization, "R");
+    sts_test::registerTest("R2", "T40: 1 common + 2 exclusive reward composition & lainly strike toggle",
+                           &testR2_RewardCompositionAndLainlyStrikeToggle, "R");
+    sts_test::registerTest("R3", "boundary 26: deduplication within every single reward offer",
+                           &testR3_OfferDeduplication, "R");
+    sts_test::registerTest("R4", "T41: first-display counting, cap 2, redraw idempotency, skip keeps count",
+                           &testR4_AppearanceCapAndIdempotentRead, "R");
+    sts_test::registerTest("R5", "boundary 25: warrior 4th battle backfills with common cards",
+                           &testR5_WarriorFourthBattleBackfillsWithCommon, "R");
+    sts_test::registerTest("R6", "boundary 25 extreme: both pools near/fully exhausted without crash",
+                           &testR6_ExtremePoolExhaustion, "R");
+    sts_test::registerTest(
+        "R6b", "regression: unique generic G + unique exclusive E returns [G, E] without duplicating G",
+        &testR6b_SingleGenericAndSingleExclusiveRegression, "R");
+    sts_test::registerTest("R7", "reward choose/skip, duplicate submit rejection, invalid offerId guard",
+                           &testR7_ChooseSkipAndStaleOfferGuards, "R");
+    sts_test::registerTest(
+        "R8", "GameData / MockGameData full contract (2 chars, 20 cards, energy, shields, intents, win)",
+        &testR8_MockGameDataContractCoverage, "R");
+    sts_test::registerTest("R8b",
+                           "cross-battle stale battleId + same revision returns Stale without mutating state",
+                           &testR8b_CrossBattleAndOldRevisionStale, "R");
+    sts_test::registerTest(
+        "R8c", "beginBattle failure retry matches fresh start and duplicate send does not reset state",
+        &testR8c_BeginBattleRetryAndIdempotency, "R");
 }
