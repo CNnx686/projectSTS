@@ -324,6 +324,18 @@ public:
         return static_cast<int>(std::floor(damage));
     }
 
+    // Check whether a non-zero, battle-wide card-instance range fits.
+    // Unlike Deck's local initializer, Battle must also preserve the exhausted
+    // state without wrapping its next-ID cursor back to zero.
+    static bool canAllocateInstanceRange(CardInstanceId first, std::size_t count)
+    {
+        if (first == 0) return false;
+        const CardInstanceId maxId =
+            (std::numeric_limits<CardInstanceId>::max)();
+        const CardInstanceId available = maxId - first + 1;
+        return static_cast<std::uint64_t>(count) <= available;
+    }
+
     // 添加玩家：默认满血
     bool addPlayer(int maxHp, const std::vector<Card>& initialDeck)
     {
@@ -345,14 +357,36 @@ public:
             return false;
         }
 
+        // Zero is reserved as an invalid instance ID. Once the final valid ID
+        // is allocated, never advance the cursor through unsigned wraparound.
+        if (!initialDeck.empty() &&
+            (instanceIdsExhausted_ ||
+             !canAllocateInstanceRange(nextInstanceId_, initialDeck.size())))
+        {
+            return false;
+        }
+
         unsigned int seed = battleSeed_
             + static_cast<unsigned int>(players_.size());
 
         players_.emplace_back(maxHp, currentHp,
             initialDeck, seed, nextInstanceId_);
 
-        nextInstanceId_ +=
-            static_cast<CardInstanceId>(initialDeck.size());
+        if (!initialDeck.empty())
+        {
+            const CardInstanceId maxId =
+                (std::numeric_limits<CardInstanceId>::max)();
+            const CardInstanceId available = maxId - nextInstanceId_ + 1;
+            if (static_cast<std::uint64_t>(initialDeck.size()) == available)
+            {
+                instanceIdsExhausted_ = true;
+            }
+            else
+            {
+                nextInstanceId_ +=
+                    static_cast<CardInstanceId>(initialDeck.size());
+            }
+        }
 
         return true;
     }
@@ -1563,6 +1597,7 @@ private:
 
     // 下一张卡牌的实例编号
     CardInstanceId nextInstanceId_ = 1;
+    bool instanceIdsExhausted_ = false;
 };
 
 inline void ThousandBlades::onCardPlayed(Battle& battle, Combatant& owner, const Card&)
