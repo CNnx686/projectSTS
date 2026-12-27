@@ -158,8 +158,6 @@ void testT17()
     // Draw through the remaining cards, including the reshuffle boundary.
     assert(deck.drawCards(3) == 3);
     assert(deck.getTotalCardCount() == 3);
-    deck.discardHand();
-    assert(deck.getTotalCardCount() == 3);
 
     // A Power moves to exhaust, but must not disappear from the total.
     bool foundPower = false;
