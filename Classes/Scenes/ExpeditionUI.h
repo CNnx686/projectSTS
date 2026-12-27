@@ -95,6 +95,13 @@ inline void backdrop(Scene& scene, unsigned char dim)
     scene.addChild(veil,-9);
 }
 
+inline void icon(Node& parent, const std::string& id, Vec2 at, float size)
+{
+    auto art = ArtManifest::create(ArtManifest::Category::Icon, id, {size, size});
+    art.node->setPosition(at);
+    parent.addChild(art.node);
+}
+
 inline void portrait(Node& parent, const std::string& id, Vec2 center, float height)
 {
     auto art=ArtManifest::create(ArtManifest::Category::Character,id,{height*.7f,height});
@@ -102,7 +109,7 @@ inline void portrait(Node& parent, const std::string& id, Vec2 center, float hei
     parent.addChild(art.node);
 }
 
-inline void hover(Button* b, Node* target, std::function<void(bool)> change = {})
+inline void hover(ui::Widget* b, Node* target, std::function<void(bool)> change = {})
 {
     auto mouse=EventListenerMouse::create();
     mouse->onMouseMove=[b,target,change](EventMouse* e) {

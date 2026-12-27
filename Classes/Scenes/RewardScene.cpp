@@ -1,12 +1,69 @@
 #include "RewardScene.h"
 
 #include "MapScene.h"
-#include "MenuUI.h"
-#include "Views/CardView.h"
+#include "ExpeditionUI.h"
 
 #include <utility>
 
 using namespace cocos2d;
+
+namespace {
+const char* emblem(const sts::Card& card)
+{
+    if (card.id == "battle_spirit") return "strength";
+    if (card.id == "insight") return "draw_pile";
+    if (card.id == "weaken") return "weak";
+    if (card.id == "corrode") return "corrosion";
+    if (card.id == "poison_blade") return "poison";
+    if (card.id == "armor_break" || card.id == "break_guard") return "vulnerable";
+    if (card.id == "spark") return "energy";
+    if (card.type == sts::Type::Attack) return "attack";
+    return card.type == sts::Type::Power ? "buff" : "defend";
+}
+
+ui::Layout* rewardCard(const sts::Card& card, bool available)
+{
+    using namespace ExpeditionUI;
+    auto view = ui::Layout::create();
+    view->setContentSize({256, 384});
+    view->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
+    view->setTouchEnabled(available);
+    auto face = Node::create();
+    view->addChild(face);
+    const bool attack = card.type == sts::Type::Attack;
+    const bool power = card.type == sts::Type::Power;
+    const auto accent = attack ? Color4B(255, 171, 137, 255) : power ? gold : teal;
+    bevel(*pen(*face, {128,192}), {242,366}, shade, brass, 16);
+    auto frame = ArtManifest::create(ArtManifest::Category::CardFrame,
+        attack ? "card_frame_attack" : power ? "card_frame_power" : "card_frame_skill", {256,384});
+    frame.node->setPosition({128,192});
+    face->addChild(frame.node);
+    if (!available)
+    {
+        text(*face, u8"卡牌资料不可用", 21, {128,192}, quiet);
+        return view;
+    }
+
+    icon(*face, "energy", {38,343}, 58);
+    text(*face, std::to_string(card.cost), 25, {38,343});
+    constrain(text(*face, card.name, 27, {143,339}, paper, true), 151, 40);
+    halo(*face, {128,242}, 57);
+    icon(*face, emblem(card), {128,242}, 96);
+    text(*face, attack ? u8"打击" : power ? u8"能力 · 消耗" : u8"技能", 19, {128,163}, accent);
+    rule(*face, {128,139}, 84);
+    constrain(text(*face, card.text, 21, {128,83}), 202, 90);
+
+    // Only lift the artwork. The hit rectangle stays fixed while hovering.
+    auto focus = pen(*face, {128,192});
+    bevel(*focus, {252,378}, {1,.75f,.35f,.06f}, Color4F(gold), 14);
+    focus->setVisible(false);
+    hover(view, focus, [face](bool active) {
+        face->stopAllActions();
+        face->runAction(EaseSineOut::create(MoveTo::create(.1f, {0, active ? 12.f : 0.f})));
+    });
+    return view;
+}
+} // namespace
 
 RewardScene* RewardScene::createScene(std::shared_ptr<AdventureSession> session)
 {
@@ -28,14 +85,14 @@ bool RewardScene::init(std::shared_ptr<AdventureSession> session)
     }
 
     session_ = std::move(session);
-    MenuUI::addBackground(*this);
+    using namespace ExpeditionUI;
+    backdrop(*this, 124);
     const auto center = MenuUI::center();
-    MenuUI::addLabel(*this, u8"战斗奖励", 40.f, center + Vec2(0.f, 224.f));
-    feedback_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -133.f));
-    feedback_->setDimensions(1040.f, 40.f);
-    feedback_->setOverflow(Label::Overflow::SHRINK);
-    feedback_->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-    retryMap_ = MenuUI::addButton(*this, u8"重试返回地图", center + Vec2(0.f, -278.f));
+    text(*this, u8"战斗奖励", 51, center + Vec2(0,297), paper, true);
+    rule(*this, center + Vec2(0,254), 216);
+    feedback_ = text(*this, "", 20, center + Vec2(0,-208), gold);
+    constrain(feedback_, 1040, 40);
+    retryMap_ = button(*this, u8"重试返回地图", center + Vec2(0,-319), {292,50}, Style::Gold);
     retryMap_->setVisible(false);
     retryMap_->addClickEventListener([this](Ref*) { openMap(); });
 
@@ -43,7 +100,7 @@ bool RewardScene::init(std::shared_ptr<AdventureSession> session)
     if (!offer)
     {
         feedback_->setString(u8"无法加载当前奖励。");
-        auto retry = MenuUI::addButton(*this, u8"重新读取奖励", center + Vec2(0.f, -213.f));
+        auto retry = button(*this, u8"重新读取奖励", center, {272,56});
         retry->addClickEventListener([this](Ref*) {
             if (auto scene = RewardScene::createScene(session_))
             {
@@ -54,20 +111,17 @@ bool RewardScene::init(std::shared_ptr<AdventureSession> session)
     }
 
     const float count = static_cast<float>(offer->cards.size());
-    MenuUI::addLabel(*this, count == 0 ? u8"暂无可选奖励" : u8"选一张牌加入牌组", 19.f,
-        center + Vec2(0.f, 161.f));
+    text(*this, count == 0 ? u8"暂无可选奖励" : u8"选择一张牌加入牌组", 22,
+        center + Vec2(0,219), teal);
     for (std::size_t index = 0; index < offer->cards.size(); ++index)
     {
         const auto& id = offer->cards[index];
         const auto card = session_->data->card(id);
-        sts::Card unknown;
-        unknown.name = u8"卡牌资料不可用";
-        auto view = CardView::create(card.value_or(unknown), {196.f, 237.f}, !card);
-        const float x = (static_cast<float>(index) - (count - 1.f) / 2.f) * 220.f;
-        view->setPosition(center + Vec2(x, 14.f));
+        auto view = rewardCard(card.value_or(sts::Card{}), card.has_value());
+        const float x = (static_cast<float>(index) - (count - 1.f) / 2.f) * 313.f;
+        view->setPosition(center + Vec2(x,-2));
         if (card)
         {
-            view->setTouchEnabled(true);
             view->addClickEventListener([this, offerId = offer->id, id](Ref*) {
                 resolve(offerId, id);
             });
@@ -75,7 +129,7 @@ bool RewardScene::init(std::shared_ptr<AdventureSession> session)
         addChild(view);
     }
 
-    auto skip = MenuUI::addButton(*this, u8"跳过", center + Vec2(0.f, -215.f));
+    auto skip = button(*this, u8"跳过", center + Vec2(0,-258), {256,54});
     skip->addClickEventListener([this, offerId = offer->id](Ref*) { resolve(offerId, std::nullopt); });
     return true;
 }

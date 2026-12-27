@@ -415,7 +415,7 @@ void MapScene::openBattle()
             const auto won = run.phase() == sts::Phase::Won;
             const auto character = run.character();
             ResultScene::Summary summary{won, character ? character->name : u8"未知角色",
-                run.currentNode(), 0, run.deck().size(), {}};
+                run.currentNode(), 0, run.deck().size(), {}, character ? character->id : ""};
             for (const auto nodeId : run.visitedNodes())
             {
                 const auto kind = run.map().at(static_cast<std::size_t>(nodeId)).kind;
