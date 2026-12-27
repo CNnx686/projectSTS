@@ -1545,7 +1545,7 @@ private:
         // opening shield until their second personal turn.
         emit(CoreEventKind::TurnStart, unitId(player.unit), -1, 0, -1, -1, "玩家回合开始");
         bool preserveOpeningBlock = false;
-        for (auto& relic : player.relics)
+        for (Relic* relic : snapshotHooks(player.relics))
             if (relic->preserveOpeningBlockOnTurnStart()) preserveOpeningBlock = true;
         if (!preserveOpeningBlock) changeBlock(player.unit, 0, false, -1);
 
