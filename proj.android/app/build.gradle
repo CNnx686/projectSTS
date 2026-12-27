@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application' version '8.11.1'
+}
+
+def engine = file(providers.gradleProperty("engineDir").orElse(
+        providers.environmentVariable("COCOS2DX_ROOT")).getOrElse("../../cocos2d"))
+def bridge = new File(engine, "cocos/platform/android/java")
+def abi = providers.gradleProperty("gameAbi").getOrElse("arm64-v8a")
+if (!(abi in ["arm64-v8a", "x86"]) || !new File(bridge, "src").isDirectory()) {
+    throw new GradleException("Check gameAbi and COCOS2DX_ROOT. See docs/android.md")
+}
+
+android {
+    namespace "com.cnnx686.projectsts"
+    compileSdk 36
+    ndkVersion "27.3.13750724"
+    defaultConfig {
+        applicationId "com.cnnx686.projectsts"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "0.1-dev"
+    }
+    buildFeatures { aidl = true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main {
+        aidl.srcDir new File(bridge, "src")
+        java.srcDir new File(bridge, "src")
+        assets.srcDir "../../Resources"
+        jniLibs.srcDir rootProject.file("out/" + abi + "/packaged")
+    }
+    androidResources { noCompress += ["mp3"] }
+    buildTypes.debug { applicationIdSuffix ".debug" }
+}
+
+dependencies {
+    implementation fileTree(dir: new File(bridge, "libs"), include: ["*.jar"])
+}
+
+// Prevent installing a Java-only shell when the native build was skipped.
+tasks.configureEach { t ->
+    if (t.name == "mergeDebugJniLibFolders" || t.name == "mergeReleaseJniLibFolders") {
+        t.doFirst {
+            if (!rootProject.file("out/" + abi + "/packaged/" + abi + "/libprojectsts.so").isFile()) {
+                throw new GradleException("Build native code with build_android.ps1 first.")
+            }
+        }
+    }
+}

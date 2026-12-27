@@ -1,9 +1,6 @@
 #include "NetProtocol.h"
 
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <winsock2.h>
+#include "SocketPlatform.h"
 
 #include <algorithm>
 #include <array>
@@ -64,21 +61,25 @@ bool decode(std::string_view payload, Message& msg) {
 }
 } // namespace
 
-Stream::Stream() : handle_(INVALID_SOCKET) {
+Stream::Stream() : handle_(invalidSocket) {
+#ifdef _WIN32
     WSADATA data{};
     winsockReady_ = WSAStartup(MAKEWORD(2, 2), &data) == 0;
+#endif
 }
 
 Stream::~Stream() {
     reset(Link::Closed);
+#ifdef _WIN32
     if (winsockReady_)
         WSACleanup();
+#endif
 }
 
 void Stream::reset(Link state) {
-    if (handle_ != INVALID_SOCKET)
-        closesocket(handle_);
-    handle_ = INVALID_SOCKET;
+    if (handle_ != invalidSocket)
+        closeSocket(handle_);
+    handle_ = invalidSocket;
     state_ = state;
     input_.clear();
     output_.clear();
@@ -88,13 +89,14 @@ void Stream::reset(Link state) {
 
 bool Stream::openSocket() {
     reset(Link::Error);
+#ifdef _WIN32
     if (!winsockReady_)
         return false;
+#endif
     handle_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (handle_ == INVALID_SOCKET)
+    if (handle_ == invalidSocket)
         return false;
-    u_long nonblocking = 1;
-    if (ioctlsocket(handle_, FIONBIO, &nonblocking) != 0) {
+    if (!nonblocking(handle_)) {
         reset(Link::Error);
         return false;
     }
@@ -133,9 +135,9 @@ Link Stream::pump() {
     for (unsigned calls = 0; calls < 32 && budget && !output_.empty(); ++calls) {
         const auto& frame = output_.front();
         const auto count = std::min(budget, frame.size() - writeOffset_);
-        const int sent = ::send(handle_, frame.data() + writeOffset_, static_cast<int>(count), 0);
+        const int sent = ::send(handle_, frame.data() + writeOffset_, static_cast<int>(count), sendFlags);
         if (sent <= 0) {
-            if (sent == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK)
+            if (sent < 0 && wouldBlock())
                 break;
             reset(Link::Error);
             break;
@@ -158,8 +160,8 @@ Link Stream::receive(std::vector<Message>& incoming) {
     // One bounded read per tick. Keep an incomplete suffix for the next poll.
     std::array<char, 16 * 1024> chunk;
     const int count = recv(handle_, chunk.data(), static_cast<int>(chunk.size()), 0);
-    if (count == SOCKET_ERROR) {
-        if (WSAGetLastError() != WSAEWOULDBLOCK)
+    if (count < 0) {
+        if (!wouldBlock())
             reset(Link::Error);
         return state_;
     }

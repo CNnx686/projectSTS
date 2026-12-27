@@ -1,11 +1,12 @@
 # 向尽头 · projectSTS
 
-Windows 横屏卡牌冒险游戏。选择哈耶克或莱恩利，在地图上挑选路线、出牌作战、收集遗物，挑战首领。局域网模式支持两人合作战斗。
+横屏卡牌冒险游戏，提供 Windows 桌面版和 Android 试玩版。选择哈耶克或莱恩利，在地图上挑选路线、出牌作战、收集遗物，挑战首领。局域网模式支持两人合作战斗。
 
 | 你手里有什么 | 从哪里开始 |
 | --- | --- |
 | 老师或组员提供的 `Release-candidate` 完整压缩包 | [直接试玩](#直接试玩) |
-| GitHub 仓库或源代码 | [从源码运行](#从源码运行) |
+| Windows 源代码 | [从源码运行](#从源码运行) |
+| Android 手机或 Android 开发环境 | [横屏试玩端 · 安装、编译与操作](docs/android.md) |
 | 游戏已打开 | [操作与存档](#操作与存档) · [双人联机](#双人联机) |
 | 需要改代码 | [目录与开发规范](#目录与开发规范) · [回归检查](#回归检查) |
 
@@ -115,6 +116,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup_env.ps1 -Configu
 | `Classes/Scenes/`、`Classes/Views/`、`Classes/Audio/` | 场景、界面组件和音频 |
 | `Resources/` | 运行时数据、Schema、立绘、UI、字体、音频、署名 |
 | `proj.win32/` | VS 解决方案、工程清单、筛选器和 Windows 入口 |
+| `proj.android/` | Android 横屏入口、原生库构建、APK 打包与校验 |
 | `tests/`、`tools/` | 回归用例、工程检查、依赖准备和发布工具 |
 | `examples/cocos2d-x/` | 原始引擎示例，独立保存，不参与游戏编译和制包 |
 | `docs/` | [架构](docs/架构约定.md)、[战斗规则](docs/规则说明.md)、[数据格式](docs/数据格式.md)、[地图](docs/地图设计.md)、[代码规范](docs/development.md)、AI 记录 |

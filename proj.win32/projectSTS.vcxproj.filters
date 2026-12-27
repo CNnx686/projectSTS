@@ -170,6 +170,9 @@
     <ClInclude Include="..\Classes\net\NetProtocol.h">
       <Filter>src\net</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\net\SocketPlatform.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\net\TcpClient.h">
       <Filter>src\net</Filter>
     </ClInclude>

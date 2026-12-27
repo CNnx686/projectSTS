@@ -1,7 +1,6 @@
 #include "TcpClient.h"
 
-#include <winsock2.h>
-#include <ws2tcpip.h>
+#include "SocketPlatform.h"
 
 namespace sts::net {
 bool TcpClient::connect(const std::string& ipv4, std::uint16_t port) {
@@ -10,7 +9,7 @@ bool TcpClient::connect(const std::string& ipv4, std::uint16_t port) {
     address.sin_family = AF_INET;
     address.sin_port = htons(port);
     if (!port || ipv4.find('\0') != std::string::npos ||
-        InetPtonA(AF_INET, ipv4.c_str(), &address.sin_addr) != 1) {
+        !detail::parseAddress(ipv4.c_str(), &address.sin_addr)) {
         reset(Link::Error);
         return false;
     }
@@ -18,7 +17,7 @@ bool TcpClient::connect(const std::string& ipv4, std::uint16_t port) {
         return false;
     if (::connect(handle_, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0) {
         state_ = Link::Connected;
-    } else if (WSAGetLastError() != WSAEWOULDBLOCK) {
+    } else if (!detail::connecting()) {
         reset(Link::Error);
         return false;
     }
@@ -27,18 +26,12 @@ bool TcpClient::connect(const std::string& ipv4, std::uint16_t port) {
 
 Link TcpClient::poll(std::vector<Message>& incoming) {
     if (state_ == Link::Waiting) {
-        fd_set writable, failed;
-        FD_ZERO(&writable);
-        FD_ZERO(&failed);
-        FD_SET(handle_, &writable);
-        FD_SET(handle_, &failed);
-        timeval now{};
-        const int ready = select(0, nullptr, &writable, &failed, &now);
+        const int ready = detail::connectReady(handle_);
         if (ready == 0)
             return state_;
         int error = 0;
-        int size = sizeof(error);
-        if (ready == SOCKET_ERROR || FD_ISSET(handle_, &failed) ||
+        detail::AddressLength size = sizeof(error);
+        if (ready < 0 ||
             getsockopt(handle_, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&error), &size) != 0 ||
             error != 0) {
             reset(Link::Error);

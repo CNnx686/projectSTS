@@ -64,6 +64,9 @@ Node* HandView::create(BattleUI::PanelText& labels, const sts::BattleView& battl
         return row;
     }
 
+    auto preview = Node::create();
+    row->addChild(preview, 1);
+#if CC_TARGET_PLATFORM != CC_PLATFORM_ANDROID
     struct Slot {
         ui::Layout* button;
         sts::Card card;
@@ -71,9 +74,11 @@ Node* HandView::create(BattleUI::PanelText& labels, const sts::BattleView& battl
         std::string reason;
     };
     std::vector<Slot> slots;
+#endif
     const float columns = static_cast<float>(count);
     const float gap = count > 6 ? 4.f : 8.f;
     const float width = std::min(116.f, (784.f + gap) / columns - gap);
+    int column = 0;
     for (const auto& handCard : battle.hand) {
         auto card = data.card(handCard.card);
         const auto reason = !card                        ? u8"资料不可用"
@@ -86,18 +91,33 @@ Node* HandView::create(BattleUI::PanelText& labels, const sts::BattleView& battl
         }
         const bool chosen = selected == handCard.instance;
         auto view = face(labels, *card, {width, 160.f}, chosen, reason);
-        const float x = (static_cast<float>(slots.size()) - (columns - 1.f) / 2.f) * (width + gap);
+        const float x = (static_cast<float>(column++) - (columns - 1.f) / 2.f) * (width + gap);
         view->setPosition({x, 0.f});
         view->setTouchEnabled(true);
-        view->addClickEventListener([click, handCard](Ref*) { click(handCard); });
         row->addChild(view);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
+        MenuUI::holdToInspect(
+            view,
+            [preview, info = *card, chosen, reason, x](bool active) {
+                preview->removeAllChildren();
+                if (!active)
+                    return;
+                BattleUI::PanelText text;
+                auto enlarged = face(text, info, {230.f, 290.f}, chosen, reason);
+                enlarged->setTouchEnabled(false);
+                enlarged->setPosition({std::clamp(x, -270.f, 270.f), 232.f});
+                preview->addChild(enlarged);
+            },
+            [click, handCard] { click(handCard); });
+#else
+        view->addClickEventListener([click, handCard](Ref*) { click(handCard); });
         slots.push_back({view, *card, chosen, reason});
+#endif
     }
 
     // Preview never moves a button or joins hit testing. A replaced row owns
     // neither a live listener nor a preview from the previous hand.
-    auto preview = Node::create();
-    row->addChild(preview, 1);
+#if CC_TARGET_PLATFORM != CC_PLATFORM_ANDROID
     auto mouse = EventListenerMouse::create();
     mouse->onMouseMove = [row, slots, preview, hovered = static_cast<Node*>(nullptr)](EventMouse* e) mutable {
         const auto cursor = row->convertToNodeSpace({e->getCursorX(), e->getCursorY()});
@@ -118,5 +138,6 @@ Node* HandView::create(BattleUI::PanelText& labels, const sts::BattleView& battl
         preview->addChild(card);
     };
     row->getEventDispatcher()->addEventListenerWithSceneGraphPriority(mouse, row);
+#endif
     return row;
 }

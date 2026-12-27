@@ -952,7 +952,11 @@ void BattleScene::pickCard(TurnStamp stamp, const sts::HandCard& handCard) {
             return;
         }
         target_ = TargetSelection{stamp, handCard.instance, ++selectionGeneration_};
+#if CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
+        message_ = u8"轻点敌人攻击，再点原牌或按返回键取消。";
+#else
         message_ = u8"请选择一个敌人。右键、Esc 或再点一次取消。";
+#endif
         redraw();
         return;
     }
