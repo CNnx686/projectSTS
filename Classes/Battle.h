@@ -650,13 +650,13 @@ public:
         // 遗物按获得顺序触发，然后触发已有能力。
         for (auto& player : players_)
             if (player.unit.isAlive())
-                for (auto& relic : player.relics)
+                for (Relic* relic : snapshotHooks(player.relics))
                     relic->onBattleStart(*this, player);
 
         // 触发战斗开始钩子（目前能力均由出牌获得）
         for (auto& player : players_)
             if (player.unit.isAlive())
-                for (auto& power : player.powers)
+                for (Power* power : snapshotHooks(player.powers))
                     power->onBattleStart(*this, player.unit);
 
         // 战斗开始确定数值，之后查询不消耗随机数。
@@ -802,10 +802,10 @@ public:
         emit(CoreEventKind::TurnEnd, unitId(player.unit), -1, 0, -1, -1, "玩家回合结束");
 
         // 每个存活玩家结束自己的子回合时触发其遗物一次。
-        for (auto& relic : player.relics)
+        for (Relic* relic : snapshotHooks(player.relics))
             relic->onTurnEnd(*this, player);
         // 结束子回合时触发能力，护盾保留至敌人行动。
-        for (auto& power : player.powers)
+        for (Power* power : snapshotHooks(player.powers))
             power->onTurnEnd(*this, player.unit);
         player.clearEnergy();
 
@@ -1338,6 +1338,20 @@ public:
     }
 
 private:
+    // Hook callbacks may append newly acquired powers/relics through the
+    // mutable BattlePlayer accessors. Snapshot stable pointees to avoid
+    // invalidating the owning vector's iterators during a trigger pass.
+    template <typename T>
+    static std::vector<T*> snapshotHooks(
+        const std::vector<std::unique_ptr<T>>& hooks)
+    {
+        std::vector<T*> snapshot;
+        snapshot.reserve(hooks.size());
+        for (const auto& hook : hooks)
+            if (hook) snapshot.push_back(hook.get());
+        return snapshot;
+    }
+
     friend class ThousandBlades;
     friend class Metallicize;
     friend class BloodRage;
@@ -1377,10 +1391,10 @@ private:
         for (const auto& effect : card.effects)
             resolveEffect(player, card.target, targetIndex, effect, multiplier);
         if (player.unit.isAlive())
-            for (auto& relic : player.relics)
+            for (Relic* relic : snapshotHooks(player.relics))
                 relic->onCardPlayed(*this, player, card, targetIndex);
         if (player.unit.isAlive())
-            for (auto& power : player.powers)
+            for (Power* power : snapshotHooks(player.powers))
                 power->onCardPlayed(*this, player.unit, card);
 
     }
@@ -1550,9 +1564,9 @@ private:
         emit(CoreEventKind::System, unitId(player.unit), -1, player.getEnergy(), -1, -1, "能量重置");
 
         // 5. 触发 onTurnStart 钩子
-        for (auto& relic : player.relics)
+        for (Relic* relic : snapshotHooks(player.relics))
             relic->onTurnStart(*this, player);
-        for (auto& power : player.powers)
+        for (Power* power : snapshotHooks(player.powers))
             power->onTurnStart(*this, player.unit);
 
         // 6. 抽取5张卡牌；手牌上限与快照协议保持一致。
