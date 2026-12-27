@@ -134,7 +134,7 @@ int main() {
         assert(b.getPlayer(0).powers.size()==4);
         assert(b.endTurn(0)==PlayCardResult::Success);
         assert(b.getPlayer(0).powers.size()==5); // turn-end hook
-        std::cout<<"Power hook vector-growth safety PASS\\n";
+        std::cout<<"Power hook vector-growth safety PASS\n";
     }
     {
         // Relic virtual hooks can also grow the owner's relic vector.
@@ -148,7 +148,7 @@ int main() {
         assert(b.getPlayer(0).relics.size()==5);
         assert(b.endTurn(0)==PlayCardResult::Success);
         assert(b.getPlayer(0).relics.size()==6); // turn-end hook
-        std::cout<<"Relic hook vector-growth safety PASS\\n";
+        std::cout<<"Relic hook vector-growth safety PASS\n";
     }
     std::cout<<"All Battle power tests passed!\n";
 }
