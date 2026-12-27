@@ -2,6 +2,7 @@
 
 #include "MenuUI.h"
 #include "Views/BattleUI.h"
+#include "Views/CombatFx.h"
 #include "Views/CombatantView.h"
 #include "Views/EnemyView.h"
 #include "Views/HandView.h"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <map>
 #include <new>
 #include <utility>
 
@@ -294,7 +296,7 @@ private:
             const bool loss = source.kind == "block_loss";
             add(Kind::Block, loss ? -source.amount : source.amount,
                 target + (loss ? u8" 失去 " : u8" 获得 ") + amount +
-                (source.detail == "persistentBlock" ? u8" 点持久盾" : u8" 点护盾"));
+                (source.detail == "persistentBlock" ? u8" 点持久盾" : u8" 点护盾"), source.detail);
         }
         else if (source.kind == "turn")
             add(Kind::TurnStart, 0, actor + u8" 开始行动");
@@ -320,7 +322,7 @@ private:
             else
                 add(source.kind == "card" ? Kind::CardPlayed : Kind::ChainCast, source.amount,
                     actor + (source.kind == "card" ? u8" 打出「" : u8" 连锁「") +
-                    (played ? played->name : source.detail) + u8"」");
+                    (played ? played->name : source.detail) + u8"」", source.detail);
         }
         else if (source.kind == "relic" || source.kind == "power")
         {
@@ -463,8 +465,10 @@ void BattleScene::render()
         target_.reset();
     if (target_) target_->stamp = stamp;
 
+    panelText_.beginRedraw();
     drawStage(battle, stamp);
     drawControls(battle, stamp);
+    panelText_.endRedraw();
     consumeEvents(battle, std::move(batch));
 }
 
@@ -501,16 +505,25 @@ void BattleScene::portrait(const sts::Unit& unit, const std::string& key, bool e
                 EaseSineInOut::create(ScaleTo::create(duration, scale, scale)), nullptr)));
         }
     }
-    actor->setOpacity(unit.hp > 0 ? 255 : 84);
+    if (!actor->getActionByTag(combatfx::exitTag) &&
+        (!enemy || !actor->getActionByTag(combatfx::motionTag)))
+        actor->setOpacity(unit.hp > 0 ? 255 : enemy ? 0 : 84);
+    combatfx::status(actor, unit);
 }
 
 void BattleScene::drawStage(const sts::BattleView& battle, TurnStamp stamp)
 {
     // Numeric status cells and compact forecasts have a full reading in the
-    // footer. Explicit action feedback always owns that line first.
+    // footer. Hover temporarily reveals details even while choosing a target.
     const auto inspect = [this](Node* slot) {
-        if (!message_.empty() || dynamic_cast<sts::MockGameData*>(data_.get())) return;
-        auto tip = BattleUI::label(*panel_, slot->getName(), 18.f, {640.f, 12.f}, {1160.f, 22.f}, BattleUI::mint);
+        if (dynamic_cast<sts::MockGameData*>(data_.get())) return;
+        auto tip = Node::create();
+        panel_->addChild(tip, 5);
+        tip->setPosition(640.f, 12.f);
+        auto strip = DrawNode::create();
+        strip->drawSolidRect({-620,-12}, {620,12}, {.025f,.04f,.06f,1.f});
+        tip->addChild(strip);
+        panelText_.label(*tip, slot->getName(), 18.f, Vec2::ZERO, {1160.f, 22.f}, BattleUI::mint);
         tip->setVisible(false);
         auto mouse = EventListenerMouse::create();
         mouse->onMouseMove = [slot, tip](EventMouse* event) {
@@ -534,7 +547,7 @@ void BattleScene::drawStage(const sts::BattleView& battle, TurnStamp stamp)
         if (dead) who += u8" · 已倒下 / 旁观";
         portrait(unit, key, false, {x, coop_ && !seat ? 420.f : 394.f},
             {coop_ ? 194.f : 264.f, coop_ && !seat ? 207.f : 233.f});
-        auto stats = CombatantView::create(unit, coop_ ? 210.f : 276.f, who, active);
+        auto stats = CombatantView::create(panelText_, unit, coop_ ? 210.f : 276.f, who, active);
         stats->setPosition({x - stats->getContentSize().width / 2.f, 228.f});
         panel_->addChild(stats);
         inspect(stats);
@@ -551,7 +564,7 @@ void BattleScene::drawStage(const sts::BattleView& battle, TurnStamp stamp)
         portrait(enemy, data_->enemyContentId(stamp.battleId, enemy.id), true,
             {x, 390.f}, {width - 8.f, 180.f});
         const bool canTarget = target_ && enemy.hp > 0;
-        auto slot = EnemyView::create(enemy, width, canTarget);
+        auto slot = EnemyView::create(panelText_, enemy, width, canTarget);
         slot->setPosition({x, 228.f});
         if (canTarget)
         {
@@ -588,19 +601,19 @@ void BattleScene::drawControls(const sts::BattleView& battle, TurnStamp stamp)
     auto bar = plate(*panel_, {640.f, 677.f}, {1232.f, 54.f});
     for (float x : {286.f, 617.f, 1076.f})
         bar->drawLine({x, 660.f}, {x, 694.f}, Color4F(gold));
-    label(*panel_, battle.player.name + u8"   " + std::to_string(battle.player.hp) + " / " +
+    panelText_.label(*panel_, battle.player.name + u8"   " + std::to_string(battle.player.hp) + " / " +
         std::to_string(battle.player.maxHp), 21.f, {155.f, 677.f}, {242.f, 36.f});
-    label(*panel_, u8"◆  遗物", 17.f, {332.f, 677.f}, {80.f, 30.f}, gold);
-    label(*panel_, relics, 18.f, {492.f, 677.f}, {232.f, 48.f}, ink, true);
-    label(*panel_, turn, 22.f, {846.f, 677.f}, {440.f, 46.f}, battle.playerTurn ? mint : gold);
+    panelText_.label(*panel_, u8"◆  遗物", 17.f, {332.f, 677.f}, {80.f, 30.f}, gold);
+    panelText_.label(*panel_, relics, 18.f, {492.f, 677.f}, {232.f, 48.f}, ink, true);
+    panelText_.label(*panel_, turn, 22.f, {846.f, 677.f}, {440.f, 46.f}, battle.playerTurn ? mint : gold);
 
     plate(*panel_, {640.f, 116.f}, {1232.f, 184.f});
     icon(*panel_, "energy", {80.f, 144.f}, 106.f);
-    label(*panel_, u8"能量", 18.f, {163.f, 172.f}, {65.f, 26.f}, gold);
-    label(*panel_, std::to_string(battle.energy), 40.f, {163.f, 127.f}, {66.f, 49.f});
+    panelText_.label(*panel_, u8"能量", 18.f, {163.f, 172.f}, {65.f, 26.f}, gold);
+    panelText_.label(*panel_, std::to_string(battle.energy), 40.f, {163.f, 127.f}, {66.f, 49.f});
     const auto pile = [&](const char* id, const char* title, int n, float x, float y) {
         icon(*panel_, id, {x, y}, 46.f);
-        label(*panel_, title + std::string(" ") + std::to_string(n), 18.f,
+        panelText_.label(*panel_, title + std::string(" ") + std::to_string(n), 18.f,
             {x + 57.f, y}, {70.f, 32.f});
     };
     pile("draw_pile", u8"抽牌", battle.drawCount, 81.f, 60.f);
@@ -619,7 +632,7 @@ void BattleScene::drawControls(const sts::BattleView& battle, TurnStamp stamp)
     });
 
     const auto selected = target_ ? std::optional<std::uint64_t>(target_->instance) : std::nullopt;
-    auto hand = HandView::create(battle, *data_, selected, [this, stamp](const sts::HandCard& card) {
+    auto hand = HandView::create(panelText_, battle, *data_, selected, [this, stamp](const sts::HandCard& card) {
         pickCard(stamp, card);
     });
     hand->setPosition({616.f, 104.f});
@@ -627,7 +640,7 @@ void BattleScene::drawControls(const sts::BattleView& battle, TurnStamp stamp)
     std::string hint = message_;
     if (hint.empty() && dynamic_cast<sts::MockGameData*>(data_.get()))
         hint = u8"样例战斗　F2 能量　F3 护盾　F4 意图　F5 模拟胜利";
-    if (!hint.empty()) label(*panel_, hint, 18.f, {640.f, 12.f}, {1200.f, 22.f}, gold);
+    if (!hint.empty()) panelText_.label(*panel_, hint, 18.f, {640.f, 12.f}, {1200.f, 22.f}, gold);
 }
 
 void BattleScene::update(float)
@@ -716,18 +729,89 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
         }
     }
     log_->showEvents(batch.events, newBattle || batch.gap);
+    if (newBattle && !batch.gap && battle.revision == 1)
+    {
+        for (const auto& enemy : battle.enemies)
+        {
+            auto actor = actors_->getChildByTag(enemy.id);
+            if (actor && enemy.hp > 0 && actor->getName() == "gatekeeper")
+                combatfx::arrive(effects_, actor, log_->getPositionX());
+        }
+    }
     if (!newBattle && !batch.gap)
     {
-        for (const auto& event : batch.events)
+        const bool terminal = data_->outcome().has_value();
+        if (terminal)
         {
-            if (event.battleId == battle.battleId && event.revision == battle.revision)
-                showEffect(event);
+            // Make room for final totals, without cutting off another player's
+            // confirmed cast in the same poll. Graphics have negative tags.
+            const auto children = effects_->getChildren();
+            for (auto node : children)
+                if (node->getTag() >= 0) node->removeFromParent();
+        }
+        std::map<int,float> starts;
+        std::map<std::pair<int,int>,int> hits;
+        const auto isEnemy = [&battle](int id) {
+            return std::any_of(battle.enemies.begin(), battle.enemies.end(),
+                [id](const sts::Unit& u) { return u.id == id; });
+        };
+        const auto events = combatfx::cues(batch, battle, lastSeen_, false);
+        for (const auto& e : events)
+        {
+            if (isEnemy(e.actor) && e.kind == sts::EventKind::Damage && !combatfx::tick(e))
+                starts.emplace(e.actor, .085f * (std::min)(3, static_cast<int>(starts.size())));
+        }
+        std::map<std::uint64_t, float> impacts;
+        for (std::size_t i = 0; i < events.size(); ++i)
+        {
+            const auto& e = events[i];
+            using K = sts::EventKind;
+            auto source = e.actor < 0 ? nullptr : actors_->getChildByTag(e.actor);
+            auto target = e.target < 0 ? nullptr : actors_->getChildByTag(e.target);
+            if (source && e.kind == K::CardPlayed)
+            {
+                const auto spell = combatfx::spell(e.detail);
+                combatfx::card(effects_, source, target, spell,
+                    spell == combatfx::Spell::Twin && combatfx::secondStrike(events, i));
+            }
+            if (target && combatfx::tick(e))
+                combatfx::clip(effects_, combatfx::heart(target), .33f, [](DrawNode& d, float t) {
+                    d.drawCircle(Vec2::ZERO, 39.f - 31.f*t, 0, 24, false, combatfx::jade);
+                    combatfx::spray(d, Vec2::ZERO, combatfx::jade, t, 10, 45);
+                });
+            else if (source && target && isEnemy(e.actor) && e.kind == K::Damage)
+            {
+                int& hit = hits[{e.actor,e.target}];
+                const float wait = starts.at(e.actor) + .095f * (std::min)(hit, 2);
+                combatfx::markImpact(events, i, wait + combatfx::flightTime, impacts);
+                if (hit < 3) combatfx::attack(effects_, source, target, hit, wait);
+                ++hit;
+            }
+            if (target && target->getName() == "rock_beast" && combatfx::burrows(e))
+                combatfx::dive(effects_, target);
+            else if (source && target && isEnemy(e.actor) &&
+                     (e.kind == K::StatusApplied || (e.kind == K::Block && e.value > 0) ||
+                      (e.kind == K::Block && e.value < 0 && source->getName() == "slime" &&
+                       !starts.count(e.actor))))
+                combatfx::enemySkill(effects_, source, target, e.kind == K::Block && e.value > 0);
+            if (target && e.kind == K::Death && isEnemy(e.target))
+                combatfx::fall(effects_, target);
+        }
+        auto totals = terminal ? combatfx::cues(batch, battle, lastSeen_, true) : std::vector<sts::BattleEvent>{};
+        if (terminal)
+            std::stable_partition(totals.begin(), totals.end(), [](const sts::BattleEvent& e) {
+                return e.kind == sts::EventKind::Damage;
+            });
+        for (const auto& e : terminal ? totals : events)
+        {
+            auto impact = impacts.find(e.sequence);
+            showEffect(e, impact == impacts.end() ? 0.f : impact->second);
         }
     }
     lastSeen_ = batch.nextCursor;
 }
 
-void BattleScene::showEffect(const sts::BattleEvent& event)
+void BattleScene::showEffect(const sts::BattleEvent& event, float impactDelay)
 {
     using Kind = sts::EventKind;
     const bool card = event.kind == Kind::CardPlayed || event.kind == Kind::ChainCast;
@@ -742,8 +826,9 @@ void BattleScene::showEffect(const sts::BattleEvent& event)
     {
         if (!actor->getActionByTag(motion))
         {
-            auto dash = Sequence::create(MoveBy::create(.09f, {10.f, 0.f}),
-                MoveBy::create(.16f, {-10.f, 0.f}), nullptr);
+            const Vec2 step = actor->getName() == "lainly" ? Vec2(10, 7) : Vec2(17, 0);
+            auto dash = Sequence::create(MoveBy::create(.09f, step),
+                MoveBy::create(.16f, -step), nullptr);
             dash->setTag(motion);
             actor->runAction(dash);
         }
@@ -752,7 +837,12 @@ void BattleScene::showEffect(const sts::BattleEvent& event)
             // A confirmed play lights the acting portrait once. Chain casts
             // keep their own text, and replacing actors on a gap clears the glow.
             constexpr int flash = 1821;
-            if (auto previous = actor->getChildByTag(flash)) previous->removeFromParent();
+            int count = 1;
+            if (auto previous = actor->getChildByTag(flash))
+            {
+                count += previous->getLocalZOrder();
+                previous->removeFromParent();
+            }
             auto light = DrawNode::create();
             const auto bounds = actor->getContentSize();
             light->setPosition(bounds.width * .5f + 38.f, bounds.height * .62f);
@@ -764,7 +854,13 @@ void BattleScene::showEffect(const sts::BattleEvent& event)
                 light->drawTriangle({0.f, -2.f}, {0.f, 2.f}, {side * 11.f, 0.f}, {1.f, .96f, .72f, .9f});
             }
             light->setOpacity(0);
-            actor->addChild(light, 1, flash);
+            actor->addChild(light, count, flash);
+            if (count > 1)
+            {
+                light->setCascadeOpacityEnabled(true);
+                BattleUI::label(*light, u8"出牌 ×" + std::to_string(count), 17.f,
+                    {0, 18.f}, {86.f, 21.f}, BattleUI::gold);
+            }
             light->runAction(Sequence::create(FadeTo::create(.05f, 220), FadeOut::create(.15f),
                 RemoveSelf::create(), nullptr));
             return;
@@ -775,7 +871,7 @@ void BattleScene::showEffect(const sts::BattleEvent& event)
     {
         if (!actor->getActionByTag(motion))
         {
-            auto shake = Sequence::create(MoveBy::create(.04f, {4.f, 0.f}),
+            auto shake = Sequence::create(DelayTime::create(impactDelay), MoveBy::create(.04f, {4.f, 0.f}),
                 MoveBy::create(.07f, {-8.f, 0.f}), MoveBy::create(.04f, {4.f, 0.f}), nullptr);
             shake->setTag(motion);
             actor->runAction(shake);
@@ -805,15 +901,25 @@ void BattleScene::showEffect(const sts::BattleEvent& event)
     int index = 0;
     for (auto child : effects_->getChildren())
         if (child->getTag() == id) index = std::max(index, child->getLocalZOrder() + 1);
-    const float width = std::min(140.f, actor->getContentSize().width);
+    // Place short counters along the outside of each fixed slot. The
+    // center and the ground must stay legible during dives and deaths.
+    const float width = actor->getContentSize().width;
+    const bool enemy = id >= (coop_ ? 2 : 1);
     auto popup = Node::create();
-    popup->setPosition(actor->getPosition() + Vec2(0, 24.f + (index % 4) * 39.f));
     effects_->addChild(popup, index, id);
-    BattleUI::plate(*popup, Vec2::ZERO, {width, 28.f});
-    BattleUI::label(*popup, text, 21.f, Vec2::ZERO, {width - 4.f, 26.f}, color);
+    auto label = BattleUI::label(*popup, text, 22.f, Vec2::ZERO,
+        {std::min(112.f, width - 8.f), 25.f}, color);
+    const float span = label->getContentSize().width * label->getScale() + 8.f;
+    const float side = enemy ? 1.f : -1.f;
+    const float dx = side * std::max(0.f, (width - span) * .5f - 4.f);
+    const float y = 137.f - (index % 4) * 31.f;
+    popup->setPosition(actor->getPosition() + Vec2(dx, y));
+    auto shade = DrawNode::create();
+    shade->drawSolidRect({-span * .5f, -12.f}, {span * .5f, 12.f}, {.025f, .04f, .06f, .68f});
+    popup->addChild(shade, -1);
     popup->setVisible(false);
     popup->setCascadeOpacityEnabled(true);
-    popup->runAction(Sequence::create(DelayTime::create((index / 4) * .55f), Show::create(),
+    popup->runAction(Sequence::create(DelayTime::create((index / 4) * .55f + impactDelay), Show::create(),
         MoveBy::create(.32f, {0.f, 9.f}), FadeOut::create(.2f), RemoveSelf::create(), nullptr));
 }
 
@@ -940,7 +1046,7 @@ void BattleScene::checkOutcome()
     if (data_->outcome() && !settling_)
     {
         settling_ = true;
-        scheduleOnce([this](float) { completeBattle(); }, .46f, "battle-complete");
+        scheduleOnce([this](float) { completeBattle(); }, .86f, "battle-complete");
     }
 }
 

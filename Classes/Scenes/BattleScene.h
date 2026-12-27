@@ -2,6 +2,7 @@
 
 #include "adapters/GameData.h"
 #include "Views/BattleLogView.h"
+#include "Views/BattleUI.h"
 #include "LobbyScene.h"
 #include "cocos2d.h"
 
@@ -45,7 +46,7 @@ private:
     void portrait(const sts::Unit& unit, const std::string& key, bool enemy,
         cocos2d::Vec2 feet, cocos2d::Size bounds);
     void consumeEvents(const sts::BattleView& battle, sts::EventBatch batch);
-    void showEffect(const sts::BattleEvent& event);
+    void showEffect(const sts::BattleEvent& event, float impactDelay = 0);
     void cancelTarget();
     void completeBattle();
     void redraw();
@@ -78,4 +79,5 @@ private:
     int mockShield_ = 0;
     bool finished_ = false;
     bool settling_ = false;
+    BattleUI::PanelText panelText_;
 };
