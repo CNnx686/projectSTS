@@ -15,6 +15,7 @@ public:
         std::size_t wins;
         std::size_t deckSize;
         std::vector<std::string> relics;
+        std::string characterId;
     };
     using ReturnToMenu = std::function<std::string()>;
     static ResultScene* createScene(const Summary& summary, ReturnToMenu onReturn);

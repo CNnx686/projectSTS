@@ -17,8 +17,10 @@ private:
 
     std::shared_ptr<AdventureSession> session_;
     cocos2d::Label* feedback_ = nullptr;
+    cocos2d::DrawNode* selectedMark_ = nullptr;
     std::optional<std::size_t> selected_;
     std::string selectedName_;
     std::string mapMessage_;
+    bool opening_ = false;
     bool committed_ = false;
 };
