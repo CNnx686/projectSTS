@@ -41,9 +41,7 @@ class CoopCatalog final : public sts::GameData {
 public:
     CoopCatalog() : base_(sts::makeMock()), chars_(base_->characters()) {}
 
-    void setCharacters(std::vector<sts::Character> custom) {
-        chars_ = std::move(custom);
-    }
+    void setCharacters(std::vector<sts::Character> custom) { chars_ = std::move(custom); }
 
     std::vector<sts::Character> characters() const override { return chars_; }
     std::optional<sts::Card> card(const sts::CardId& id) const override { return base_->card(id); }
@@ -67,11 +65,10 @@ class TempDirGuard {
 public:
     explicit TempDirGuard(const std::string& tag) {
         static std::atomic<std::uint64_t> serial{0};
-        const auto tick = static_cast<std::uint64_t>(
-            std::chrono::steady_clock::now().time_since_epoch().count());
-        dir_ = fs::temp_directory_path() /
-               ("projectSTS_w3_net_" + tag + "_" + std::to_string(tick) + "_" +
-                std::to_string(serial.fetch_add(1, std::memory_order_relaxed)));
+        const auto tick =
+            static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+        dir_ = fs::temp_directory_path() / ("projectSTS_w3_net_" + tag + "_" + std::to_string(tick) + "_" +
+                                            std::to_string(serial.fetch_add(1, std::memory_order_relaxed)));
         std::error_code ec;
         fs::create_directories(dir_, ec);
     }
@@ -122,22 +119,18 @@ private:
 
 std::string readRawFile(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
-    return std::string((std::istreambuf_iterator<char>(in)),
-                       std::istreambuf_iterator<char>());
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
 bool unitsEqual(const sts::Unit& a, const sts::Unit& b) {
-    return a.id == b.id && a.hp == b.hp && a.maxHp == b.maxHp &&
-           a.block == b.block && a.persistentBlock == b.persistentBlock &&
-           a.name == b.name && a.statuses == b.statuses;
+    return a.id == b.id && a.hp == b.hp && a.maxHp == b.maxHp && a.block == b.block &&
+           a.persistentBlock == b.persistentBlock && a.name == b.name && a.statuses == b.statuses;
 }
 
 bool playersEqual(const net::CoopPlayer& a, const net::CoopPlayer& b) {
-    if (a.characterId != b.characterId || !unitsEqual(a.unit, b.unit) ||
-        a.isDead != b.isDead || a.energy != b.energy ||
-        a.drawCount != b.drawCount || a.discardCount != b.discardCount ||
-        a.exhaustCount != b.exhaustCount || a.relics != b.relics ||
-        a.hand.size() != b.hand.size()) {
+    if (a.characterId != b.characterId || !unitsEqual(a.unit, b.unit) || a.isDead != b.isDead ||
+        a.energy != b.energy || a.drawCount != b.drawCount || a.discardCount != b.discardCount ||
+        a.exhaustCount != b.exhaustCount || a.relics != b.relics || a.hand.size() != b.hand.size()) {
         return false;
     }
     for (std::size_t i = 0; i < a.hand.size(); ++i) {
@@ -149,11 +142,9 @@ bool playersEqual(const net::CoopPlayer& a, const net::CoopPlayer& b) {
 }
 
 bool snapshotsEqual(const net::CoopSnapshot& a, const net::CoopSnapshot& b) {
-    if (a.battleId != b.battleId || a.revision != b.revision || a.seed != b.seed ||
-        a.round != b.round || a.activeSlot != b.activeSlot || a.won != b.won ||
-        !playersEqual(a.players[0], b.players[0]) ||
-        !playersEqual(a.players[1], b.players[1]) ||
-        !unitsEqual(a.enemy, b.enemy) ||
+    if (a.battleId != b.battleId || a.revision != b.revision || a.seed != b.seed || a.round != b.round ||
+        a.activeSlot != b.activeSlot || a.won != b.won || !playersEqual(a.players[0], b.players[0]) ||
+        !playersEqual(a.players[1], b.players[1]) || !unitsEqual(a.enemy, b.enemy) ||
         a.enemies.size() != b.enemies.size()) {
         return false;
     }
@@ -166,11 +157,11 @@ bool snapshotsEqual(const net::CoopSnapshot& a, const net::CoopSnapshot& b) {
 }
 
 bool eventsEqual(const std::vector<net::CoopEvent>& a, const std::vector<net::CoopEvent>& b) {
-    if (a.size() != b.size()) return false;
+    if (a.size() != b.size())
+        return false;
     for (std::size_t i = 0; i < a.size(); ++i) {
-        if (a[i].kind != b[i].kind || a[i].source != b[i].source ||
-            a[i].target != b[i].target || a[i].amount != b[i].amount ||
-            a[i].absorbed != b[i].absorbed || a[i].detail != b[i].detail) {
+        if (a[i].kind != b[i].kind || a[i].source != b[i].source || a[i].target != b[i].target ||
+            a[i].amount != b[i].amount || a[i].absorbed != b[i].absorbed || a[i].detail != b[i].detail) {
             return false;
         }
     }
@@ -191,52 +182,60 @@ struct CoopPair {
     explicit CoopPair(const sts::GameData* customCatalog = nullptr, std::uint64_t timeoutMs = 5000)
         : defaultData(customCatalog ? nullptr : sts::makeMock()),
           catalog(customCatalog ? *customCatalog : static_cast<const sts::GameData&>(*defaultData)),
-          host(catalog, [this]() { return nowMs; }, timeoutMs),
+          host(
+              catalog, [this]() { return nowMs; }, timeoutMs),
           guest(catalog, [this]() { return nowMs; }, timeoutMs) {}
 
     void pumpOnce() {
-        for (auto& n : host.poll()) hostNotices.push_back(std::move(n));
-        for (auto& n : guest.poll()) guestNotices.push_back(std::move(n));
+        for (auto& n : host.poll())
+            hostNotices.push_back(std::move(n));
+        for (auto& n : guest.poll())
+            guestNotices.push_back(std::move(n));
     }
 
-    template <typename Pred>
-    bool pumpUntil(Pred&& pred, int maxMillis = 2000) {
+    template <typename Pred> bool pumpUntil(Pred&& pred, int maxMillis = 2000) {
         for (int i = 0; i < maxMillis; ++i) {
             pumpOnce();
-            if (pred()) return true;
+            if (pred())
+                return true;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         return pred();
     }
 
     bool connectAndReady(const std::string& hostChar, const std::string& guestChar) {
-        if (host.host(0).code != sts::Error::Ok) return false;
+        if (host.host(0).code != sts::Error::Ok)
+            return false;
         const std::uint16_t port = host.room().port;
-        if (port == 0) return false;
-        if (guest.join("127.0.0.1", port).code != sts::Error::Ok) return false;
+        if (port == 0)
+            return false;
+        if (guest.join("127.0.0.1", port).code != sts::Error::Ok)
+            return false;
         const bool linked = pumpUntil([&]() {
             return host.room().peerConnected && guest.room().peerConnected &&
-                   host.room().phase == net::RoomPhase::Lobby &&
-                   guest.room().phase == net::RoomPhase::Lobby;
+                   host.room().phase == net::RoomPhase::Lobby && guest.room().phase == net::RoomPhase::Lobby;
         });
-        if (!linked) return false;
+        if (!linked)
+            return false;
 
-        if (host.selectCharacter(hostChar).code != sts::Error::Ok) return false;
-        if (guest.selectCharacter(guestChar).code != sts::Error::Ok) return false;
+        if (host.selectCharacter(hostChar).code != sts::Error::Ok)
+            return false;
+        if (guest.selectCharacter(guestChar).code != sts::Error::Ok)
+            return false;
         if (!pumpUntil([&]() {
-                return host.room().characters[0] == hostChar &&
-                       host.room().characters[1] == guestChar &&
-                       guest.room().characters[0] == hostChar &&
-                       guest.room().characters[1] == guestChar;
+                return host.room().characters[0] == hostChar && host.room().characters[1] == guestChar &&
+                       guest.room().characters[0] == hostChar && guest.room().characters[1] == guestChar;
             })) {
             return false;
         }
 
-        if (host.ready(true).code != sts::Error::Ok) return false;
-        if (guest.ready(true).code != sts::Error::Ok) return false;
+        if (host.ready(true).code != sts::Error::Ok)
+            return false;
+        if (guest.ready(true).code != sts::Error::Ok)
+            return false;
         return pumpUntil([&]() {
-            return host.room().ready[0] && host.room().ready[1] &&
-                   guest.room().ready[0] && guest.room().ready[1];
+            return host.room().ready[0] && host.room().ready[1] && guest.room().ready[0] &&
+                   guest.room().ready[1];
         });
     }
 
@@ -256,11 +255,11 @@ struct CoopPair {
         });
     }
 
-    const net::CoopNotice* findNotice(const std::vector<net::CoopNotice>& list,
-                                      net::Notice kind,
+    const net::CoopNotice* findNotice(const std::vector<net::CoopNotice>& list, net::Notice kind,
                                       std::uint64_t rev) const {
         for (const auto& n : list) {
-            if (n.kind == kind && n.revision == rev) return &n;
+            if (n.kind == kind && n.revision == rev)
+                return &n;
         }
         return nullptr;
     }
@@ -300,7 +299,8 @@ public:
 
     ~RawLoopbackSocket() {
         close();
-        if (wsaOk_) WSACleanup();
+        if (wsaOk_)
+            WSACleanup();
     }
 
     RawLoopbackSocket(const RawLoopbackSocket&) = delete;
@@ -308,12 +308,13 @@ public:
 
     bool connectLoopback(std::uint16_t port) {
         close();
-        if (!wsaOk_) return false;
+        if (!wsaOk_)
+            return false;
         sock_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        if (sock_ == INVALID_SOCKET) return false;
+        if (sock_ == INVALID_SOCKET)
+            return false;
         BOOL nodelay = TRUE;
-        setsockopt(sock_, IPPROTO_TCP, TCP_NODELAY,
-                   reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
+        setsockopt(sock_, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
         addr.sin_port = htons(port);
@@ -332,7 +333,8 @@ public:
         std::size_t sent = 0;
         while (sent < len) {
             const int n = ::send(sock_, data + sent, static_cast<int>(len - sent), 0);
-            if (n <= 0) return false;
+            if (n <= 0)
+                return false;
             sent += static_cast<std::size_t>(n);
         }
         return true;
@@ -368,12 +370,10 @@ void testN1_LoopbackSameCharStartAndEnemyHpScaling() {
         CHECK_EQ(pair.host.room().characters[1], "hayek");
 
         net::CoopEncounter enc;
-        enc.enemies = {
-            {17, "Slime17", {{sts::IntentKind::Attack, 3, 2, 0, 0, {}}}},
-            {18, "Slime18", {{sts::IntentKind::Attack, 3, 2, 0, 0, {}}}},
-            {24, "Slime24", {{sts::IntentKind::Attack, 4, 1, 0, 0, {}}}},
-            {40, "Elite40", {{sts::IntentKind::Attack, 6, 100, 0, 0, {}}}}
-        };
+        enc.enemies = {{17, "Slime17", {{sts::IntentKind::Attack, 3, 2, 0, 0, {}}}},
+                       {18, "Slime18", {{sts::IntentKind::Attack, 3, 2, 0, 0, {}}}},
+                       {24, "Slime24", {{sts::IntentKind::Attack, 4, 1, 0, 0, {}}}},
+                       {40, "Elite40", {{sts::IntentKind::Attack, 6, 100, 0, 0, {}}}}};
 
         const std::uint32_t seed = 20261215u;
         CHECK_EQ(pair.host.startBattle(seed, enc).code, sts::Error::Ok);
@@ -382,7 +382,8 @@ void testN1_LoopbackSameCharStartAndEnemyHpScaling() {
         const auto& hSnap = pair.host.snapshot();
         const auto& gSnap = pair.guest.snapshot();
         CHECK_TRUE(hSnap.has_value() && gSnap.has_value());
-        if (!hSnap || !gSnap) return;
+        if (!hSnap || !gSnap)
+            return;
 
         CHECK_TRUE(snapshotsEqual(*hSnap, *gSnap));
         CHECK_EQ(hSnap->seed, seed);
@@ -436,7 +437,8 @@ void testN1_LoopbackSameCharStartAndEnemyHpScaling() {
         const auto& hSnap = pair.host.snapshot();
         const auto& gSnap = pair.guest.snapshot();
         CHECK_TRUE(hSnap.has_value() && gSnap.has_value());
-        if (!hSnap || !gSnap) return;
+        if (!hSnap || !gSnap)
+            return;
         CHECK_TRUE(snapshotsEqual(*hSnap, *gSnap));
         CHECK_EQ(hSnap->enemies.size(), 1);
         CHECK_EQ(hSnap->enemy.hp, 216);
@@ -451,8 +453,8 @@ void testN1_LoopbackSameCharStartAndEnemyHpScaling() {
 // ===========================================================================
 void testN2_TurnAuthoritySyncAndMultiEnemyIds() {
     CoopCatalog cat;
-    sts::Character pChar{"hayek", "Hayek", "Test", 80, 3,
-                         {"strike", "strike", "strike", "strike", "strike"}, {}};
+    sts::Character pChar{"hayek", "Hayek", "Test", 80, 3, {"strike", "strike", "strike", "strike", "strike"},
+                         {}};
     cat.setCharacters({pChar});
 
     // Test 3 enemies (IDs 2, 3, 4; baseHp=3 -> ceil(3*1.8)=6 HP each)
@@ -461,11 +463,9 @@ void testN2_TurnAuthoritySyncAndMultiEnemyIds() {
         CHECK_TRUE(pair.connectAndReady("hayek", "hayek"));
 
         net::CoopEncounter enc;
-        enc.enemies = {
-            {3, "EnemyA", {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}},
-            {3, "EnemyB", {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}},
-            {3, "EnemyC", {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}}
-        };
+        enc.enemies = {{3, "EnemyA", {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}},
+                       {3, "EnemyB", {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}},
+                       {3, "EnemyC", {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}}};
 
         CHECK_EQ(pair.host.startBattle(101u, enc).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncSnapshots());
@@ -481,8 +481,9 @@ void testN2_TurnAuthoritySyncAndMultiEnemyIds() {
         // While it is Player 1's turn (slot 0), Player 2's playCard & endTurn -> WrongActor
         const std::size_t guestNoticesBefore = pair.guestNotices.size();
         const auto gHand = pair.guest.snapshot()->players[1].hand;
-        CHECK_EQ(pair.guest.playCard(snap1.battleId, snap1.revision,
-                                     gHand.empty() ? 1u : gHand.front().instance, 2).code,
+        CHECK_EQ(pair.guest
+                     .playCard(snap1.battleId, snap1.revision, gHand.empty() ? 1u : gHand.front().instance, 2)
+                     .code,
                  sts::Error::Ok);
         CHECK_EQ(pair.guest.endTurn(snap1.battleId, snap1.revision).code, sts::Error::Ok);
 
@@ -502,8 +503,7 @@ void testN2_TurnAuthoritySyncAndMultiEnemyIds() {
 
         // Player 1 plays Strike targeting Enemy 1 (id = 3): kills Enemy 1, NOT victory yet
         const auto p0Card1 = pair.host.snapshot()->players[0].hand.front().instance;
-        CHECK_EQ(pair.host.playCard(snap1.battleId, snap1.revision, p0Card1, 3).code,
-                 sts::Error::Ok);
+        CHECK_EQ(pair.host.playCard(snap1.battleId, snap1.revision, p0Card1, 3).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncRevision(2u));
         CHECK_TRUE(snapshotsEqual(*pair.host.snapshot(), *pair.guest.snapshot()));
 
@@ -558,8 +558,8 @@ void testN2_TurnAuthoritySyncAndMultiEnemyIds() {
         CHECK_TRUE(pair.connectAndReady("hayek", "hayek"));
         net::CoopEncounter enc;
         for (int i = 0; i < enemyCount; ++i) {
-            enc.enemies.push_back({10, "E" + std::to_string(i),
-                                   {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}});
+            enc.enemies.push_back(
+                {10, "E" + std::to_string(i), {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}});
         }
         CHECK_EQ(pair.host.startBattle(200u + static_cast<std::uint32_t>(enemyCount), enc).code,
                  sts::Error::Ok);
@@ -577,8 +577,8 @@ void testN2_TurnAuthoritySyncAndMultiEnemyIds() {
 // ===========================================================================
 void testN3_SimultaneousEnemyHitAndIndependentShields() {
     CoopCatalog cat;
-    sts::Character defender{"hayek", "Hayek", "Test", 80, 3,
-                            {"defend", "defend", "defend", "defend", "defend"}, {}};
+    sts::Character defender{
+        "hayek", "Hayek", "Test", 80, 3, {"defend", "defend", "defend", "defend", "defend"}, {}};
     cat.setCharacters({defender});
 
     CoopPair pair(&cat);
@@ -648,30 +648,22 @@ void testN3_SimultaneousEnemyHitAndIndependentShields() {
 // ===========================================================================
 void testN4_DeathSpectatorReviveWipeAndLobbyReset() {
     CoopCatalog cat;
-    cat.setCharacters({
-        {"hero80", "Hero80", "Test", 80, 3,
-         {"strike", "strike", "strike", "strike", "strike"}, {}},
-        {"hero65", "Hero65", "Test", 65, 3,
-         {"strike", "strike", "strike", "strike", "strike"}, {}},
-        {"hero1", "Hero1", "Test", 1, 3,
-         {"strike", "strike", "strike", "strike", "strike"}, {}},
-        {"hero10", "Hero10", "Test", 10, 3,
-         {"strike", "strike", "strike", "strike", "strike"}, {}},
-        {"survivor", "Survivor", "Test", 200, 3,
-         {"strike", "strike", "strike", "strike", "strike"}, {}}
-    });
+    cat.setCharacters(
+        {{"hero80", "Hero80", "Test", 80, 3, {"strike", "strike", "strike", "strike", "strike"}, {}},
+         {"hero65", "Hero65", "Test", 65, 3, {"strike", "strike", "strike", "strike", "strike"}, {}},
+         {"hero1", "Hero1", "Test", 1, 3, {"strike", "strike", "strike", "strike", "strike"}, {}},
+         {"hero10", "Hero10", "Test", 10, 3, {"strike", "strike", "strike", "strike", "strike"}, {}},
+         {"survivor", "Survivor", "Test", 200, 3, {"strike", "strike", "strike", "strike", "strike"}, {}}});
 
     // Helper: run a battle where Player 1 (victimChar, maxHp) dies on round 1 while
     // Player 2 ("survivor") lives, verify spectator rules (T33) and post-win revive (T34).
-    auto runReviveCase = [&](const std::string& victimChar,
-                             int enemyAtk,
-                             int expectedReviveHp,
+    auto runReviveCase = [&](const std::string& victimChar, int enemyAtk, int expectedReviveHp,
                              bool checkFullSpectatorRound) {
         CoopPair pair(&cat);
         CHECK_TRUE(pair.connectAndReady(victimChar, "survivor"));
 
         net::CoopEncounter enc;
-        enc.baseHp = 3;  // ceil(3 * 1.8) = 6 HP (one Strike kills)
+        enc.baseHp = 3; // ceil(3 * 1.8) = 6 HP (one Strike kills)
         enc.name = "Executioner";
         enc.pattern = {{sts::IntentKind::Attack, enemyAtk, 1, 0, 0, {}}};
 
@@ -711,8 +703,10 @@ void testN4_DeathSpectatorReviveWipeAndLobbyReset() {
                 bool hitLiving = false;
                 bool hitDead = false;
                 for (const auto& ev : upd->events) {
-                    if (ev.kind == "damage" && ev.target == 1) hitLiving = true;
-                    if (ev.kind == "damage" && ev.target == 0) hitDead = true;
+                    if (ev.kind == "damage" && ev.target == 1)
+                        hitLiving = true;
+                    if (ev.kind == "damage" && ev.target == 0)
+                        hitDead = true;
                 }
                 CHECK_TRUE(hitLiving);
                 CHECK_FALSE(hitDead);
@@ -802,7 +796,7 @@ void testN5_InjectedClockTimeoutBoundaryAndHeartbeatReset() {
     pair.guestNotices.clear();
 
     // 1. Freeze guest (stop polling guest) and advance clock by +4999ms -> STILL connected
-    pair.nowMs = 1000 + 4999;  // 5999
+    pair.nowMs = 1000 + 4999; // 5999
     auto h1 = pair.host.poll();
     CHECK_EQ(pair.host.room().phase, net::RoomPhase::Lobby);
     CHECK_TRUE(pair.host.room().peerConnected);
@@ -821,7 +815,7 @@ void testN5_InjectedClockTimeoutBoundaryAndHeartbeatReset() {
 
     // 3. Freeze guest again and advance clock another +4999ms after heartbeat (10998ms).
     //    Because 10998 - 1000 = 9998 >= 5000, staying connected proves heartbeat reset timer!
-    pair.nowMs = 5999 + 4999;  // 10998
+    pair.nowMs = 5999 + 4999; // 10998
     auto h2 = pair.host.poll();
     CHECK_EQ(pair.host.room().phase, net::RoomPhase::Lobby);
     CHECK_TRUE(pair.host.room().peerConnected);
@@ -831,11 +825,12 @@ void testN5_InjectedClockTimeoutBoundaryAndHeartbeatReset() {
 
     // 4. Advance 1 more ms to exactly +5000ms since heartbeat (10999ms) ->
     //    triggers Timeout ONCE and moves to Offline.
-    pair.nowMs = 5999 + 5000;  // 10999
+    pair.nowMs = 5999 + 5000; // 10999
     auto h3 = pair.host.poll();
     int timeoutCount = 0;
     for (const auto& n : h3) {
-        if (n.kind == net::Notice::Timeout) ++timeoutCount;
+        if (n.kind == net::Notice::Timeout)
+            ++timeoutCount;
     }
     CHECK_EQ(timeoutCount, 1);
     CHECK_EQ(pair.host.room().phase, net::RoomPhase::Offline);
@@ -856,7 +851,8 @@ void testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation() {
     TempDirGuard temp("n6");
     ScopedCurrentPath cwdGuard(temp.path());
     CHECK_TRUE(cwdGuard.ok());
-    if (!cwdGuard.ok()) return;
+    if (!cwdGuard.ok())
+        return;
 
     const fs::path slotPath = temp.path() / "save_slot1.json";
     const fs::path relativeSlot("save_slot1.json");
@@ -909,14 +905,12 @@ void testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation() {
     // 2. Stage 1 (after co-op startBattle) + Stage 2a (after normal victory & leave)
     {
         CoopCatalog cat;
-        cat.setCharacters({
-            {"hayek", "Hayek", "Test", 80, 3,
-             {"strike", "strike", "strike", "strike", "strike"}, {}}
-        });
+        cat.setCharacters(
+            {{"hayek", "Hayek", "Test", 80, 3, {"strike", "strike", "strike", "strike", "strike"}, {}}});
         CoopPair pair(&cat);
         CHECK_TRUE(pair.connectAndReady("hayek", "hayek"));
         net::CoopEncounter quickEnc;
-        quickEnc.baseHp = 3;  // ceil(3 * 1.8) = 6 HP (1 Strike wins)
+        quickEnc.baseHp = 3; // ceil(3 * 1.8) = 6 HP (1 Strike wins)
         quickEnc.name = "Slime";
         quickEnc.pattern = {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}};
 
@@ -954,12 +948,11 @@ void testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation() {
         CHECK_EQ(pair.guest.room().phase, net::RoomPhase::Offline);
         CHECK_FALSE(pair.guest.snapshot().has_value());
 
-        CHECK_TRUE(pair.pumpUntil([&]() {
-            return pair.host.room().phase == net::RoomPhase::Offline;
-        }));
+        CHECK_TRUE(pair.pumpUntil([&]() { return pair.host.room().phase == net::RoomPhase::Offline; }));
         bool sawDisconnected = false;
         for (const auto& n : pair.hostNotices) {
-            if (n.kind == net::Notice::Disconnected) sawDisconnected = true;
+            if (n.kind == net::Notice::Disconnected)
+                sawDisconnected = true;
         }
         CHECK_TRUE(sawDisconnected);
 
@@ -986,7 +979,8 @@ void testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation() {
         const auto notices = pair.host.poll();
         bool sawTimeout = false;
         for (const auto& n : notices) {
-            if (n.kind == net::Notice::Timeout) sawTimeout = true;
+            if (n.kind == net::Notice::Timeout)
+                sawTimeout = true;
         }
         CHECK_TRUE(sawTimeout);
         pair.host.leave();
@@ -1089,10 +1083,9 @@ void testN7_NetProtocolFramingBoundaries() {
 
         // Sticky packet: 3 frames concatenated in a single send()
         sIn.clear();
-        const std::string sticky =
-            buildValidWireFrame(net::Msg::Ready, {"1"}) +
-            buildValidWireFrame(net::Msg::Ping, {}) +
-            buildValidWireFrame(net::Msg::EndTurn, {"10", "2"});
+        const std::string sticky = buildValidWireFrame(net::Msg::Ready, {"1"}) +
+                                   buildValidWireFrame(net::Msg::Ping, {}) +
+                                   buildValidWireFrame(net::Msg::EndTurn, {"10", "2"});
         CHECK_TRUE(raw.sendAll(sticky.data(), sticky.size()));
         for (int i = 0; i < 300 && sIn.size() < 3; ++i) {
             server.poll(sIn);
@@ -1127,12 +1120,14 @@ void testN7_NetProtocolFramingBoundaries() {
         }
         CHECK_TRUE(accepted);
         CHECK_TRUE(raw.sendAll(wireBytes.data(), wireBytes.size()));
-        if (closeAfterSend) raw.close();
+        if (closeAfterSend)
+            raw.close();
 
         net::Link finalState = net::Link::Connected;
         for (int i = 0; i < 500; ++i) {
             finalState = server.poll(sIn);
-            if (finalState != net::Link::Connected) break;
+            if (finalState != net::Link::Connected)
+                break;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         CHECK_EQ(finalState, net::Link::Error);
@@ -1177,14 +1172,23 @@ void testN7_NetProtocolFramingBoundaries() {
     }
 }
 
-}  // namespace
+} // namespace
 
 void registerNetCoopTests() {
-    sts_test::registerTest("N1", "LAN loopback host/join/same-char/ready/start & enemy HP ceil(x1.8)", &testN1_LoopbackSameCharStartAndEnemyHpScaling, "N");
-    sts_test::registerTest("N2", "turn authority WrongActor, Snapshot/EventList sync & 2-4 enemy IDs 2+i", &testN2_TurnAuthoritySyncAndMultiEnemyIds, "N");
-    sts_test::registerTest("N3", "T31-T32: simultaneous enemy hit on both players & independent shields", &testN3_SimultaneousEnemyHitAndIndependentShields, "N");
-    sts_test::registerTest("N4", "T33-T35/B22: death spectator, revive max(1,maxHp/2), team wipe & lobby reset", &testN4_DeathSpectatorReviveWipeAndLobbyReset, "N");
-    sts_test::registerTest("N5", "B21: injected monotonic clock 4999ms/5000ms timeout & heartbeat reset", &testN5_InjectedClockTimeoutBoundaryAndHeartbeatReset, "N");
-    sts_test::registerTest("N6", "active disconnect, leave() idempotency & single-player save slot isolation", &testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation, "N");
-    sts_test::registerTest("N7", "NetProtocol framing: normal, 1-byte fragmented, sticky & invalid/truncated frames", &testN7_NetProtocolFramingBoundaries, "N");
+    sts_test::registerTest("N1", "LAN loopback host/join/same-char/ready/start & enemy HP ceil(x1.8)",
+                           &testN1_LoopbackSameCharStartAndEnemyHpScaling, "N");
+    sts_test::registerTest("N2", "turn authority WrongActor, Snapshot/EventList sync & 2-4 enemy IDs 2+i",
+                           &testN2_TurnAuthoritySyncAndMultiEnemyIds, "N");
+    sts_test::registerTest("N3", "T31-T32: simultaneous enemy hit on both players & independent shields",
+                           &testN3_SimultaneousEnemyHitAndIndependentShields, "N");
+    sts_test::registerTest("N4",
+                           "T33-T35/B22: death spectator, revive max(1,maxHp/2), team wipe & lobby reset",
+                           &testN4_DeathSpectatorReviveWipeAndLobbyReset, "N");
+    sts_test::registerTest("N5", "B21: injected monotonic clock 4999ms/5000ms timeout & heartbeat reset",
+                           &testN5_InjectedClockTimeoutBoundaryAndHeartbeatReset, "N");
+    sts_test::registerTest("N6", "active disconnect, leave() idempotency & single-player save slot isolation",
+                           &testN6_DisconnectLeaveIdempotencyAndSaveSlotIsolation, "N");
+    sts_test::registerTest(
+        "N7", "NetProtocol framing: normal, 1-byte fragmented, sticky & invalid/truncated frames",
+        &testN7_NetProtocolFramingBoundaries, "N");
 }

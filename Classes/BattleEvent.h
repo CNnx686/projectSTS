@@ -4,9 +4,23 @@
 #include <string>
 #include <utility>
 
-enum class CoreEventKind { TurnStart, TurnEnd, CardPlayed, Damage, Block, Heal,
-    StatusApplied, StatusTick, RelicTriggered, PowerTriggered, ChainCast, Death,
-    Victory, Defeat, System };
+enum class CoreEventKind {
+    TurnStart,
+    TurnEnd,
+    CardPlayed,
+    Damage,
+    Block,
+    Heal,
+    StatusApplied,
+    StatusTick,
+    RelicTriggered,
+    PowerTriggered,
+    ChainCast,
+    Death,
+    Victory,
+    Defeat,
+    System
+};
 struct CoreBattleEvent {
     CoreEventKind kind = CoreEventKind::System;
     int turn = 0, actor = -1, target = -1, value = 0, before = -1, after = -1;
@@ -20,10 +34,12 @@ public:
         e.sequence = lastSequence_ + 1;
         events_.push_back(std::move(e));
         ++lastSequence_;
-        if (events_.size() > Capacity) events_.pop_front();
+        if (events_.size() > Capacity)
+            events_.pop_front();
     }
     const std::deque<CoreBattleEvent>& entries() const { return events_; }
     std::uint64_t lastSequence() const { return lastSequence_; }
+
 private:
     std::deque<CoreBattleEvent> events_;
     std::uint64_t lastSequence_ = 0;

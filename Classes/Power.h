@@ -23,6 +23,7 @@ public:
     explicit Metallicize(int amount) : amount_(amount) {}
     void onTurnEnd(Battle&, Combatant&) override;
     std::string describe() const override { return "金属化"; }
+
 private:
     int amount_;
 };
@@ -32,6 +33,7 @@ public:
     explicit BloodRage(int amount) : amount_(amount) {}
     void onTurnStart(Battle&, Combatant&) override;
     std::string describe() const override { return "血怒"; }
+
 private:
     int amount_;
 };
@@ -42,6 +44,7 @@ public:
     // Battle 尚未完整定义，函数体放在 Battle.h 末尾。
     void onCardPlayed(Battle&, Combatant&, const Card&) override;
     std::string describe() const override { return "千刃"; }
+
 private:
     int amount_;
 };
@@ -54,13 +57,18 @@ public:
 
 // 暂定 ID；除 metallicize 外，需与 B 的数据字典确认。
 inline bool isSupportedPower(const std::string& id, int amount) {
-    if ((id == "chain_enhance" || id == "chain_boost")) return amount == 80;
+    if ((id == "chain_enhance" || id == "chain_boost"))
+        return amount == 80;
     return amount > 0 && (id == "metallicize" || id == "blood_rage" || id == "thousand_blades");
 }
 inline std::unique_ptr<Power> makePower(const std::string& id, int amount) {
-    if (!isSupportedPower(id, amount)) return nullptr;
-    if ((id == "chain_enhance" || id == "chain_boost")) return std::make_unique<ChainEnhance>();
-    if (id == "metallicize") return std::make_unique<Metallicize>(amount);
-    if (id == "blood_rage") return std::make_unique<BloodRage>(amount);
+    if (!isSupportedPower(id, amount))
+        return nullptr;
+    if ((id == "chain_enhance" || id == "chain_boost"))
+        return std::make_unique<ChainEnhance>();
+    if (id == "metallicize")
+        return std::make_unique<Metallicize>(amount);
+    if (id == "blood_rage")
+        return std::make_unique<BloodRage>(amount);
     return std::make_unique<ThousandBlades>(amount);
 }

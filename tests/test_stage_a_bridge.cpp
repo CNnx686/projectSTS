@@ -49,9 +49,7 @@ class StageACatalog final : public sts::GameData {
 public:
     StageACatalog() : base_(sts::makeBattleGameData()), chars_(base_->characters()) {}
 
-    void setCharacters(std::vector<sts::Character> custom) {
-        chars_ = std::move(custom);
-    }
+    void setCharacters(std::vector<sts::Character> custom) { chars_ = std::move(custom); }
 
     std::vector<sts::Character> characters() const override { return chars_; }
     std::optional<sts::Card> card(const sts::CardId& id) const override { return base_->card(id); }
@@ -82,11 +80,10 @@ class TempDirGuard {
 public:
     explicit TempDirGuard(const std::string& tag) {
         static std::atomic<std::uint64_t> serial{0};
-        const auto tick = static_cast<std::uint64_t>(
-            std::chrono::steady_clock::now().time_since_epoch().count());
-        dir_ = fs::temp_directory_path() /
-               ("projectSTS_stageA_" + tag + "_" + std::to_string(tick) + "_" +
-                std::to_string(serial.fetch_add(1, std::memory_order_relaxed)));
+        const auto tick =
+            static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+        dir_ = fs::temp_directory_path() / ("projectSTS_stageA_" + tag + "_" + std::to_string(tick) + "_" +
+                                            std::to_string(serial.fetch_add(1, std::memory_order_relaxed)));
         std::error_code ec;
         fs::create_directories(dir_, ec);
     }
@@ -137,29 +134,28 @@ private:
 
 std::string readRawFile(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
-    return std::string((std::istreambuf_iterator<char>(in)),
-                       std::istreambuf_iterator<char>());
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
 bool intentsEqual(const std::optional<sts::Intent>& a, const std::optional<sts::Intent>& b) {
-    if (a.has_value() != b.has_value()) return false;
-    if (!a) return true;
-    return a->kind == b->kind && a->damage == b->damage && a->hits == b->hits &&
-           a->block == b->block && a->stacks == b->stacks && a->status == b->status;
+    if (a.has_value() != b.has_value())
+        return false;
+    if (!a)
+        return true;
+    return a->kind == b->kind && a->damage == b->damage && a->hits == b->hits && a->block == b->block &&
+           a->stacks == b->stacks && a->status == b->status;
 }
 
 bool unitsEqual(const sts::Unit& a, const sts::Unit& b) {
-    return a.id == b.id && a.hp == b.hp && a.maxHp == b.maxHp &&
-           a.block == b.block && a.persistentBlock == b.persistentBlock &&
-           a.name == b.name && a.statuses == b.statuses && intentsEqual(a.intent, b.intent);
+    return a.id == b.id && a.hp == b.hp && a.maxHp == b.maxHp && a.block == b.block &&
+           a.persistentBlock == b.persistentBlock && a.name == b.name && a.statuses == b.statuses &&
+           intentsEqual(a.intent, b.intent);
 }
 
 bool playersEqual(const net::CoopPlayer& a, const net::CoopPlayer& b) {
-    if (a.characterId != b.characterId || !unitsEqual(a.unit, b.unit) ||
-        a.isDead != b.isDead || a.energy != b.energy ||
-        a.drawCount != b.drawCount || a.discardCount != b.discardCount ||
-        a.exhaustCount != b.exhaustCount || a.relics != b.relics ||
-        a.hand.size() != b.hand.size()) {
+    if (a.characterId != b.characterId || !unitsEqual(a.unit, b.unit) || a.isDead != b.isDead ||
+        a.energy != b.energy || a.drawCount != b.drawCount || a.discardCount != b.discardCount ||
+        a.exhaustCount != b.exhaustCount || a.relics != b.relics || a.hand.size() != b.hand.size()) {
         return false;
     }
     for (std::size_t i = 0; i < a.hand.size(); ++i) {
@@ -171,11 +167,9 @@ bool playersEqual(const net::CoopPlayer& a, const net::CoopPlayer& b) {
 }
 
 bool snapshotsEqual(const net::CoopSnapshot& a, const net::CoopSnapshot& b) {
-    if (a.battleId != b.battleId || a.revision != b.revision || a.seed != b.seed ||
-        a.round != b.round || a.activeSlot != b.activeSlot || a.won != b.won ||
-        !playersEqual(a.players[0], b.players[0]) ||
-        !playersEqual(a.players[1], b.players[1]) ||
-        !unitsEqual(a.enemy, b.enemy) ||
+    if (a.battleId != b.battleId || a.revision != b.revision || a.seed != b.seed || a.round != b.round ||
+        a.activeSlot != b.activeSlot || a.won != b.won || !playersEqual(a.players[0], b.players[0]) ||
+        !playersEqual(a.players[1], b.players[1]) || !unitsEqual(a.enemy, b.enemy) ||
         a.enemies.size() != b.enemies.size()) {
         return false;
     }
@@ -188,21 +182,21 @@ bool snapshotsEqual(const net::CoopSnapshot& a, const net::CoopSnapshot& b) {
 }
 
 bool eventsEqual(const std::vector<net::CoopEvent>& a, const std::vector<net::CoopEvent>& b) {
-    if (a.size() != b.size()) return false;
+    if (a.size() != b.size())
+        return false;
     for (std::size_t i = 0; i < a.size(); ++i) {
-        if (a[i].kind != b[i].kind || a[i].source != b[i].source ||
-            a[i].target != b[i].target || a[i].amount != b[i].amount ||
-            a[i].absorbed != b[i].absorbed || a[i].detail != b[i].detail) {
+        if (a[i].kind != b[i].kind || a[i].source != b[i].source || a[i].target != b[i].target ||
+            a[i].amount != b[i].amount || a[i].absorbed != b[i].absorbed || a[i].detail != b[i].detail) {
             return false;
         }
     }
     return true;
 }
 
-std::optional<std::uint64_t> findHandCard(const std::vector<sts::HandCard>& hand,
-                                          const std::string& cardId) {
+std::optional<std::uint64_t> findHandCard(const std::vector<sts::HandCard>& hand, const std::string& cardId) {
     for (const auto& c : hand) {
-        if (c.card == cardId) return c.instance;
+        if (c.card == cardId)
+            return c.instance;
     }
     return std::nullopt;
 }
@@ -217,56 +211,63 @@ struct StageACoopPair {
     std::vector<net::CoopNotice> hostNotices;
     std::vector<net::CoopNotice> guestNotices;
 
-    explicit StageACoopPair(const sts::GameData* customCatalog = nullptr,
-                            std::uint64_t timeoutMs = 5000)
+    explicit StageACoopPair(const sts::GameData* customCatalog = nullptr, std::uint64_t timeoutMs = 5000)
         : defaultData(customCatalog ? nullptr : sts::makeBattleGameData()),
           catalog(customCatalog ? *customCatalog : *defaultData),
-          host(catalog, [this]() { return nowMs; }, timeoutMs),
+          host(
+              catalog, [this]() { return nowMs; }, timeoutMs),
           guest(catalog, [this]() { return nowMs; }, timeoutMs) {}
 
     void pumpOnce() {
-        for (auto& n : host.poll()) hostNotices.push_back(std::move(n));
-        for (auto& n : guest.poll()) guestNotices.push_back(std::move(n));
+        for (auto& n : host.poll())
+            hostNotices.push_back(std::move(n));
+        for (auto& n : guest.poll())
+            guestNotices.push_back(std::move(n));
     }
 
-    template <typename Pred>
-    bool pumpUntil(Pred&& pred, int maxMillis = 2000) {
+    template <typename Pred> bool pumpUntil(Pred&& pred, int maxMillis = 2000) {
         for (int i = 0; i < maxMillis; ++i) {
             pumpOnce();
-            if (pred()) return true;
+            if (pred())
+                return true;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         return pred();
     }
 
     bool connectAndReady(const std::string& hostChar, const std::string& guestChar) {
-        if (host.host(0).code != sts::Error::Ok) return false;
+        if (host.host(0).code != sts::Error::Ok)
+            return false;
         const std::uint16_t port = host.room().port;
-        if (port == 0) return false;
-        if (guest.join("127.0.0.1", port).code != sts::Error::Ok) return false;
+        if (port == 0)
+            return false;
+        if (guest.join("127.0.0.1", port).code != sts::Error::Ok)
+            return false;
         const bool linked = pumpUntil([&]() {
             return host.room().peerConnected && guest.room().peerConnected &&
-                   host.room().phase == net::RoomPhase::Lobby &&
-                   guest.room().phase == net::RoomPhase::Lobby;
+                   host.room().phase == net::RoomPhase::Lobby && guest.room().phase == net::RoomPhase::Lobby;
         });
-        if (!linked) return false;
+        if (!linked)
+            return false;
 
-        if (host.selectCharacter(hostChar).code != sts::Error::Ok) return false;
-        if (guest.selectCharacter(guestChar).code != sts::Error::Ok) return false;
+        if (host.selectCharacter(hostChar).code != sts::Error::Ok)
+            return false;
+        if (guest.selectCharacter(guestChar).code != sts::Error::Ok)
+            return false;
         if (!pumpUntil([&]() {
-                return host.room().characters[0] == hostChar &&
-                       host.room().characters[1] == guestChar &&
-                       guest.room().characters[0] == hostChar &&
-                       guest.room().characters[1] == guestChar;
+                return host.room().characters[0] == hostChar && host.room().characters[1] == guestChar &&
+                       guest.room().characters[0] == hostChar && guest.room().characters[1] == guestChar;
             })) {
             return false;
         }
 
-        if (host.ready(true).code != sts::Error::Ok) return false;
-        if (guest.ready(true).code != sts::Error::Ok) return false;
+        if (host.ready(true).code != sts::Error::Ok)
+            return false;
+        if (guest.ready(true).code != sts::Error::Ok)
+            return false;
         return pumpUntil([&]() {
-            return host.room().ready[0] && host.room().ready[1] &&
-                   guest.room().ready[0] && guest.room().ready[1];
+            return host.room().ready[0] && host.room().ready[1] && guest.room().ready[0] &&
+                   guest.room().ready[1];
         });
     }
 
@@ -286,11 +287,11 @@ struct StageACoopPair {
         });
     }
 
-    const net::CoopNotice* findNotice(const std::vector<net::CoopNotice>& list,
-                                      net::Notice kind,
+    const net::CoopNotice* findNotice(const std::vector<net::CoopNotice>& list, net::Notice kind,
                                       std::uint64_t rev) const {
         for (const auto& n : list) {
-            if (n.kind == kind && n.revision == rev) return &n;
+            if (n.kind == kind && n.revision == rev)
+                return &n;
         }
         return nullptr;
     }
@@ -322,9 +323,9 @@ std::string buildWireFrame(net::Msg type, const std::vector<std::string>& fields
 }
 
 void packUnitFields(std::vector<std::string>& f, const sts::Unit& u) {
-    f.insert(f.end(), {std::to_string(u.id), u.name, std::to_string(u.maxHp),
-                       std::to_string(u.hp), std::to_string(u.block),
-                       std::to_string(u.persistentBlock), std::to_string(u.statuses.size())});
+    f.insert(f.end(),
+             {std::to_string(u.id), u.name, std::to_string(u.maxHp), std::to_string(u.hp),
+              std::to_string(u.block), std::to_string(u.persistentBlock), std::to_string(u.statuses.size())});
     for (const auto& kv : u.statuses) {
         f.insert(f.end(), {kv.first, std::to_string(kv.second)});
     }
@@ -333,24 +334,21 @@ void packUnitFields(std::vector<std::string>& f, const sts::Unit& u) {
 void packEnemyFields(std::vector<std::string>& f, const sts::Unit& enemy) {
     packUnitFields(f, enemy);
     const sts::Intent intent = enemy.intent.value_or(sts::Intent{});
-    f.insert(f.end(), {std::to_string(static_cast<int>(intent.kind)),
-                       std::to_string(intent.damage), std::to_string(intent.hits),
-                       std::to_string(intent.block), std::to_string(intent.stacks),
-                       intent.status});
+    f.insert(f.end(), {std::to_string(static_cast<int>(intent.kind)), std::to_string(intent.damage),
+                       std::to_string(intent.hits), std::to_string(intent.block),
+                       std::to_string(intent.stacks), intent.status});
 }
 
 std::vector<std::string> packSnapshotFields(const net::CoopSnapshot& s) {
-    std::vector<std::string> f{
-        std::to_string(s.battleId), std::to_string(s.revision), std::to_string(s.seed),
-        std::to_string(s.round), std::to_string(s.activeSlot),
-        s.won ? (*s.won ? "1" : "0") : "-1"
-    };
+    std::vector<std::string> f{std::to_string(s.battleId),   std::to_string(s.revision),
+                               std::to_string(s.seed),       std::to_string(s.round),
+                               std::to_string(s.activeSlot), s.won ? (*s.won ? "1" : "0") : "-1"};
     for (const auto& p : s.players) {
         f.push_back(p.characterId);
         packUnitFields(f, p.unit);
-        f.insert(f.end(), {std::to_string(p.energy), std::to_string(p.drawCount),
-                           std::to_string(p.discardCount), std::to_string(p.exhaustCount),
-                           std::to_string(p.hand.size())});
+        f.insert(f.end(),
+                 {std::to_string(p.energy), std::to_string(p.drawCount), std::to_string(p.discardCount),
+                  std::to_string(p.exhaustCount), std::to_string(p.hand.size())});
         for (const auto& c : p.hand) {
             f.insert(f.end(), {std::to_string(c.instance), c.card});
         }
@@ -367,10 +365,7 @@ std::vector<std::string> packSnapshotFields(const net::CoopSnapshot& s) {
     return f;
 }
 
-net::CoopSnapshot makeWireSnapshot(std::uint64_t battleId,
-                                   std::uint64_t revision,
-                                   int p0Hp,
-                                   int enemyHp) {
+net::CoopSnapshot makeWireSnapshot(std::uint64_t battleId, std::uint64_t revision, int p0Hp, int enemyHp) {
     net::CoopSnapshot s;
     s.battleId = battleId;
     s.revision = revision;
@@ -387,8 +382,7 @@ net::CoopSnapshot makeWireSnapshot(std::uint64_t battleId,
     s.players[1].unit = {1, 80, 80, 0, 0, "Hayek", {}, std::nullopt};
     s.players[1].energy = 3;
 
-    sts::Unit enemy{2, enemyHp, 40, 0, 0, "Slime", {},
-                    sts::Intent{sts::IntentKind::Attack, 6, 1, 0, 0, {}}};
+    sts::Unit enemy{2, enemyHp, 40, 0, 0, "Slime", {}, sts::Intent{sts::IntentKind::Attack, 6, 1, 0, 0, {}}};
     s.enemy = enemy;
     s.enemies = {enemy};
     return s;
@@ -405,7 +399,8 @@ public:
     ~RawLoopbackServer() {
         closeClient();
         closeListener();
-        if (wsaOk_) WSACleanup();
+        if (wsaOk_)
+            WSACleanup();
     }
 
     RawLoopbackServer(const RawLoopbackServer&) = delete;
@@ -414,9 +409,11 @@ public:
     bool listenLoopback() {
         closeClient();
         closeListener();
-        if (!wsaOk_) return false;
+        if (!wsaOk_)
+            return false;
         listenSock_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        if (listenSock_ == INVALID_SOCKET) return false;
+        if (listenSock_ == INVALID_SOCKET)
+            return false;
         u_long nb = 1;
         if (ioctlsocket(listenSock_, FIONBIO, &nb) != 0) {
             closeListener();
@@ -446,13 +443,15 @@ public:
     std::uint16_t port() const { return port_; }
 
     bool acceptNonBlocking() {
-        if (clientSock_ != INVALID_SOCKET) return true;
-        if (listenSock_ == INVALID_SOCKET) return false;
+        if (clientSock_ != INVALID_SOCKET)
+            return true;
+        if (listenSock_ == INVALID_SOCKET)
+            return false;
         SOCKET s = ::accept(listenSock_, nullptr, nullptr);
-        if (s == INVALID_SOCKET) return false;
+        if (s == INVALID_SOCKET)
+            return false;
         BOOL nodelay = TRUE;
-        setsockopt(s, IPPROTO_TCP, TCP_NODELAY,
-                   reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
+        setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
         u_long nb = 1;
         ioctlsocket(s, FIONBIO, &nb);
         clientSock_ = s;
@@ -460,11 +459,11 @@ public:
     }
 
     bool sendAll(const std::string& bytes) {
-        if (clientSock_ == INVALID_SOCKET) return false;
+        if (clientSock_ == INVALID_SOCKET)
+            return false;
         std::size_t sent = 0;
         for (int tries = 0; sent < bytes.size() && tries < 200; ++tries) {
-            const int n = ::send(clientSock_, bytes.data() + sent,
-                                 static_cast<int>(bytes.size() - sent), 0);
+            const int n = ::send(clientSock_, bytes.data() + sent, static_cast<int>(bytes.size() - sent), 0);
             if (n > 0) {
                 sent += static_cast<std::size_t>(n);
             } else if (n == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK) {
@@ -477,9 +476,11 @@ public:
     }
 
     void drainIncoming() {
-        if (clientSock_ == INVALID_SOCKET) return;
+        if (clientSock_ == INVALID_SOCKET)
+            return;
         char buf[1024];
-        while (::recv(clientSock_, buf, sizeof(buf), 0) > 0) {}
+        while (::recv(clientSock_, buf, sizeof(buf), 0) > 0) {
+        }
     }
 
     void closeClient() {
@@ -513,7 +514,8 @@ public:
 
     ~RawLoopbackClient() {
         close();
-        if (wsaOk_) WSACleanup();
+        if (wsaOk_)
+            WSACleanup();
     }
 
     RawLoopbackClient(const RawLoopbackClient&) = delete;
@@ -521,12 +523,13 @@ public:
 
     bool connectLoopback(std::uint16_t port) {
         close();
-        if (!wsaOk_) return false;
+        if (!wsaOk_)
+            return false;
         sock_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        if (sock_ == INVALID_SOCKET) return false;
+        if (sock_ == INVALID_SOCKET)
+            return false;
         BOOL nodelay = TRUE;
-        setsockopt(sock_, IPPROTO_TCP, TCP_NODELAY,
-                   reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
+        setsockopt(sock_, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
         addr.sin_port = htons(port);
@@ -544,9 +547,9 @@ public:
     bool sendAll(const std::string& bytes) {
         std::size_t sent = 0;
         while (sent < bytes.size()) {
-            const int n = ::send(sock_, bytes.data() + sent,
-                                 static_cast<int>(bytes.size() - sent), 0);
-            if (n <= 0) return false;
+            const int n = ::send(sock_, bytes.data() + sent, static_cast<int>(bytes.size() - sent), 0);
+            if (n <= 0)
+                return false;
             sent += static_cast<std::size_t>(n);
         }
         return true;
@@ -571,20 +574,20 @@ void testA1_CorrosionAndPositiveBlockLoss() {
     // Part 1: Real TCP CoopSession loopback with corrosion=6 & strength=-2 enemies
     {
         StageACatalog cat;
-        sts::Character p0{"hayek", "Hayek", "Test", 80, 3,
-                          {"defend", "defend", "defend", "defend", "defend"}, {}};
-        sts::Character p1{"lainly", "Lainly", "Test", 65, 3,
-                          {"iron_wall", "iron_wall", "iron_wall", "iron_wall", "iron_wall"}, {}};
+        sts::Character p0{"hayek", "Hayek", "Test", 80, 3, {"defend", "defend", "defend", "defend", "defend"},
+                          {}};
+        sts::Character p1{"lainly", "Lainly",
+                          "Test",   65,
+                          3,        {"iron_wall", "iron_wall", "iron_wall", "iron_wall", "iron_wall"},
+                          {}};
         cat.setCharacters({p0, p1});
 
         StageACoopPair pair(&cat);
         CHECK_TRUE(pair.connectAndReady("hayek", "lainly"));
 
         net::CoopEncounter enc;
-        enc.enemies = {
-            {20, "Corroder", {{sts::IntentKind::Debuff, 0, 0, 0, 6, "corrosion"}}},
-            {20, "Curser", {{sts::IntentKind::Debuff, 0, 0, 0, -2, "strength"}}}
-        };
+        enc.enemies = {{20, "Corroder", {{sts::IntentKind::Debuff, 0, 0, 0, 6, "corrosion"}}},
+                       {20, "Curser", {{sts::IntentKind::Debuff, 0, 0, 0, -2, "strength"}}}};
 
         CHECK_EQ(pair.host.startBattle(1001u, enc).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncSnapshots());
@@ -610,7 +613,8 @@ void testA1_CorrosionAndPositiveBlockLoss() {
         // P0 plays Defend (+5 temp block), ends turn
         const auto p0Def = findHandCard(snap1.players[0].hand, "defend");
         CHECK_TRUE(p0Def.has_value());
-        if (!p0Def) return;
+        if (!p0Def)
+            return;
         CHECK_EQ(pair.host.playCard(snap1.battleId, 1u, *p0Def, 0).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncRevision(2u));
         CHECK_EQ(pair.host.snapshot()->players[0].unit.block, 5);
@@ -620,7 +624,8 @@ void testA1_CorrosionAndPositiveBlockLoss() {
         // P1 plays Iron Wall (+12 temp block; Lainly may chain -> >=12), ends turn
         const auto p1Wall = findHandCard(pair.guest.snapshot()->players[1].hand, "iron_wall");
         CHECK_TRUE(p1Wall.has_value());
-        if (!p1Wall) return;
+        if (!p1Wall)
+            return;
         CHECK_EQ(pair.guest.playCard(snap1.battleId, 3u, *p1Wall, 1).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncRevision(4u));
         const int p1BlockBefore = pair.host.snapshot()->players[1].unit.block;
@@ -666,12 +671,12 @@ void testA1_CorrosionAndPositiveBlockLoss() {
                 if (e.kind == "block_loss" && e.source == 2 && e.target == 1 && e.amount == 6) {
                     sawP1BlockLoss = true;
                 }
-                if (e.kind == "debuff" && e.source == 3 && e.target == 0 &&
-                    e.detail == "strength" && e.amount == -2) {
+                if (e.kind == "debuff" && e.source == 3 && e.target == 0 && e.detail == "strength" &&
+                    e.amount == -2) {
                     sawP0StrDebuff = true;
                 }
-                if (e.kind == "debuff" && e.source == 3 && e.target == 1 &&
-                    e.detail == "strength" && e.amount == -2) {
+                if (e.kind == "debuff" && e.source == 3 && e.target == 1 && e.detail == "strength" &&
+                    e.amount == -2) {
                     sawP1StrDebuff = true;
                 }
             }
@@ -686,7 +691,11 @@ void testA1_CorrosionAndPositiveBlockLoss() {
     // only reduces temporary block, leaving persistent block and HP untouched.
     {
         ::Battle b(7u);
-        ::Card guard{"defend", "Defend", 1, ::CardType::Skill, ::TargetType::Self,
+        ::Card guard{"defend",
+                     "Defend",
+                     1,
+                     ::CardType::Skill,
+                     ::TargetType::Self,
                      {{::EffectKind::Block, 4, 1, ::StatusType::Strength, {}, 0}}};
         CHECK_TRUE(b.addPlayer(80, {guard}));
         ::CoreEnemyIntent corrosion;
@@ -717,10 +726,11 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
     // partial absorption, breakthrough, multi-hit, and poison bypassing shields.
     {
         StageACatalog cat;
-        sts::Character attacker{"hayek", "Hayek", "Test", 80, 3,
-                                {"strike", "heavy_slash", "double_hit", "corrode", "defend"}, {}};
-        sts::Character partner{"hayek2", "Partner", "Test", 80, 3,
-                               {"defend", "defend", "defend", "defend", "defend"}, {}};
+        sts::Character attacker{
+            "hayek", "Hayek", "Test", 80, 3, {"strike", "heavy_slash", "double_hit", "corrode", "defend"},
+            {}};
+        sts::Character partner{
+            "hayek2", "Partner", "Test", 80, 3, {"defend", "defend", "defend", "defend", "defend"}, {}};
         cat.setCharacters({attacker, partner});
 
         StageACoopPair pair(&cat);
@@ -729,18 +739,16 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
         // Enemy 0 (id=2): Turn1 Burrow(+4 persistent) -> Turn2 Defend(+5 temp) -> Turn3 Stunned
         // Enemy 1 (id=3): Turn1 Stunned -> Turn2 Defend(+5 temp) -> Turn3 Stunned
         net::CoopEncounter enc;
-        enc.enemies = {
-            {30, "Burrower", {
-                {sts::IntentKind::Burrow, 0, 0, 4, 0, {}},
-                {sts::IntentKind::Defend, 0, 0, 5, 0, {}},
-                {sts::IntentKind::Stunned, 0, 0, 0, 0, {}}
-            }},
-            {30, "Defender", {
-                {sts::IntentKind::Stunned, 0, 0, 0, 0, {}},
-                {sts::IntentKind::Defend, 0, 0, 5, 0, {}},
-                {sts::IntentKind::Stunned, 0, 0, 0, 0, {}}
-            }}
-        };
+        enc.enemies = {{30,
+                        "Burrower",
+                        {{sts::IntentKind::Burrow, 0, 0, 4, 0, {}},
+                         {sts::IntentKind::Defend, 0, 0, 5, 0, {}},
+                         {sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}},
+                       {30,
+                        "Defender",
+                        {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}},
+                         {sts::IntentKind::Defend, 0, 0, 5, 0, {}},
+                         {sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}}};
 
         CHECK_EQ(pair.host.startBattle(2002u, enc).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncSnapshots());
@@ -772,7 +780,8 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
         // Expected: 5 temp + 1 persistent absorbed = 6 absorbed, 0 HP lost -> block=0, persistent=3
         const auto strikeId = findHandCard(pair.host.snapshot()->players[0].hand, "strike");
         CHECK_TRUE(strikeId.has_value());
-        if (!strikeId) return;
+        if (!strikeId)
+            return;
         CHECK_EQ(pair.host.playCard(bid, 5u, *strikeId, 2).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncRevision(6u));
         {
@@ -791,7 +800,8 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
                 int dmgCount = 0;
                 int dmgSum = 0;
                 for (const auto& e : upd->events) {
-                    if (e.kind == "block_loss" && e.target == 2) blockLossSum += e.amount;
+                    if (e.kind == "block_loss" && e.target == 2)
+                        blockLossSum += e.amount;
                     if (e.kind == "damage" && e.target == 2) {
                         ++dmgCount;
                         dmgSum += e.amount;
@@ -803,8 +813,7 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
                 CHECK_EQ(dmgSum, e0MaxHp - snap.enemies[0].hp);
                 // Applying block_loss only (NOT subtracting damage.absorbed again) matches snapshot:
                 CHECK_EQ(blockLossSum, 6);
-                CHECK_EQ(5 + 4 - blockLossSum,
-                         snap.enemies[0].block + snap.enemies[0].persistentBlock);
+                CHECK_EQ(5 + 4 - blockLossSum, snap.enemies[0].block + snap.enemies[0].persistentBlock);
             }
         }
 
@@ -812,7 +821,8 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
         // Expected: 3 absorbed, 9 HP lost -> persistent=0, hp = e0MaxHp - 9
         const auto heavyId = findHandCard(pair.host.snapshot()->players[0].hand, "heavy_slash");
         CHECK_TRUE(heavyId.has_value());
-        if (!heavyId) return;
+        if (!heavyId)
+            return;
         CHECK_EQ(pair.host.playCard(bid, 6u, *heavyId, 2).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncRevision(7u));
         {
@@ -860,10 +870,10 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
     // Part 2: Multi-hit (double_hit 4x2 against 5 block) + Poison (corrode 4) bypassing Burrow shield
     {
         StageACatalog cat;
-        sts::Character p0{"hayek", "Hayek", "Test", 80, 3,
-                          {"double_hit", "corrode", "defend", "defend", "defend"}, {}};
-        sts::Character p1{"hayek2", "Partner", "Test", 80, 3,
-                          {"defend", "defend", "defend", "defend", "defend"}, {}};
+        sts::Character p0{
+            "hayek", "Hayek", "Test", 80, 3, {"double_hit", "corrode", "defend", "defend", "defend"}, {}};
+        sts::Character p1{
+            "hayek2", "Partner", "Test", 80, 3, {"defend", "defend", "defend", "defend", "defend"}, {}};
         cat.setCharacters({p0, p1});
 
         StageACoopPair pair(&cat);
@@ -871,15 +881,12 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
 
         net::CoopEncounter enc;
         enc.enemies = {
-            {30, "Shielder", {
-                {sts::IntentKind::Defend, 0, 0, 5, 0, {}},
-                {sts::IntentKind::Stunned, 0, 0, 0, 0, {}}
-            }},
-            {30, "Burrower", {
-                {sts::IntentKind::Burrow, 0, 0, 8, 0, {}},
-                {sts::IntentKind::Stunned, 0, 0, 0, 0, {}}
-            }}
-        };
+            {30,
+             "Shielder",
+             {{sts::IntentKind::Defend, 0, 0, 5, 0, {}}, {sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}},
+            {30,
+             "Burrower",
+             {{sts::IntentKind::Burrow, 0, 0, 8, 0, {}}, {sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}}};
 
         CHECK_EQ(pair.host.startBattle(2003u, enc).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncSnapshots());
@@ -899,7 +906,8 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
         // Hit 2: absorbed=1, amount=3 (block 1->0, hp -3)
         const auto dblId = findHandCard(pair.host.snapshot()->players[0].hand, "double_hit");
         CHECK_TRUE(dblId.has_value());
-        if (!dblId) return;
+        if (!dblId)
+            return;
         CHECK_EQ(pair.host.playCard(bid, 3u, *dblId, 2).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncRevision(4u));
         {
@@ -915,7 +923,8 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
                 std::vector<int> blockLosses;
                 std::vector<std::string> targetKinds;
                 for (const auto& e : upd->events) {
-                    if (e.target != 2) continue;
+                    if (e.target != 2)
+                        continue;
                     if (e.kind == "block_loss") {
                         blockLosses.push_back(e.amount);
                         targetKinds.push_back(e.kind);
@@ -949,7 +958,8 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
         // Turn 2: P0 plays corrode (+4 poison) on E1 (holding 8 persistent block)
         const auto corrodeId = findHandCard(pair.host.snapshot()->players[0].hand, "corrode");
         CHECK_TRUE(corrodeId.has_value());
-        if (!corrodeId) return;
+        if (!corrodeId)
+            return;
         CHECK_EQ(pair.host.playCard(bid, 4u, *corrodeId, 3).code, sts::Error::Ok);
         CHECK_TRUE(pair.syncRevision(5u));
         CHECK_EQ(pair.host.endTurn(bid, 5u).code, sts::Error::Ok);
@@ -1011,10 +1021,10 @@ void testA2_AbsorbedDamageMultiHitPoisonAndCursor() {
 // ===========================================================================
 void testA3_VictoryReviveAndUnknownIntent() {
     StageACatalog cat;
-    sts::Character fragile{"small", "Fragile", "Test", 5, 3,
-                           {"defend", "defend", "defend", "defend", "defend"}, {}};
-    sts::Character slayer{"hayek", "Slayer", "Test", 80, 3,
-                          {"heavy_slash", "strike", "strike", "strike", "strike"}, {}};
+    sts::Character fragile{
+        "small", "Fragile", "Test", 5, 3, {"defend", "defend", "defend", "defend", "defend"}, {}};
+    sts::Character slayer{
+        "hayek", "Slayer", "Test", 80, 3, {"heavy_slash", "strike", "strike", "strike", "strike"}, {}};
     cat.setCharacters({fragile, slayer});
 
     StageACoopPair pair(&cat);
@@ -1022,10 +1032,8 @@ void testA3_VictoryReviveAndUnknownIntent() {
 
     // Two enemies: baseHp=3 -> ceil(3*1.8)=6 HP each; E0 attacks for 8 (kills P0 maxHp=5)
     net::CoopEncounter enc;
-    enc.enemies = {
-        {3, "KillerA", {{sts::IntentKind::Attack, 8, 1, 0, 0, {}}}},
-        {3, "KillerB", {{sts::IntentKind::Attack, 4, 1, 0, 0, {}}}}
-    };
+    enc.enemies = {{3, "KillerA", {{sts::IntentKind::Attack, 8, 1, 0, 0, {}}}},
+                   {3, "KillerB", {{sts::IntentKind::Attack, 4, 1, 0, 0, {}}}}};
 
     CHECK_EQ(pair.host.startBattle(3001u, enc).code, sts::Error::Ok);
     CHECK_TRUE(pair.syncSnapshots());
@@ -1050,7 +1058,8 @@ void testA3_VictoryReviveAndUnknownIntent() {
     // P1 kills Enemy 0 (id=2, 6 HP) first; Enemy 1 (id=3) still alive
     const auto strike1 = findHandCard(pair.guest.snapshot()->players[1].hand, "strike");
     CHECK_TRUE(strike1.has_value());
-    if (!strike1) return;
+    if (!strike1)
+        return;
     CHECK_EQ(pair.guest.playCard(bid, 3u, *strike1, 2).code, sts::Error::Ok);
     CHECK_TRUE(pair.syncRevision(4u));
 
@@ -1071,7 +1080,8 @@ void testA3_VictoryReviveAndUnknownIntent() {
     // P1 kills final Enemy 1 (id=3, 6 HP) -> Victory!
     const auto strike2 = findHandCard(snap4.players[1].hand, "strike");
     CHECK_TRUE(strike2.has_value());
-    if (!strike2) return;
+    if (!strike2)
+        return;
     CHECK_EQ(pair.guest.playCard(bid, 4u, *strike2, 3).code, sts::Error::Ok);
     CHECK_TRUE(pair.pumpUntil([&]() {
         return pair.host.snapshot().has_value() && pair.guest.snapshot().has_value() &&
@@ -1119,8 +1129,8 @@ void testA3_VictoryReviveAndUnknownIntent() {
     // Edge case: maxHp=1 dead player revives to max(1, 1/2) == 1 (never 0)
     {
         StageACatalog minCat;
-        sts::Character oneHp{"tiny", "Tiny", "Test", 1, 3,
-                             {"defend", "defend", "defend", "defend", "defend"}, {}};
+        sts::Character oneHp{"tiny", "Tiny", "Test", 1, 3, {"defend", "defend", "defend", "defend", "defend"},
+                             {}};
         minCat.setCharacters({oneHp, slayer});
         StageACoopPair p(&minCat);
         CHECK_TRUE(p.connectAndReady("tiny", "hayek"));
@@ -1177,7 +1187,8 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         CHECK_TRUE(accepted);
-        if (!accepted) return;
+        if (!accepted)
+            return;
 
         // Let guest send Hello, then send Room
         for (int i = 0; i < 30; ++i) {
@@ -1200,18 +1211,16 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
         // (a) Send StartBattle (rev=1, p0 hp=80) + LEGACY EventList (NO gap field!)
         const std::uint64_t bid = 7777u;
         const auto snap1 = makeWireSnapshot(bid, 1u, 80, 40);
-        const std::string legacyStart =
-            buildWireFrame(net::Msg::StartBattle, packSnapshotFields(snap1)) +
-            buildWireFrame(net::Msg::EventList, {
-                std::to_string(bid), "1", "1",
-                "turn", "0", "0", "0", "0", ""
-            });
+        const std::string legacyStart = buildWireFrame(net::Msg::StartBattle, packSnapshotFields(snap1)) +
+                                        buildWireFrame(net::Msg::EventList, {std::to_string(bid), "1", "1",
+                                                                             "turn", "0", "0", "0", "0", ""});
         CHECK_TRUE(srv.sendAll(legacyStart));
 
         std::vector<net::CoopNotice> startNotices;
         for (int i = 0; i < 500 && startNotices.empty(); ++i) {
             startNotices = guest.poll();
-            if (startNotices.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            if (startNotices.empty())
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         CHECK_EQ(startNotices.size(), 1);
         if (startNotices.size() == 1) {
@@ -1238,10 +1247,8 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
             buildWireFrame(net::Msg::Snapshot, packSnapshotFields(snap5)) +
             buildWireFrame(net::Msg::EventList, {std::to_string(bid), "5", "0", "1"}) +
             buildWireFrame(net::Msg::Snapshot, packSnapshotFields(snap6)) +
-            buildWireFrame(net::Msg::EventList, {
-                std::to_string(bid), "6", "1",
-                "damage", "2", "0", "6", "0", ""
-            });
+            buildWireFrame(net::Msg::EventList,
+                           {std::to_string(bid), "6", "1", "damage", "2", "0", "6", "0", ""});
         CHECK_TRUE(srv.sendAll(stickyBatches));
         // Brief pause so loopback kernel delivers the single write completely before ONE poll()
         std::this_thread::sleep_for(std::chrono::milliseconds(30));
@@ -1290,15 +1297,14 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
         const auto snap7 = makeWireSnapshot(bid, 7u, 64, 28);
         const std::string explicitZero =
             buildWireFrame(net::Msg::Snapshot, packSnapshotFields(snap7)) +
-            buildWireFrame(net::Msg::EventList, {
-                std::to_string(bid), "7", "1",
-                "damage", "0", "2", "6", "0", "", "0"
-            });
+            buildWireFrame(net::Msg::EventList,
+                           {std::to_string(bid), "7", "1", "damage", "0", "2", "6", "0", "", "0"});
         CHECK_TRUE(srv.sendAll(explicitZero));
         std::vector<net::CoopNotice> rev7Notices;
         for (int i = 0; i < 500 && rev7Notices.empty(); ++i) {
             rev7Notices = guest.poll();
-            if (rev7Notices.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            if (rev7Notices.empty())
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         CHECK_EQ(rev7Notices.size(), 1);
         if (rev7Notices.size() == 1) {
@@ -1320,15 +1326,17 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
         // Use lainly for both slots so 60% skill chain-casting on iron_wall reliably
         // builds enough shield to push 4 enemies x 16 hits x 2 players over 200 events
         // in one enemy-turn action on both libstdc++ (GCC) and MSVC STL.
-        sts::Character chainTank{"lainly", "LainlyTank", "Test", 500, 3,
+        sts::Character chainTank{"lainly",
+                                 "LainlyTank",
+                                 "Test",
+                                 500,
+                                 3,
                                  {"iron_wall", "iron_wall", "iron_wall", "iron_wall", "iron_wall"},
                                  {"star_poker"}};
         cat.setCharacters({chainTank});
 
         net::CoopEncounter swarm;
-        swarm.enemies.assign(4, net::CoopEnemy{
-            20, "Swarm", {{sts::IntentKind::Attack, 1, 16, 0, 0, {}}}
-        });
+        swarm.enemies.assign(4, net::CoopEnemy{20, "Swarm", {{sts::IntentKind::Attack, 1, 16, 0, 0, {}}}});
 
         bool observedRealOverflow = false;
         for (std::uint32_t seed = 0u; seed < 64u && !observedRealOverflow; ++seed) {
@@ -1341,14 +1349,16 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
             const auto* hStart = pair.findNotice(pair.hostNotices, net::Notice::Started, 1u);
             const auto* gStart = pair.findNotice(pair.guestNotices, net::Notice::Started, 1u);
             CHECK_TRUE(hStart != nullptr && gStart != nullptr);
-            if (!hStart || !gStart) return;
+            if (!hStart || !gStart)
+                return;
             CHECK_FALSE(hStart->gap);
             CHECK_FALSE(gStart->gap);
 
             std::uint64_t rev = 1u;
             while (pair.host.snapshot()->players[0].energy >= 2) {
                 const auto cardId = findHandCard(pair.host.snapshot()->players[0].hand, "iron_wall");
-                if (!cardId) break;
+                if (!cardId)
+                    break;
                 CHECK_EQ(pair.host.playCard(bid, rev, *cardId, 0).code, sts::Error::Ok);
                 ++rev;
                 CHECK_TRUE(pair.syncRevision(rev));
@@ -1359,7 +1369,8 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
 
             while (pair.guest.snapshot()->players[1].energy >= 2) {
                 const auto cardId = findHandCard(pair.guest.snapshot()->players[1].hand, "iron_wall");
-                if (!cardId) break;
+                if (!cardId)
+                    break;
                 CHECK_EQ(pair.guest.playCard(bid, rev, *cardId, 1).code, sts::Error::Ok);
                 ++rev;
                 CHECK_TRUE(pair.syncRevision(rev));
@@ -1371,8 +1382,10 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
             const auto* hOv = pair.findNotice(pair.hostNotices, net::Notice::Updated, rev);
             const auto* gOv = pair.findNotice(pair.guestNotices, net::Notice::Updated, rev);
             CHECK_TRUE(hOv != nullptr && gOv != nullptr);
-            if (!hOv || !gOv) return;
-            if (!gOv->gap) continue;
+            if (!hOv || !gOv)
+                return;
+            if (!gOv->gap)
+                continue;
 
             observedRealOverflow = true;
             // Both host & guest must observe genuine gap==true with full non-empty 200-event window
@@ -1392,9 +1405,12 @@ void testA4_EventListGapCompatAndSinglePollOrdering() {
             int blockLossEvents = 0;
             bool sawRound2Turn = false;
             for (const auto& e : gOv->events) {
-                if (e.kind == "damage" && (e.target == 0 || e.target == 1)) ++damageEvents;
-                if (e.kind == "block_loss" && (e.target == 0 || e.target == 1)) ++blockLossEvents;
-                if (e.kind == "turn" && e.source == 0) sawRound2Turn = true;
+                if (e.kind == "damage" && (e.target == 0 || e.target == 1))
+                    ++damageEvents;
+                if (e.kind == "block_loss" && (e.target == 0 || e.target == 1))
+                    ++blockLossEvents;
+                if (e.kind == "turn" && e.source == 0)
+                    sawRound2Turn = true;
             }
             CHECK_TRUE(damageEvents > 0);
             CHECK_TRUE(blockLossEvents > 0);
@@ -1473,7 +1489,8 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
     TempDirGuard tmp("a5_save");
     ScopedCurrentPath cwdGuard(tmp.path());
     CHECK_TRUE(cwdGuard.ok());
-    if (!cwdGuard.ok()) return;
+    if (!cwdGuard.ok())
+        return;
 
     // 1. Seed a real single-player save_slot1.json using makeBattleGameData + RunState
     //    (checkpoint requires currentNode != 0 and Phase::MapSelect)
@@ -1488,7 +1505,8 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
         // Advance past start node 0 to obtain a valid MapSelect checkpoint
         const auto firstNodes = run.reachableNodes();
         CHECK_FALSE(firstNodes.empty());
-        if (firstNodes.empty()) return;
+        if (firstNodes.empty())
+            return;
         int chosenNode = firstNodes.front();
         for (int nid : firstNodes) {
             const auto k = run.map()[static_cast<std::size_t>(nid)].kind;
@@ -1505,7 +1523,8 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
         } else if (run.phase() == sts::Phase::Battle) {
             const auto bIn = run.battleInput();
             CHECK_TRUE(bIn.has_value());
-            if (!bIn) return;
+            if (!bIn)
+                return;
             CHECK_EQ(run.finishBattle({bIn->battleId, true, 75}).code, sts::Error::Ok);
             CHECK_EQ(run.skipReward(run.currentOffer()->id).code, sts::Error::Ok);
         }
@@ -1514,7 +1533,8 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
         savedDeckSize = run.deck().size();
         const auto cp = run.checkpoint();
         CHECK_TRUE(cp.has_value());
-        if (!cp) return;
+        if (!cp)
+            return;
         sts::SaveManager sm(slotRel);
         CHECK_EQ(sm.save(*cp), sts::SaveStatus::Ok);
     }
@@ -1537,9 +1557,7 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
 
         // Client leaves abruptly mid-battle
         pair.guest.leave();
-        CHECK_TRUE(pair.pumpUntil([&]() {
-            return pair.host.room().phase == net::RoomPhase::Offline;
-        }));
+        CHECK_TRUE(pair.pumpUntil([&]() { return pair.host.room().phase == net::RoomPhase::Offline; }));
 
         // Host must retain last published snapshot for display, emit Disconnected, NO Ended
         CHECK_TRUE(pair.host.snapshot().has_value());
@@ -1549,8 +1567,10 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
         bool sawHostDisc = false;
         bool sawHostEnded = false;
         for (const auto& n : pair.hostNotices) {
-            if (n.kind == net::Notice::Disconnected) sawHostDisc = true;
-            if (n.kind == net::Notice::Ended) sawHostEnded = true;
+            if (n.kind == net::Notice::Disconnected)
+                sawHostDisc = true;
+            if (n.kind == net::Notice::Ended)
+                sawHostEnded = true;
         }
         CHECK_TRUE(sawHostDisc);
         CHECK_FALSE(sawHostEnded);
@@ -1617,8 +1637,10 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
         bool sawTimeout = false;
         bool sawEnded = false;
         for (const auto& n : timeoutNotices) {
-            if (n.kind == net::Notice::Timeout) sawTimeout = true;
-            if (n.kind == net::Notice::Ended) sawEnded = true;
+            if (n.kind == net::Notice::Timeout)
+                sawTimeout = true;
+            if (n.kind == net::Notice::Ended)
+                sawEnded = true;
         }
         CHECK_TRUE(sawTimeout);
         CHECK_FALSE(sawEnded);
@@ -1676,12 +1698,11 @@ void testA5_AbandonKeepSnapshotAndSaveSlotIsolation() {
         pair.host.leave();
         CHECK_EQ(pair.host.room().phase, net::RoomPhase::Offline);
         CHECK_FALSE(pair.host.snapshot().has_value());
-        CHECK_TRUE(pair.pumpUntil([&]() {
-            return pair.guest.room().phase == net::RoomPhase::Offline;
-        }));
+        CHECK_TRUE(pair.pumpUntil([&]() { return pair.guest.room().phase == net::RoomPhase::Offline; }));
         bool guestEnded = false;
         for (const auto& n : pair.guestNotices) {
-            if (n.kind == net::Notice::Ended) guestEnded = true;
+            if (n.kind == net::Notice::Ended)
+                guestEnded = true;
         }
         CHECK_FALSE(guestEnded);
 
@@ -1737,12 +1758,12 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
             std::string longCardName = std::string(270, 'N');
             std::vector<sts::Character> characters() const override {
                 const std::string cid = useBadLongId ? badLongId : std::string("long_skill");
-                sts::Character c{"lainly", "Lainly", "Test", 65, 3,
-                                 {cid, cid, cid, cid, cid}, {}};
+                sts::Character c{"lainly", "Lainly", "Test", 65, 3, {cid, cid, cid, cid, cid}, {}};
                 return {c};
             }
             std::optional<::Card> coreCard(const sts::CardId& id) const override {
-                if (id != "long_skill" && id != badLongId) return std::nullopt;
+                if (id != "long_skill" && id != badLongId)
+                    return std::nullopt;
                 ::Card c;
                 c.id = id;
                 c.name = longCardName;
@@ -1753,12 +1774,13 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
                 return c;
             }
             std::optional<sts::Card> card(const sts::CardId& id) const override {
-                if (id != "long_skill" && id != badLongId) return std::nullopt;
+                if (id != "long_skill" && id != badLongId)
+                    return std::nullopt;
                 return sts::Card{id, longCardName, "Block 3", 0, sts::Type::Skill, sts::Target::Self};
             }
             sts::Pools rewardPools(const std::string&) const override { return {}; }
-            std::optional<std::vector<sts::CoreEncounterEnemy>> encounter(
-                const sts::BattleInput&) const override {
+            std::optional<std::vector<sts::CoreEncounterEnemy>>
+            encounter(const sts::BattleInput&) const override {
                 ::CoreEnemyIntent atk;
                 atk.kind = ::CoreIntentKind::Attack;
                 atk.damage = 5;
@@ -1793,7 +1815,8 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
             CHECK_EQ(bridge.start(in).code, sts::Error::Ok);
             const auto snapOpt = bridge.snapshot();
             CHECK_TRUE(snapOpt.has_value());
-            if (!snapOpt || snapOpt->players[0].hand.empty()) continue;
+            if (!snapOpt || snapOpt->players[0].hand.empty())
+                continue;
             const auto cursor0 = bridge.eventsAfter(in.battleId, 0u).core.nextCursor;
             CHECK_EQ(bridge.playCard(0, in.battleId, 1u, snapOpt->players[0].hand[0].instance, 0).code,
                      sts::Error::Ok);
@@ -1837,9 +1860,11 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
             bool hostClosed = false;
             for (int i = 0; i < 500; ++i) {
                 for (const auto& n : host.poll()) {
-                    if (n.kind == net::Notice::Disconnected) hostClosed = true;
+                    if (n.kind == net::Notice::Disconnected)
+                        hostClosed = true;
                 }
-                if (hostClosed) break;
+                if (hostClosed)
+                    break;
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
             CHECK_TRUE(hostClosed);
@@ -1873,9 +1898,11 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
             bool hostClosed = false;
             for (int i = 0; i < 500; ++i) {
                 for (const auto& n : host.poll()) {
-                    if (n.kind == net::Notice::Disconnected) hostClosed = true;
+                    if (n.kind == net::Notice::Disconnected)
+                        hostClosed = true;
                 }
-                if (hostClosed) break;
+                if (hostClosed)
+                    break;
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
             CHECK_TRUE(hostClosed);
@@ -1891,11 +1918,15 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
             bool accepted = false;
             for (int i = 0; i < 500; ++i) {
                 guest.poll();
-                if (srv.acceptNonBlocking()) { accepted = true; break; }
+                if (srv.acceptNonBlocking()) {
+                    accepted = true;
+                    break;
+                }
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
             CHECK_TRUE(accepted);
-            if (!accepted) continue;
+            if (!accepted)
+                continue;
             for (int i = 0; i < 20; ++i) {
                 guest.poll();
                 srv.drainIncoming();
@@ -1921,9 +1952,11 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
             bool guestDisconnected = false;
             for (int i = 0; i < 500; ++i) {
                 for (const auto& n : guest.poll()) {
-                    if (n.kind == net::Notice::Disconnected) guestDisconnected = true;
+                    if (n.kind == net::Notice::Disconnected)
+                        guestDisconnected = true;
                 }
-                if (guestDisconnected) break;
+                if (guestDisconnected)
+                    break;
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
             CHECK_TRUE(guestDisconnected);
@@ -1938,19 +1971,29 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
 
         std::vector<net::CoopEncounter> badEncounters;
         {
-            net::CoopEncounter e; e.baseHp = 0; badEncounters.push_back(e);
+            net::CoopEncounter e;
+            e.baseHp = 0;
+            badEncounters.push_back(e);
         }
         {
-            net::CoopEncounter e; e.baseHp = 500001; badEncounters.push_back(e);
+            net::CoopEncounter e;
+            e.baseHp = 500001;
+            badEncounters.push_back(e);
         }
         {
-            net::CoopEncounter e; e.name = ""; badEncounters.push_back(e);
+            net::CoopEncounter e;
+            e.name = "";
+            badEncounters.push_back(e);
         }
         {
-            net::CoopEncounter e; e.name = std::string(257, 'A'); badEncounters.push_back(e);
+            net::CoopEncounter e;
+            e.name = std::string(257, 'A');
+            badEncounters.push_back(e);
         }
         {
-            net::CoopEncounter e; e.pattern.clear(); badEncounters.push_back(e);
+            net::CoopEncounter e;
+            e.pattern.clear();
+            badEncounters.push_back(e);
         }
         {
             net::CoopEncounter e;
@@ -1980,8 +2023,8 @@ void testA6_ProtocolLimitsAndMalformedInputs() {
         {
             net::CoopEncounter e;
             for (int i = 0; i < 5; ++i) {
-                e.enemies.push_back({10, "E" + std::to_string(i),
-                                     {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}});
+                e.enemies.push_back(
+                    {10, "E" + std::to_string(i), {{sts::IntentKind::Stunned, 0, 0, 0, 0, {}}}});
             }
             badEncounters.push_back(e);
         }
@@ -2012,7 +2055,8 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
     {
         const auto src = sts::makeDefaultContentSource();
         CHECK_TRUE(src != nullptr);
-        if (!src) return;
+        if (!src)
+            return;
 
         // 2 characters: hayek (80 HP, 3 energy, 10 cards w/ defend) & lainly (65 HP, 3 energy, 9 cards w/ lainly_defend)
         const auto chars = src->characters();
@@ -2050,12 +2094,11 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
 
         // All 21 catalog cards (20 designs + lainly_defend) valid & resolvable by Battle core
         const std::vector<std::string> expectedCards = {
-            "strike", "heavy_slash", "double_hit", "armor_break", "poison_blade",
-            "defend", "lainly_defend", "iron_wall", "insight", "weaken", "corrode",
-            "metallicize", "blood_rage", "thousand_blades",
-            "battle_spirit", "break_guard", "execute",
-            "light_strike", "spark", "chain_boost", "all_in"
-        };
+            "strike",      "heavy_slash",   "double_hit",   "armor_break",     "poison_blade",
+            "defend",      "lainly_defend", "iron_wall",    "insight",         "weaken",
+            "corrode",     "metallicize",   "blood_rage",   "thousand_blades", "battle_spirit",
+            "break_guard", "execute",       "light_strike", "spark",           "chain_boost",
+            "all_in"};
         for (const auto& cid : expectedCards) {
             const auto disp = src->card(cid);
             const auto core = src->coreCard(cid);
@@ -2113,17 +2156,20 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
                 const auto enc = src->encounter(probe);
                 CHECK_TRUE(enc.has_value() && !enc->empty());
                 if (enc) {
-                    for (const auto& e : *enc) seenKinds.insert(e.kind);
+                    for (const auto& e : *enc)
+                        seenKinds.insert(e.kind);
                 }
             }
         }
         probe.kind = sts::NodeKind::Elite;
         if (const auto enc = src->encounter(probe)) {
-            for (const auto& e : *enc) seenKinds.insert(e.kind);
+            for (const auto& e : *enc)
+                seenKinds.insert(e.kind);
         }
         probe.kind = sts::NodeKind::Boss;
         if (const auto enc = src->encounter(probe)) {
-            for (const auto& e : *enc) seenKinds.insert(e.kind);
+            for (const auto& e : *enc)
+                seenKinds.insert(e.kind);
         }
         CHECK_TRUE(seenKinds.count(::CoreEnemyKind::Slime) == 1u);
         CHECK_TRUE(seenKinds.count(::CoreEnemyKind::SkeletonMage) == 1u);
@@ -2135,8 +2181,7 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
     }
 
     // Helper: strictly validate non-empty incremental EventBatch and monotonic sequence bounds
-    const auto verifyIncrementalBatch = [](const sts::EventBatch& batch,
-                                           std::uint64_t prevCursor,
+    const auto verifyIncrementalBatch = [](const sts::EventBatch& batch, std::uint64_t prevCursor,
                                            std::uint64_t expectedNextCursor) {
         CHECK_EQ(batch.code, sts::Error::Ok);
         CHECK_FALSE(batch.gap);
@@ -2159,12 +2204,14 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
     {
         auto data = sts::makeBattleGameData();
         CHECK_TRUE(data != nullptr);
-        if (!data) return;
+        if (!data)
+            return;
 
         // Public catalog exposed by makeBattleGameData() must distinguish defend vs lainly_defend
         const auto chars = data->characters();
         CHECK_EQ(chars.size(), 2);
-        if (chars.size() != 2) return;
+        if (chars.size() != 2)
+            return;
         CHECK_EQ(chars[0].id, "hayek");
         CHECK_EQ(std::count(chars[0].deck.begin(), chars[0].deck.end(), "defend"), 3);
         CHECK_EQ(chars[1].id, "lainly");
@@ -2199,9 +2246,9 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
             // Play Hayek's defend -> exact +5 temporary block and matching Block + CardPlayed events
             const auto defInst = findHandCard(v0.hand, "defend");
             CHECK_TRUE(defInst.has_value());
-            if (!defInst) return;
-            CHECK_EQ(data->playCard(v0.battleId, v0.revision, *defInst, std::nullopt).code,
-                     sts::Error::Ok);
+            if (!defInst)
+                return;
+            CHECK_EQ(data->playCard(v0.battleId, v0.revision, *defInst, std::nullopt).code, sts::Error::Ok);
             const auto v1 = data->battleView();
             CHECK_EQ(v1.revision, v0.revision + 1u);
             CHECK_EQ(v1.energy, v0.energy - 1);
@@ -2213,7 +2260,8 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
             int blockEventCount = 0;
             int blockGainSum = 0;
             for (const auto& e : evDef.events) {
-                if (e.kind == sts::EventKind::CardPlayed) ++cardPlayedCount;
+                if (e.kind == sts::EventKind::CardPlayed)
+                    ++cardPlayedCount;
                 if (e.kind == sts::EventKind::Block && e.target == v1.player.id && e.value > 0) {
                     ++blockEventCount;
                     CHECK_EQ(e.value, 5);
@@ -2228,11 +2276,11 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
             // Play Hayek's strike against enemy 0 -> veteran_gloves doubles 6 to 12 real HP loss
             const auto atkInst = findHandCard(v1.hand, "strike");
             CHECK_TRUE(atkInst.has_value());
-            if (!atkInst || v1.enemies.empty()) return;
+            if (!atkInst || v1.enemies.empty())
+                return;
             const int targetId = v1.enemies[0].id;
             const int prevEnemyHp = v1.enemies[0].hp;
-            CHECK_EQ(data->playCard(v1.battleId, v1.revision, *atkInst, targetId).code,
-                     sts::Error::Ok);
+            CHECK_EQ(data->playCard(v1.battleId, v1.revision, *atkInst, targetId).code, sts::Error::Ok);
             const auto v2 = data->battleView();
             CHECK_EQ(v2.revision, v1.revision + 1u);
             const auto enemyIt = std::find_if(v2.enemies.begin(), v2.enemies.end(),
@@ -2248,7 +2296,8 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
                 int dmgEventCount = 0;
                 int dmgSum = 0;
                 for (const auto& e : evAtk.events) {
-                    if (e.kind == sts::EventKind::CardPlayed) ++atkCardCount;
+                    if (e.kind == sts::EventKind::CardPlayed)
+                        ++atkCardCount;
                     if (e.kind == sts::EventKind::Damage && e.target == targetId) {
                         ++dmgEventCount;
                         CHECK_TRUE(e.value > 0);
@@ -2291,9 +2340,9 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
             // Play Lainly's lainly_defend -> exact +4 temporary block (single cast, 0 ChainCast)
             const auto defInst = findHandCard(v0.hand, "lainly_defend");
             CHECK_TRUE(defInst.has_value());
-            if (!defInst) return;
-            CHECK_EQ(data->playCard(v0.battleId, v0.revision, *defInst, std::nullopt).code,
-                     sts::Error::Ok);
+            if (!defInst)
+                return;
+            CHECK_EQ(data->playCard(v0.battleId, v0.revision, *defInst, std::nullopt).code, sts::Error::Ok);
             const auto v1 = data->battleView();
             CHECK_EQ(v1.revision, v0.revision + 1u);
             CHECK_EQ(v1.energy, v0.energy - 1);
@@ -2306,8 +2355,10 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
             int blockEventCount = 0;
             int blockGainSum = 0;
             for (const auto& e : evDef.events) {
-                if (e.kind == sts::EventKind::CardPlayed) ++cardPlayedCount;
-                if (e.kind == sts::EventKind::ChainCast) ++chainCount;
+                if (e.kind == sts::EventKind::CardPlayed)
+                    ++cardPlayedCount;
+                if (e.kind == sts::EventKind::ChainCast)
+                    ++chainCount;
                 if (e.kind == sts::EventKind::Block && e.target == v1.player.id && e.value > 0) {
                     ++blockEventCount;
                     CHECK_EQ(e.value, 4);
@@ -2323,11 +2374,11 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
             // Play Lainly's light_strike (0-cost, 2 + random 0..2 dmg) against enemy 0
             const auto atkInst = findHandCard(v1.hand, "light_strike");
             CHECK_TRUE(atkInst.has_value());
-            if (!atkInst || v1.enemies.empty()) return;
+            if (!atkInst || v1.enemies.empty())
+                return;
             const int targetId = v1.enemies[0].id;
             const int prevEnemyHp = v1.enemies[0].hp;
-            CHECK_EQ(data->playCard(v1.battleId, v1.revision, *atkInst, targetId).code,
-                     sts::Error::Ok);
+            CHECK_EQ(data->playCard(v1.battleId, v1.revision, *atkInst, targetId).code, sts::Error::Ok);
             const auto v2 = data->battleView();
             CHECK_EQ(v2.revision, v1.revision + 1u);
             const auto enemyIt = std::find_if(v2.enemies.begin(), v2.enemies.end(),
@@ -2343,7 +2394,8 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
                 int dmgEventCount = 0;
                 int dmgSum = 0;
                 for (const auto& e : evAtk.events) {
-                    if (e.kind == sts::EventKind::CardPlayed) ++atkCardCount;
+                    if (e.kind == sts::EventKind::CardPlayed)
+                        ++atkCardCount;
                     if (e.kind == sts::EventKind::Damage && e.target == targetId) {
                         ++dmgEventCount;
                         dmgSum += e.value;
@@ -2366,7 +2418,8 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
         CHECK_EQ(run.startRun("hayek", 7007u).code, sts::Error::Ok);
         const auto nextNodes = run.reachableNodes();
         CHECK_FALSE(nextNodes.empty());
-        if (nextNodes.empty()) return;
+        if (nextNodes.empty())
+            return;
         int fightNode = -1;
         for (int nid : nextNodes) {
             if (run.map()[static_cast<std::size_t>(nid)].kind == sts::NodeKind::Fight) {
@@ -2375,13 +2428,15 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
             }
         }
         CHECK_TRUE(fightNode >= 0);
-        if (fightNode < 0) return;
+        if (fightNode < 0)
+            return;
 
         CHECK_EQ(run.enterNode(fightNode).code, sts::Error::Ok);
         CHECK_EQ(run.phase(), sts::Phase::Battle);
         const auto bIn = run.battleInput();
         CHECK_TRUE(bIn.has_value());
-        if (!bIn) return;
+        if (!bIn)
+            return;
 
         CHECK_EQ(data->beginBattle(*bIn).code, sts::Error::Ok);
         auto view = data->battleView();
@@ -2416,13 +2471,16 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
                         break;
                     }
                 }
-                if (targetEnemyId < 0) break;
+                if (targetEnemyId < 0)
+                    break;
 
                 for (const auto& hc : view.hand) {
                     const auto def = data->card(hc.card);
-                    if (!def || def->cost > view.energy) continue;
+                    if (!def || def->cost > view.energy)
+                        continue;
                     std::optional<int> target;
-                    if (def->target == sts::Target::Enemy) target = targetEnemyId;
+                    if (def->target == sts::Target::Enemy)
+                        target = targetEnemyId;
                     const auto res = data->playCard(view.battleId, view.revision, hc.instance, target);
                     if (res.code == sts::Error::Ok) {
                         const auto after = data->battleView();
@@ -2433,7 +2491,8 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
                         int targetDmgSum = 0;
                         int playerBlockDelta = 0;
                         for (const auto& item : ev.events) {
-                            if (item.kind == sts::EventKind::CardPlayed) sawCardPlayed = true;
+                            if (item.kind == sts::EventKind::CardPlayed)
+                                sawCardPlayed = true;
                             if (item.kind == sts::EventKind::Damage && item.target == targetEnemyId) {
                                 targetDmgSum += item.value;
                             }
@@ -2442,11 +2501,11 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
                             }
                         }
                         CHECK_TRUE(sawCardPlayed);
-                        CHECK_EQ(playerBlockDelta,
-                                 (after.player.block + after.player.persistentBlock) -
-                                 (view.player.block + view.player.persistentBlock));
+                        CHECK_EQ(playerBlockDelta, (after.player.block + after.player.persistentBlock) -
+                                                       (view.player.block + view.player.persistentBlock));
                         if (target.has_value()) {
-                            const auto it = std::find_if(after.enemies.begin(), after.enemies.end(),
+                            const auto it = std::find_if(
+                                after.enemies.begin(), after.enemies.end(),
                                 [targetEnemyId](const sts::Unit& u) { return u.id == targetEnemyId; });
                             if (it != after.enemies.end()) {
                                 CHECK_EQ(targetDmgSum, targetPrevHp - it->hp);
@@ -2526,8 +2585,7 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
         CHECK_FALSE(s1.enemies.empty());
         // Node 0 <= 10: either 2 Slimes (coop HP 31 or 33 each) or 1 SkeletonMage (coop HP 44)
         const bool validRuleEncounter =
-            (s1.enemies.size() == 2 &&
-             (s1.enemies[0].hp == 31 || s1.enemies[0].hp == 33) &&
+            (s1.enemies.size() == 2 && (s1.enemies[0].hp == 31 || s1.enemies[0].hp == 33) &&
              (s1.enemies[1].hp == 31 || s1.enemies[1].hp == 33)) ||
             (s1.enemies.size() == 1 && s1.enemies[0].hp == 44);
         CHECK_TRUE(validRuleEncounter);
@@ -2558,27 +2616,24 @@ void testA7_DefaultContentSourceAndRealBattleFlow() {
     }
 }
 
-}  // namespace
+} // namespace
 
 void registerStageABridgeTests() {
-    sts_test::registerTest(
-        "A1", "corrosion intent (corrosion/6), positive block_loss & signed strength",
-        &testA1_CorrosionAndPositiveBlockLoss, "A");
-    sts_test::registerTest(
-        "A2", "damage absorbed no double-deduction, multi-hit, poison & cursor",
-        &testA2_AbsorbedDamageMultiHitPoisonAndCursor, "A");
-    sts_test::registerTest(
-        "A3", "co-op victory revive HP, single revive event & dead/settlement Unknown intent",
-        &testA3_VictoryReviveAndUnknownIntent, "A");
-    sts_test::registerTest(
-        "A4", "EventList.gap legacy compat + single-poll empty gap then normal batch",
-        &testA4_EventListGapCompatAndSinglePollOrdering, "A");
+    sts_test::registerTest("A1", "corrosion intent (corrosion/6), positive block_loss & signed strength",
+                           &testA1_CorrosionAndPositiveBlockLoss, "A");
+    sts_test::registerTest("A2", "damage absorbed no double-deduction, multi-hit, poison & cursor",
+                           &testA2_AbsorbedDamageMultiHitPoisonAndCursor, "A");
+    sts_test::registerTest("A3",
+                           "co-op victory revive HP, single revive event & dead/settlement Unknown intent",
+                           &testA3_VictoryReviveAndUnknownIntent, "A");
+    sts_test::registerTest("A4", "EventList.gap legacy compat + single-poll empty gap then normal batch",
+                           &testA4_EventListGapCompatAndSinglePollOrdering, "A");
     sts_test::registerTest(
         "A5", "disconnect/leave abandonBattle, keep published snapshot & save_slot1.json isolation",
         &testA5_AbandonKeepSnapshotAndSaveSlotIsolation, "A");
-    sts_test::registerTest(
-        "A6", "protocol payload/detail>256 limits, combined malformed frame & encounter guards",
-        &testA6_ProtocolLimitsAndMalformedInputs, "A");
+    sts_test::registerTest("A6",
+                           "protocol payload/detail>256 limits, combined malformed frame & encounter guards",
+                           &testA6_ProtocolLimitsAndMalformedInputs, "A");
     sts_test::registerTest(
         "A7", "DefaultContentSource (defend=5/lainly_defend=4), makeBattleGameData & 1/2-arg startBattle",
         &testA7_DefaultContentSourceAndRealBattleFlow, "A");

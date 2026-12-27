@@ -33,13 +33,11 @@ public:
     virtual std::optional<Card> card(const CardId&) const = 0;
     virtual Pools rewardPools(const std::string&) const = 0;
     virtual std::optional<::Card> coreCard(const CardId&) const = 0;
-    virtual std::optional<std::vector<CoreEncounterEnemy>> encounter(
-        const BattleInput&) const = 0;
-    virtual std::optional<std::string> relicName(const std::string&) const {
-        return std::nullopt;
-    }
+    virtual std::optional<std::vector<CoreEncounterEnemy>> encounter(const BattleInput&) const = 0;
+    virtual std::optional<std::string> relicName(const std::string&) const { return std::nullopt; }
     virtual std::optional<std::string> canonicalRelicId(const std::string& id) const {
-        if (id.empty()) return std::nullopt;
+        if (id.empty())
+            return std::nullopt;
         return id;
     }
 };
@@ -47,9 +45,9 @@ public:
 // 单机基础战斗联调版。支持基础能力、五种遗物和莱恩利连锁；提供战斗日志。
 class BattleGameData final : public GameData {
 public:
-    explicit BattleGameData(std::shared_ptr<const BattleContentSource> source)
-        : source_(std::move(source)) {
-        if (!source_) throw std::invalid_argument("Missing content source");
+    explicit BattleGameData(std::shared_ptr<const BattleContentSource> source) : source_(std::move(source)) {
+        if (!source_)
+            throw std::invalid_argument("Missing content source");
     }
 
     std::shared_ptr<const BattleContentSource> battleContent() const override { return source_; }
@@ -68,32 +66,30 @@ public:
             return {Error::Stale, "战斗编号无效或已结束"};
         if (battle_ && !battle_->isFinished()) {
             if (input_.battleId == in.battleId) {
-                if (sameInput(input_, in)) return {};
+                if (sameInput(input_, in))
+                    return {};
                 return {Error::Stale, "同一战斗编号的输入发生变化"};
             }
             return {Error::WrongPhase, "上一场战斗尚未结束或放弃"};
         }
-        if (in.kind != NodeKind::Fight && in.kind != NodeKind::Elite &&
-            in.kind != NodeKind::Boss)
+        if (in.kind != NodeKind::Fight && in.kind != NodeKind::Elite && in.kind != NodeKind::Boss)
             return {Error::WrongPhase, "该节点不是战斗节点"};
 
         // 所有候选对象均在本地构造；失败不覆盖当前战斗。
         try {
             const auto catalog = source_->characters();
             const auto it = std::find_if(catalog.begin(), catalog.end(),
-                [&](const Character& c) { return c.id == in.character.id; });
-            if (it == catalog.end() || it->maxHp != in.character.maxHp ||
-                it->energy != in.character.energy || it->energy != 3 ||
-                in.hp <= 0 || in.hp > it->maxHp)
+                                         [&](const Character& c) { return c.id == in.character.id; });
+            if (it == catalog.end() || it->maxHp != in.character.maxHp || it->energy != in.character.energy ||
+                it->energy != 3 || in.hp <= 0 || in.hp > it->maxHp)
                 return {Error::BadCharacter, "角色、生命或能量配置不合法（当前仅支持3点基础能量）"};
             std::vector<::Card> cards;
             for (const auto& id : in.deck) {
                 const auto c = source_->coreCard(id);
                 const auto display = source_->card(id);
                 if (!c || !display || c->id != id || display->id != id ||
-                    (display->pool != "common" && display->pool != it->id) ||
-                    c->cost != display->cost || !supported(*c) ||
-                    !sameTypeAndTarget(*c, *display))
+                    (display->pool != "common" && display->pool != it->id) || c->cost != display->cost ||
+                    !supported(*c) || !sameTypeAndTarget(*c, *display))
                     return {Error::BadCard, "卡牌不存在、显示与结算不一致或效果暂不支持：" + id};
                 cards.push_back(*c);
             }
@@ -106,12 +102,10 @@ public:
             if (!candidate->addPlayer(it->maxHp, in.hp, cards))
                 return {Error::BadCharacter, "无法创建玩家"};
             // Chain behavior comes from characters.json instead of a character-ID branch.
-            const double chainChance = it->chainConfigured ? it->chainChance :
-                (it->id == "lainly" ? 0.6 : it->chainChance);
-            const int maxChain = it->chainConfigured ? it->maxChain :
-                (it->id == "lainly" ? 3 : it->maxChain);
-            if (chainChance > 0.0 &&
-                !candidate->configureChainCast(0, chainChance, maxChain))
+            const double chainChance =
+                it->chainConfigured ? it->chainChance : (it->id == "lainly" ? 0.6 : it->chainChance);
+            const int maxChain = it->chainConfigured ? it->maxChain : (it->id == "lainly" ? 3 : it->maxChain);
+            if (chainChance > 0.0 && !candidate->configureChainCast(0, chainChance, maxChain))
                 return {Error::BadCharacter, "无法配置连锁施法"};
             // 以冒险传入的当前遗物列表为准，不重复添加角色初始遗物。
             for (const auto& id : in.relics)
@@ -119,15 +113,18 @@ public:
                     return {Error::BadResult, "未知或重复遗物：" + id};
             std::vector<EnemyIdentity> identities;
             for (const auto& e : *enemies) {
-                const bool added = e.kind == ::CoreEnemyKind::Generic
-                    ? (e.maxHp > 0 && !e.pattern.empty() &&
-                       candidate->addEnemy(std::make_unique<::Combatant>(e.maxHp), e.pattern))
-                    : (e.pattern.empty() && candidate->addRuleEnemy(e.kind, e.maxHp, false, source_->battleCatalog()));
+                const bool added =
+                    e.kind == ::CoreEnemyKind::Generic
+                        ? (e.maxHp > 0 && !e.pattern.empty() &&
+                           candidate->addEnemy(std::make_unique<::Combatant>(e.maxHp), e.pattern))
+                        : (e.pattern.empty() &&
+                           candidate->addRuleEnemy(e.kind, e.maxHp, false, source_->battleCatalog()));
                 if (!added)
                     return {Error::BadResult, "敌人配置非法"};
                 identities.push_back({candidate->getEnemyCount(), e.name, e.enemyContentId});
             }
-            if (!candidate->startBattle()) return {Error::BadResult, "开战失败"};
+            if (!candidate->startBattle())
+                return {Error::BadResult, "开战失败"};
             BattleInput saved = in;
             std::string name = it->name;
             // 允许独立测试直接 beginBattle；正式 RunState 会提前 registerBattleId。
@@ -150,7 +147,8 @@ public:
     }
 
     BattleView battleView() const override {
-        if (!battle_) return {};
+        if (!battle_)
+            return {};
         BattleView view;
         view.battleId = input_.battleId;
         view.revision = revision_;
@@ -164,7 +162,8 @@ public:
             auto unit = toUnit(battle_->getEnemy(i), enemy.id, enemy.name);
             unit.enemyContentId = enemy.enemyContentId;
             auto intent = battle_->getEnemyIntent(i);
-            if (intent) unit.intent = toIntent(*intent);
+            if (intent)
+                unit.intent = toIntent(*intent);
             view.enemies.push_back(std::move(unit));
         }
         for (const auto& instance : p.deck.getHand())
@@ -176,10 +175,11 @@ public:
         return view;
     }
 
-    Result playCard(std::uint64_t id, std::uint64_t revision,
-                    std::uint64_t instance, std::optional<int> targetId) override {
+    Result playCard(std::uint64_t id, std::uint64_t revision, std::uint64_t instance,
+                    std::optional<int> targetId) override {
         const auto check = validateRequest(id, revision);
-        if (check.code != Error::Ok) return check;
+        if (check.code != Error::Ok)
+            return check;
         int targetIndex = -1;
         // 仅 Self 卡可显式指向玩家；内核用 -1 表示无敌人目标。
         if (targetId == playerId && isSelfCard(battle_->getPlayer(0).deck, instance))
@@ -192,16 +192,19 @@ public:
         }
         battle_->setEventRevision(revision_ + 1);
         const auto result = translate(battle_->playCardByInstance(0, instance, targetIndex));
-        if (result.code == Error::Ok) commitAction();
+        if (result.code == Error::Ok)
+            commitAction();
         return result;
     }
 
     Result endTurn(std::uint64_t id, std::uint64_t revision) override {
         const auto check = validateRequest(id, revision);
-        if (check.code != Error::Ok) return check;
+        if (check.code != Error::Ok)
+            return check;
         battle_->setEventRevision(revision_ + 1);
         const auto result = translate(battle_->endTurn(0));
-        if (result.code != Error::Ok) return result;
+        if (result.code != Error::Ok)
+            return result;
         // 单次 UI 请求内完成敌人行动及下一回合的开始。
         if (battle_->getPhase() == ::BattlePhase::EnemyTurn)
             battle_->resolveEnemyTurn();
@@ -210,9 +213,11 @@ public:
     }
 
     std::optional<BattleResult> outcome() const override {
-        if (!battle_) return std::nullopt;
+        if (!battle_)
+            return std::nullopt;
         auto result = battle_->getOutcome();
-        if (!result) return std::nullopt;
+        if (!result)
+            return std::nullopt;
         return BattleResult{input_.battleId, result->won, result->playerHp.at(0)};
     }
 
@@ -233,23 +238,35 @@ public:
 
     EventBatch eventsAfter(std::uint64_t id, std::uint64_t lastSeen) const override {
         EventBatch batch;
-        if (!battle_) return batch;
-        batch.battleId = input_.battleId; batch.revision = revision_;
-        if (id != input_.battleId) return batch;
+        if (!battle_)
+            return batch;
+        batch.battleId = input_.battleId;
+        batch.revision = revision_;
+        if (id != input_.battleId)
+            return batch;
         batch.code = Error::Ok;
         const auto& log = battle_->getEventLog();
         const auto& entries = log.entries();
         batch.nextCursor = log.lastSequence();
         batch.firstAvailable = entries.empty() ? 0 : entries.front().sequence;
-        batch.gap = lastSeen > batch.nextCursor ||
-            (batch.firstAvailable > 0 && lastSeen < batch.firstAvailable - 1);
+        batch.gap =
+            lastSeen > batch.nextCursor || (batch.firstAvailable > 0 && lastSeen < batch.firstAvailable - 1);
         for (const auto& e : entries) {
-            if (!batch.gap && e.sequence <= lastSeen) continue;
+            if (!batch.gap && e.sequence <= lastSeen)
+                continue;
             BattleEvent out;
-            out.kind = toEventKind(e.kind); out.turn = e.turn;
-            out.actor = e.actor; out.target = e.target; out.value = e.value;
-            out.before = e.before; out.after = e.after; out.text = e.text; out.detail = e.detail;
-            out.battleId = id; out.revision = e.revision; out.sequence = e.sequence;
+            out.kind = toEventKind(e.kind);
+            out.turn = e.turn;
+            out.actor = e.actor;
+            out.target = e.target;
+            out.value = e.value;
+            out.before = e.before;
+            out.after = e.after;
+            out.text = e.text;
+            out.detail = e.detail;
+            out.battleId = id;
+            out.revision = e.revision;
+            out.sequence = e.sequence;
             batch.events.push_back(std::move(out));
         }
         return batch;
@@ -264,25 +281,42 @@ private:
     }
     static EventKind toEventKind(::CoreEventKind kind) {
         switch (kind) {
-        case ::CoreEventKind::TurnStart: return EventKind::TurnStart;
-        case ::CoreEventKind::TurnEnd: return EventKind::TurnEnd;
-        case ::CoreEventKind::CardPlayed: return EventKind::CardPlayed;
-        case ::CoreEventKind::Damage: return EventKind::Damage;
-        case ::CoreEventKind::Block: return EventKind::Block;
-        case ::CoreEventKind::Heal: return EventKind::Heal;
-        case ::CoreEventKind::StatusApplied: return EventKind::StatusApplied;
-        case ::CoreEventKind::StatusTick: return EventKind::StatusTick;
-        case ::CoreEventKind::RelicTriggered: return EventKind::RelicTriggered;
-        case ::CoreEventKind::PowerTriggered: return EventKind::PowerTriggered;
-        case ::CoreEventKind::ChainCast: return EventKind::ChainCast;
-        case ::CoreEventKind::Death: return EventKind::Death;
-        case ::CoreEventKind::Victory: return EventKind::Victory;
-        case ::CoreEventKind::Defeat: return EventKind::Defeat;
-        case ::CoreEventKind::System: return EventKind::System;
-        } return EventKind::System;
+        case ::CoreEventKind::TurnStart:
+            return EventKind::TurnStart;
+        case ::CoreEventKind::TurnEnd:
+            return EventKind::TurnEnd;
+        case ::CoreEventKind::CardPlayed:
+            return EventKind::CardPlayed;
+        case ::CoreEventKind::Damage:
+            return EventKind::Damage;
+        case ::CoreEventKind::Block:
+            return EventKind::Block;
+        case ::CoreEventKind::Heal:
+            return EventKind::Heal;
+        case ::CoreEventKind::StatusApplied:
+            return EventKind::StatusApplied;
+        case ::CoreEventKind::StatusTick:
+            return EventKind::StatusTick;
+        case ::CoreEventKind::RelicTriggered:
+            return EventKind::RelicTriggered;
+        case ::CoreEventKind::PowerTriggered:
+            return EventKind::PowerTriggered;
+        case ::CoreEventKind::ChainCast:
+            return EventKind::ChainCast;
+        case ::CoreEventKind::Death:
+            return EventKind::Death;
+        case ::CoreEventKind::Victory:
+            return EventKind::Victory;
+        case ::CoreEventKind::Defeat:
+            return EventKind::Defeat;
+        case ::CoreEventKind::System:
+            return EventKind::System;
+        }
+        return EventKind::System;
     }
     void registerBattleId(std::uint64_t id) override {
-        if (id) ids_.try_emplace(id, false);
+        if (id)
+            ids_.try_emplace(id, false);
     }
     bool isRetired(std::uint64_t id) const {
         const auto it = ids_.find(id);
@@ -299,73 +333,111 @@ private:
     }
     void commitAction() {
         ++revision_;
-        if (battle_->isFinished()) ids_.at(input_.battleId) = true;
+        if (battle_->isFinished())
+            ids_.at(input_.battleId) = true;
     }
     static bool sameInput(const BattleInput& a, const BattleInput& b) {
         const auto& x = a.character;
         const auto& y = b.character;
-        return a.battleId == b.battleId && a.nodeId == b.nodeId && a.kind == b.kind &&
-            a.hp == b.hp && a.deck == b.deck && a.relics == b.relics && a.seed == b.seed &&
-            x.id == y.id && x.name == y.name && x.text == y.text &&
-            x.maxHp == y.maxHp && x.energy == y.energy && x.deck == y.deck && x.relics == y.relics &&
-            x.chainChance == y.chainChance && x.maxChain == y.maxChain && x.chainConfigured == y.chainConfigured;
+        return a.battleId == b.battleId && a.nodeId == b.nodeId && a.kind == b.kind && a.hp == b.hp &&
+               a.deck == b.deck && a.relics == b.relics && a.seed == b.seed && x.id == y.id &&
+               x.name == y.name && x.text == y.text && x.maxHp == y.maxHp && x.energy == y.energy &&
+               x.deck == y.deck && x.relics == y.relics && x.chainChance == y.chainChance &&
+               x.maxChain == y.maxChain && x.chainConfigured == y.chainConfigured;
     }
     static bool sameTypeAndTarget(const ::Card& a, const Card& b) {
         const bool type = (a.type == ::CardType::Attack && b.type == Type::Attack) ||
-            (a.type == ::CardType::Skill && b.type == Type::Skill) ||
-            (a.type == ::CardType::Power && b.type == Type::Power);
+                          (a.type == ::CardType::Skill && b.type == Type::Skill) ||
+                          (a.type == ::CardType::Power && b.type == Type::Power);
         const bool target = (a.target == ::TargetType::Enemy && b.target == Target::Enemy) ||
-            (a.target == ::TargetType::Self && b.target == Target::Self) ||
-            (a.target == ::TargetType::AllEnemies && b.target == Target::AllEnemies) ||
-            (a.target == ::TargetType::None && b.target == Target::None);
+                            (a.target == ::TargetType::Self && b.target == Target::Self) ||
+                            (a.target == ::TargetType::AllEnemies && b.target == Target::AllEnemies) ||
+                            (a.target == ::TargetType::None && b.target == Target::None);
         return type && target;
     }
     // 共用内核的卡牌校验规则。
-    static bool supported(const ::Card& c) {
-        return ::Battle::canResolveCard(c);
-    }
+    static bool supported(const ::Card& c) { return ::Battle::canResolveCard(c); }
     static Result translate(::PlayCardResult r) {
         switch (r) {
-        case ::PlayCardResult::Success: return {};
-        case ::PlayCardResult::InvalidPhase: return {Error::WrongPhase, "当前阶段不可操作"};
-        case ::PlayCardResult::InvalidPlayer: case ::PlayCardResult::NotYourTurn:
+        case ::PlayCardResult::Success:
+            return {};
+        case ::PlayCardResult::InvalidPhase:
+            return {Error::WrongPhase, "当前阶段不可操作"};
+        case ::PlayCardResult::InvalidPlayer:
+        case ::PlayCardResult::NotYourTurn:
             return {Error::WrongActor, "不是该玩家的回合"};
-        case ::PlayCardResult::InvalidCard: case ::PlayCardResult::InvalidCost:
-        case ::PlayCardResult::UnsupportedCard: return {Error::BadCard, "卡牌无效或效果暂不支持"};
-        case ::PlayCardResult::NotEnoughEnergy: return {Error::LowEnergy, "能量不足"};
-        case ::PlayCardResult::InvalidTarget: return {Error::BadTarget, "目标不合法"};
+        case ::PlayCardResult::InvalidCard:
+        case ::PlayCardResult::InvalidCost:
+        case ::PlayCardResult::UnsupportedCard:
+            return {Error::BadCard, "卡牌无效或效果暂不支持"};
+        case ::PlayCardResult::NotEnoughEnergy:
+            return {Error::LowEnergy, "能量不足"};
+        case ::PlayCardResult::InvalidTarget:
+            return {Error::BadTarget, "目标不合法"};
         }
         return {Error::BadResult, "未知战斗结果"};
     }
     static std::string statusName(::StatusType type) {
         switch (type) {
-        case ::StatusType::Poison: return "poison";
-        case ::StatusType::Strength: return "strength";
-        case ::StatusType::Weak: return "weak";
-        case ::StatusType::Vulnerable: return "vulnerable";
+        case ::StatusType::Poison:
+            return "poison";
+        case ::StatusType::Strength:
+            return "strength";
+        case ::StatusType::Weak:
+            return "weak";
+        case ::StatusType::Vulnerable:
+            return "vulnerable";
         }
         return {};
     }
     static Unit toUnit(const ::Combatant& c, int id, const std::string& name) {
         Unit u;
-        u.id = id; u.name = name; u.hp = c.getHp(); u.maxHp = c.getMaxHp();
-        u.block = c.getBlock(); u.persistentBlock = c.getPersistentBlock();
-        for (const auto& s : c.getStatuses()) u.statuses.emplace(statusName(s.first), s.second);
+        u.id = id;
+        u.name = name;
+        u.hp = c.getHp();
+        u.maxHp = c.getMaxHp();
+        u.block = c.getBlock();
+        u.persistentBlock = c.getPersistentBlock();
+        for (const auto& s : c.getStatuses())
+            u.statuses.emplace(statusName(s.first), s.second);
         return u;
     }
     static Intent toIntent(const ::CoreEnemyIntent& c) {
         Intent result;
         switch (c.kind) {
-        case ::CoreIntentKind::Attack: result.kind = IntentKind::Attack; result.damage = c.damage; result.hits = c.hits;
-            if (c.stacks > 0) { result.status = statusName(c.status); result.stacks = c.stacks; } break;
-        case ::CoreIntentKind::Defend: result.kind = IntentKind::Defend; result.block = c.block; break;
-        case ::CoreIntentKind::Buff: result.kind = IntentKind::Buff; result.status = statusName(c.status); result.stacks = c.stacks; break;
-        case ::CoreIntentKind::Debuff: result.kind = IntentKind::Debuff;
+        case ::CoreIntentKind::Attack:
+            result.kind = IntentKind::Attack;
+            result.damage = c.damage;
+            result.hits = c.hits;
+            if (c.stacks > 0) {
+                result.status = statusName(c.status);
+                result.stacks = c.stacks;
+            }
+            break;
+        case ::CoreIntentKind::Defend:
+            result.kind = IntentKind::Defend;
+            result.block = c.block;
+            break;
+        case ::CoreIntentKind::Buff:
+            result.kind = IntentKind::Buff;
+            result.status = statusName(c.status);
+            result.stacks = c.stacks;
+            break;
+        case ::CoreIntentKind::Debuff:
+            result.kind = IntentKind::Debuff;
             result.status = c.shieldLoss > 0 ? "block" : statusName(c.status);
-            result.stacks = c.shieldLoss > 0 ? -c.shieldLoss : c.stacks; break;
-        case ::CoreIntentKind::Burrow: result.kind = IntentKind::Burrow; result.block = c.block; break;
-        case ::CoreIntentKind::Stunned: result.kind = IntentKind::Stunned; break;
-        case ::CoreIntentKind::Unknown: result.kind = IntentKind::Unknown; break;
+            result.stacks = c.shieldLoss > 0 ? -c.shieldLoss : c.stacks;
+            break;
+        case ::CoreIntentKind::Burrow:
+            result.kind = IntentKind::Burrow;
+            result.block = c.block;
+            break;
+        case ::CoreIntentKind::Stunned:
+            result.kind = IntentKind::Stunned;
+            break;
+        case ::CoreIntentKind::Unknown:
+            result.kind = IntentKind::Unknown;
+            break;
         }
         return result;
     }

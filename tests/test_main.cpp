@@ -38,11 +38,7 @@ void registerStageABridgeTests();
 
 namespace {
 
-enum class SampleStatus : int {
-    Ok = 0,
-    Stale = 1,
-    Rejected = 2
-};
+enum class SampleStatus : int { Ok = 0, Stale = 1, Rejected = 2 };
 
 void selfTestBooleanMacros() {
     CHECK(1 + 1 == 2);
@@ -57,7 +53,7 @@ void selfTestEqualityAndInequality() {
     const int a = 27;
     const std::size_t vecSize = 27;
     CHECK_EQ(a, 27);
-    CHECK_EQ(vecSize, 27);  // Signed/unsigned safe comparison under /W4
+    CHECK_EQ(vecSize, 27); // Signed/unsigned safe comparison under /W4
     CHECK_NE(a, 26);
     CHECK_NE(vecSize, 0);
 
@@ -74,8 +70,8 @@ void selfTestEqualityAndInequality() {
 
 void selfTestRangeMacro() {
     CHECK_IN_RANGE(0.40, 0.37, 0.43);
-    CHECK_IN_RANGE(0.37, 0.37, 0.43);  // Lower boundary inclusive
-    CHECK_IN_RANGE(0.43, 0.37, 0.43);  // Upper boundary inclusive
+    CHECK_IN_RANGE(0.37, 0.37, 0.43); // Lower boundary inclusive
+    CHECK_IN_RANGE(0.43, 0.37, 0.43); // Upper boundary inclusive
     CHECK_IN_RANGE(5, 1, 5);
     CHECK_IN_RANGE(std::size_t{2}, 2, 4);
 }
@@ -161,8 +157,7 @@ void selfTestIdAndSuiteFiltering() {
         {"M1", "map node count", "M", &dummyPassCase},
         {"R6", "pool exhaustion", "R", &dummyPassCase},
         {"R6b", "single generic and single exclusive", "R", &dummyPassCase},
-        {"R8b", "stale battle id", "R", &dummyPassCase}
-    };
+        {"R8b", "stale battle id", "R", &dummyPassCase}};
 
     // Exact ID filter distinguishes R6 from R6b
     {
@@ -204,12 +199,17 @@ void selfTestIdAndSuiteFiltering() {
 }
 
 void registerSelfTests() {
-    sts_test::registerTest("SELF-01", "CHECK / CHECK_TRUE / CHECK_FALSE basic assertions", &selfTestBooleanMacros, "SELF");
-    sts_test::registerTest("SELF-02", "CHECK_EQ / CHECK_NE integers, strings, enums", &selfTestEqualityAndInequality, "SELF");
+    sts_test::registerTest("SELF-01", "CHECK / CHECK_TRUE / CHECK_FALSE basic assertions",
+                           &selfTestBooleanMacros, "SELF");
+    sts_test::registerTest("SELF-02", "CHECK_EQ / CHECK_NE integers, strings, enums",
+                           &selfTestEqualityAndInequality, "SELF");
     sts_test::registerTest("SELF-03", "CHECK_IN_RANGE inclusive bounds", &selfTestRangeMacro, "SELF");
-    sts_test::registerTest("SELF-04", "failure diagnostics (line, expected, actual) and exit code 1", &selfTestFailureDiagnosticsAndExitCode, "SELF");
-    sts_test::registerTest("SELF-05", "unhandled std::exception converted into test failure", &selfTestExceptionCapture, "SELF");
-    sts_test::registerTest("SELF-06", "ID exact match, wildcard prefix, suite filter, empty match guard", &selfTestIdAndSuiteFiltering, "SELF");
+    sts_test::registerTest("SELF-04", "failure diagnostics (line, expected, actual) and exit code 1",
+                           &selfTestFailureDiagnosticsAndExitCode, "SELF");
+    sts_test::registerTest("SELF-05", "unhandled std::exception converted into test failure",
+                           &selfTestExceptionCapture, "SELF");
+    sts_test::registerTest("SELF-06", "ID exact match, wildcard prefix, suite filter, empty match guard",
+                           &selfTestIdAndSuiteFiltering, "SELF");
 }
 
 void registerAllSuites() {
@@ -221,7 +221,7 @@ void registerAllSuites() {
     registerStageABridgeTests();
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv) {
     registerAllSuites();

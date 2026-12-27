@@ -2,8 +2,7 @@
 #include <cassert>
 #include <iostream>
 
-Card makeBlockCard(int cost = 1)
-{
+Card makeBlockCard(int cost = 1) {
     Card card;
     card.id = "test_block";
     card.name = "Test Block";
@@ -18,8 +17,7 @@ Card makeBlockCard(int cost = 1)
 }
 
 // 1. 非满血初始化与旧接口兼容
-void testCurrentHp()
-{
+void testCurrentHp() {
     Battle battle(42);
     std::vector<Card> cards(5, makeBlockCard());
     assert(battle.addPlayer(80, 37, cards));
@@ -35,8 +33,7 @@ void testCurrentHp()
 }
 
 // 2. 非法生命不改变玩家数量或消耗实例编号
-void testInvalidHp()
-{
+void testInvalidHp() {
     Battle battle(42);
     std::vector<Card> cards(5, makeBlockCard());
     assert(!battle.addPlayer(80, 81, cards));
@@ -45,16 +42,14 @@ void testInvalidHp()
     assert(!battle.addPlayer(0, 0, cards));
     assert(battle.getPlayerCount() == 0);
     assert(battle.addPlayer(80, 37, cards));
-    for (const auto& entry : battle.getPlayer(0).deck.getDrawPile())
-    {
+    for (const auto& entry : battle.getPlayer(0).deck.getDrawPile()) {
         assert(entry.instance >= 1 && entry.instance <= 5);
     }
     std::cout << "Invalid battle HP PASS\n";
 }
 
 // 3. 下标发生变化后，仍能按实例准确出牌
-void testPlayByInstance()
-{
+void testPlayByInstance() {
     Battle battle(42);
     std::vector<Card> cards(5, makeBlockCard());
     assert(battle.addPlayer(80, cards));
@@ -82,8 +77,7 @@ void testPlayByInstance()
 }
 
 // 4. 非法操作必须保持状态不变
-void testInstanceValidation()
-{
+void testInstanceValidation() {
     Battle battle(42);
     std::vector<Card> cards(5, makeBlockCard(2));
     assert(battle.addPlayer(80, cards));
@@ -115,8 +109,7 @@ void testInstanceValidation()
     std::cout << "Instance validation PASS\n";
 }
 
-int main()
-{
+int main() {
     testCurrentHp();
     testInvalidHp();
     testPlayByInstance();

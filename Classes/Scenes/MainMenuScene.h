@@ -9,8 +9,7 @@ class MainMenuScene : public cocos2d::Scene {
 public:
     using Action = std::function<void()>;
 
-    static MainMenuScene* createScene(Action newGame = {}, Action continueGame = {},
-        Action openLobby = {});
+    static MainMenuScene* createScene(Action newGame = {}, Action continueGame = {}, Action openLobby = {});
 
     void onEnter() override;
 

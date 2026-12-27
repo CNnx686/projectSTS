@@ -8,8 +8,7 @@
 // ==================================================
 // 测试1：原有的满血初始化
 // ==================================================
-void testFullHp()
-{
+void testFullHp() {
     Combatant player(80);
 
     assert(player.getMaxHp() == 80);
@@ -21,12 +20,10 @@ void testFullHp()
     std::cout << "Full HP initialization PASS\n";
 }
 
-
 // ==================================================
 // 测试2：非满血初始化
 // ==================================================
-void testCurrentHp()
-{
+void testCurrentHp() {
     Combatant player(80, 37);
 
     assert(player.getMaxHp() == 80);
@@ -46,30 +43,23 @@ void testCurrentHp()
     std::cout << "Current HP initialization PASS\n";
 }
 
-
 // ==================================================
 // 辅助函数：检查非法生命是否会抛出异常
 // ==================================================
-bool rejectsInvalidHp(int maxHp, int currentHp)
-{
-    try
-    {
+bool rejectsInvalidHp(int maxHp, int currentHp) {
+    try {
         Combatant player(maxHp, currentHp);
-    }
-    catch (const std::invalid_argument&)
-    {
+    } catch (const std::invalid_argument&) {
         return true;
     }
 
     return false;
 }
 
-
 // ==================================================
 // 测试3：非法生命值
 // ==================================================
-void testInvalidHp()
-{
+void testInvalidHp() {
     assert(rejectsInvalidHp(80, 100));
     assert(rejectsInvalidHp(80, -1));
     assert(rejectsInvalidHp(0, 0));
@@ -78,12 +68,10 @@ void testInvalidHp()
     std::cout << "Invalid HP validation PASS\n";
 }
 
-
 // ==================================================
 // 测试4：查询所有状态
 // ==================================================
-void testStatuses()
-{
+void testStatuses() {
     Combatant player(80);
 
     // 初始状态容器为空
@@ -131,12 +119,10 @@ void testStatuses()
     std::cout << "Status query PASS\n";
 }
 
-
 // ==================================================
 // 测试5：存活与死亡判断
 // ==================================================
-void testIsAlive()
-{
+void testIsAlive() {
     Combatant player(80, 5);
 
     assert(player.isAlive());
@@ -154,12 +140,10 @@ void testIsAlive()
     std::cout << "Alive check PASS\n";
 }
 
-
 // ==================================================
 // 主函数
 // ==================================================
-int main()
-{
+int main() {
     testFullHp();
     testCurrentHp();
     testInvalidHp();

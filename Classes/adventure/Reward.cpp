@@ -9,8 +9,10 @@ std::vector<CardId> drawReward(const Pools& pools, const Counts& counts, std::mt
         std::vector<CardId> eligible;
         for (const auto& id : pool) {
             const auto count = counts.find(id);
-            if (id.empty() || (count != counts.end() && count->second >= 2)) continue;
-            if (std::find(offer.begin(), offer.end(), id) != offer.end()) continue;
+            if (id.empty() || (count != counts.end() && count->second >= 2))
+                continue;
+            if (std::find(offer.begin(), offer.end(), id) != offer.end())
+                continue;
             if (std::find(eligible.begin(), eligible.end(), id) == eligible.end())
                 eligible.push_back(id);
         }

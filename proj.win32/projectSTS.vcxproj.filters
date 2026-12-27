@@ -10,153 +10,174 @@
     <Filter Include="src">
       <UniqueIdentifier>{bb6c862e-70e9-49d9-81b7-3829a6f50471}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\Audio">
+      <UniqueIdentifier>{75B264EB-201C-5816-8086-A647FA6DF49C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Scenes">
+      <UniqueIdentifier>{A34B923F-B01D-5316-B06D-CE4B2FFCC3EC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Views">
+      <UniqueIdentifier>{C7E50FBF-B807-5155-AC1D-B533EC98DAB8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\adapters">
+      <UniqueIdentifier>{EE413866-F9C7-5815-9C2E-292E9494334E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\adventure">
+      <UniqueIdentifier>{1F9D531C-4F26-5212-8DA6-DB80B72C9D08}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\content">
+      <UniqueIdentifier>{E3DC58BA-89FA-53EB-829F-F5178C892C09}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\net">
+      <UniqueIdentifier>{DC7572CE-1012-565D-A54D-C92F96805D12}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
       <Filter>win32</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Audio\GameAudio.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Audio</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\MainMenuScene.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\SettingsScene.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Views\ArtManifest.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Views\CardView.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Views\HandView.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Views\CombatantView.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Views\BattleLogView.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Views\EnemyView.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\BattleScene.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\LobbyScene.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\net\CoopSession.cpp">
-      <Filter>src</Filter>
+      <Filter>src\net</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\net\NetProtocol.cpp">
-      <Filter>src</Filter>
+      <Filter>src\net</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\net\TcpClient.cpp">
-      <Filter>src</Filter>
+      <Filter>src\net</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\net\TcpServer.cpp">
-      <Filter>src</Filter>
+      <Filter>src\net</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\ResultScene.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adapters\MockGameData.cpp">
-      <Filter>src</Filter>
+      <Filter>src\adapters</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adapters\DefaultContentSource.cpp">
-      <Filter>src</Filter>
+      <Filter>src\adapters</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\content\CardLibrary.cpp">
-      <Filter>src</Filter>
+      <Filter>src\content</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\CharacterSelectScene.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\MapScene.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\RestScene.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\Scenes\RewardScene.cpp">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adventure\MapGenerator.cpp">
-      <Filter>src</Filter>
+      <Filter>src\adventure</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adventure\RunState.cpp">
-      <Filter>src</Filter>
+      <Filter>src\adventure</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adventure\SaveManager.cpp">
-      <Filter>src</Filter>
+      <Filter>src\adventure</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\adventure\Reward.cpp">
-      <Filter>src</Filter>
+      <Filter>src\adventure</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\AppDelegate.cpp">
       <Filter>src</Filter>
     </ClCompile>
-    <ClCompile Include="..\Classes\HelloWorldScene.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="resource.h">
+      <Filter>resource</Filter>
+    </ClInclude>
     <ClInclude Include="main.h">
       <Filter>win32</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Audio\GameAudio.h">
-      <Filter>src</Filter>
+      <Filter>src\Audio</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\MainMenuScene.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\MenuUI.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\SettingsScene.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Views\ArtManifest.h">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Views\CardView.h">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Views\HandView.h">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Views\CombatantView.h">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Views\BattleLogView.h">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Views\EnemyView.h">
-      <Filter>src</Filter>
+      <Filter>src\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\BattleScene.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\LobbyScene.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\net\CoopSession.h">
-      <Filter>src</Filter>
+      <Filter>src\net</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\net\NetProtocol.h">
-      <Filter>src</Filter>
+      <Filter>src\net</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\net\TcpClient.h">
-      <Filter>src</Filter>
+      <Filter>src\net</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\net\TcpServer.h">
-      <Filter>src</Filter>
+      <Filter>src\net</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\ResultScene.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Battle.h">
       <Filter>src</Filter>
@@ -180,57 +201,54 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adapters\BattleGameData.h">
-      <Filter>src</Filter>
+      <Filter>src\adapters</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adapters\CoopBattleHost.h">
-      <Filter>src</Filter>
+      <Filter>src\adapters</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adapters\CoopNetworkBridge.h">
-      <Filter>src</Filter>
+      <Filter>src\adapters</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adapters\GameData.h">
-      <Filter>src</Filter>
+      <Filter>src\adapters</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adapters\MockGameData.h">
-      <Filter>src</Filter>
+      <Filter>src\adapters</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adapters\DefaultContentSource.h">
-      <Filter>src</Filter>
+      <Filter>src\adapters</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\content\CardLibrary.h">
-      <Filter>src</Filter>
+      <Filter>src\content</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\AdventureSession.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\CharacterSelectScene.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\MapScene.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\RestScene.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\RewardScene.h">
-      <Filter>src</Filter>
+      <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\MapGenerator.h">
-      <Filter>src</Filter>
+      <Filter>src\adventure</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\RunState.h">
-      <Filter>src</Filter>
+      <Filter>src\adventure</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\SaveManager.h">
-      <Filter>src</Filter>
+      <Filter>src\adventure</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\Reward.h">
-      <Filter>src</Filter>
+      <Filter>src\adventure</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\AppDelegate.h">
-      <Filter>src</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Classes\HelloWorldScene.h">
       <Filter>src</Filter>
     </ClInclude>
   </ItemGroup>

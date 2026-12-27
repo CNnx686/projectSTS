@@ -3,31 +3,27 @@
 #include <iostream>
 
 // 仅用于单元测试的固定数值意图，不是正式敌人配置。
-CoreEnemyIntent attack(int damage, int hits = 1)
-{
+CoreEnemyIntent attack(int damage, int hits = 1) {
     CoreEnemyIntent i;
     i.kind = CoreIntentKind::Attack;
     i.damage = damage;
     i.hits = hits;
     return i;
 }
-CoreEnemyIntent defend(int block)
-{
+CoreEnemyIntent defend(int block) {
     CoreEnemyIntent i;
     i.kind = CoreIntentKind::Defend;
     i.block = block;
     return i;
 }
-CoreEnemyIntent statusIntent(CoreIntentKind kind, StatusType status, int stacks)
-{
+CoreEnemyIntent statusIntent(CoreIntentKind kind, StatusType status, int stacks) {
     CoreEnemyIntent i;
     i.kind = kind;
     i.status = status;
     i.stacks = stacks;
     return i;
 }
-Card guard()
-{
+Card guard() {
     Card c;
     c.cost = 1;
     c.type = CardType::Skill;
@@ -35,8 +31,7 @@ Card guard()
     c.effects.push_back({EffectKind::Block, 5});
     return c;
 }
-Card strike(int damage)
-{
+Card strike(int damage) {
     Card c;
     c.cost = 1;
     c.type = CardType::Attack;
@@ -45,8 +40,7 @@ Card strike(int damage)
     return c;
 }
 
-void testRoundLoop()
-{
+void testRoundLoop() {
     Battle b(42);
     assert(b.addPlayer(80, std::vector<Card>(10, guard())));
     assert(b.addEnemy(std::make_unique<Combatant>(40), {attack(8), defend(6)}));
@@ -80,8 +74,7 @@ void testRoundLoop()
     std::cout << "Round loop and intent cycle PASS\n";
 }
 
-void testCoopMultiHit()
-{
+void testCoopMultiHit() {
     Battle b(42);
     assert(b.addPlayer(80, {guard()}));
     assert(b.addPlayer(65, {}));
@@ -102,12 +95,11 @@ void testCoopMultiHit()
     std::cout << "Coop multi-hit and independent shields PASS\n";
 }
 
-void testLeftToRightAndDecay()
-{
+void testLeftToRightAndDecay() {
     Battle b(42);
     assert(b.addPlayer(80, {}));
     assert(b.addEnemy(std::make_unique<Combatant>(40),
-        {statusIntent(CoreIntentKind::Debuff, StatusType::Vulnerable, 2)}));
+                      {statusIntent(CoreIntentKind::Debuff, StatusType::Vulnerable, 2)}));
     auto e = std::make_unique<Combatant>(40);
     e->addStatus(StatusType::Weak, 2);
     assert(b.addEnemy(std::move(e), {attack(8)}));
@@ -121,8 +113,7 @@ void testLeftToRightAndDecay()
     std::cout << "Enemy order and once-per-round decay PASS\n";
 }
 
-void testPoisonVictory()
-{
+void testPoisonVictory() {
     Battle b(42);
     assert(b.addPlayer(80, {}));
     auto e = std::make_unique<Combatant>(3);
@@ -141,8 +132,7 @@ void testPoisonVictory()
     std::cout << "Poison kills before action PASS\n";
 }
 
-void testSkipDeadEnemy()
-{
+void testSkipDeadEnemy() {
     Battle b(42);
     assert(b.addPlayer(80, {strike(10)}));
     assert(b.addEnemy(std::make_unique<Combatant>(5), {attack(100)}));
@@ -156,8 +146,7 @@ void testSkipDeadEnemy()
     std::cout << "Dead enemy skipped PASS\n";
 }
 
-void testSurvivorAndDefeat()
-{
+void testSurvivorAndDefeat() {
     Battle b(42);
     assert(b.addPlayer(80, 3, {}));
     assert(b.addPlayer(65, 10, {}));
@@ -178,12 +167,11 @@ void testSurvivorAndDefeat()
     std::cout << "Coop survivor and team defeat PASS\n";
 }
 
-void testPlayerPoisonDeath()
-{
+void testPlayerPoisonDeath() {
     Battle b(42);
     assert(b.addPlayer(80, 3, {}));
     assert(b.addEnemy(std::make_unique<Combatant>(40),
-        {statusIntent(CoreIntentKind::Debuff, StatusType::Poison, 4)}));
+                      {statusIntent(CoreIntentKind::Debuff, StatusType::Poison, 4)}));
     assert(b.startBattle());
     assert(b.endTurn(0) == PlayCardResult::Success);
     assert(b.resolveEnemyTurn());
@@ -194,8 +182,7 @@ void testPlayerPoisonDeath()
     std::cout << "Player poison death before draw PASS\n";
 }
 
-void testBuffCapAndValidation()
-{
+void testBuffCapAndValidation() {
     Battle b(42);
     assert(b.addPlayer(80, {}));
     assert(!b.addEnemy(std::make_unique<Combatant>(40), {}));
@@ -205,8 +192,7 @@ void testBuffCapAndValidation()
     buff.strengthCap = 4;
     assert(b.addEnemy(std::make_unique<Combatant>(40), {buff}));
     assert(b.startBattle());
-    for (int n = 0; n < 3; ++n)
-    {
+    for (int n = 0; n < 3; ++n) {
         assert(b.endTurn(0) == PlayCardResult::Success);
         assert(b.resolveEnemyTurn());
         assert(b.getEnemy(0).getStatus(StatusType::Strength) == (n == 0 ? 2 : 4));
@@ -214,8 +200,7 @@ void testBuffCapAndValidation()
     std::cout << "Buff cap and invalid intent rejection PASS\n";
 }
 
-int main()
-{
+int main() {
     testRoundLoop();
     testCoopMultiHit();
     testLeftToRightAndDecay();

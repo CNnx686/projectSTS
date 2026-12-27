@@ -35,31 +35,35 @@ inline bool validCheckpoint(const RunSnapshot& s) {
     // A checkpoint is a resumable post-node state, never the initial start node.
     // Keep this structural gate independent of the content catalog; RunState
     // performs the catalog-specific checks before applying the snapshot.
-    if (s.character.empty() || s.character.size() > 128 ||
-        (s.hp && *s.hp <= 0) || (s.maxHp && *s.maxHp <= 0)) return false;
+    if (s.character.empty() || s.character.size() > 128 || (s.hp && *s.hp <= 0) || (s.maxHp && *s.maxHp <= 0))
+        return false;
     if (s.deck) {
-        if (s.deck->size() < 5) return false;
+        if (s.deck->size() < 5)
+            return false;
         for (const auto& id : *s.deck) {
-            if (id.empty() || id.size() > 128) return false;
+            if (id.empty() || id.size() > 128)
+                return false;
         }
     }
     if (s.relics) {
         for (const auto& id : *s.relics) {
-            if (id.empty() || id.size() > 128) return false;
+            if (id.empty() || id.size() > 128)
+                return false;
         }
     }
     for (const auto& entry : s.rewardAppearCount) {
-        if (entry.first.empty() || entry.first.size() > 128 ||
-            entry.second == 0 || entry.second > 2) return false;
+        if (entry.first.empty() || entry.first.size() > 128 || entry.second == 0 || entry.second > 2)
+            return false;
     }
 
     const auto& path = s.visitedNodes;
-    if (s.currentNode <= 0 || path.size() < 2 ||
-        path.front() != 0 || path.back() != s.currentNode) return false;
+    if (s.currentNode <= 0 || path.size() < 2 || path.front() != 0 || path.back() != s.currentNode)
+        return false;
     const auto map = MapGenerator::generate(s.mapSeed);
     // The map is a finite layered DAG. A longer path cannot be valid, and
     // rejecting it here also bounds work for caller-constructed snapshots.
-    if (map.empty() || path.size() > map.size()) return false;
+    if (map.empty() || path.size() > map.size())
+        return false;
     int previous = path.front();
     for (std::size_t i = 1; i < path.size(); ++i) {
         if (previous < 0 || static_cast<std::size_t>(previous) >= map.size())
@@ -70,10 +74,12 @@ inline bool validCheckpoint(const RunSnapshot& s) {
         // Range-check both endpoints before indexing the map, then verify the
         // directed edge. This keeps the validator safe even if map topology changes.
         const auto& next = map[static_cast<std::size_t>(previous)].next;
-        if (std::find(next.begin(), next.end(), candidate) == next.end()) return false;
+        if (std::find(next.begin(), next.end(), candidate) == next.end())
+            return false;
         previous = candidate;
     }
-    if (previous < 0 || static_cast<std::size_t>(previous) >= map.size()) return false;
+    if (previous < 0 || static_cast<std::size_t>(previous) >= map.size())
+        return false;
     return map[static_cast<std::size_t>(previous)].kind != NodeKind::Boss;
 }
 

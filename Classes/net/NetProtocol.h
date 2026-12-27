@@ -8,8 +8,21 @@
 
 namespace sts::net {
 
-enum class Msg { Hello, Ready, SelectCharacter, StartBattle, PlayCard, EndTurn,
-                 ActionRejected, Snapshot, EventList, BattleEnd, Ping, Pong, Room };
+enum class Msg {
+    Hello,
+    Ready,
+    SelectCharacter,
+    StartBattle,
+    PlayCard,
+    EndTurn,
+    ActionRejected,
+    Snapshot,
+    EventList,
+    BattleEnd,
+    Ping,
+    Pong,
+    Room
+};
 
 struct Message {
     Msg type;

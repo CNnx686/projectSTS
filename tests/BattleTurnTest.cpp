@@ -3,8 +3,7 @@
 #include <iostream>
 #include <set>
 
-Card makeGuard()
-{
+Card makeGuard() {
     Card card;
     card.id = "test_guard";
     card.cost = 1;
@@ -17,8 +16,7 @@ Card makeGuard()
     return card;
 }
 
-void testSinglePlayer()
-{
+void testSinglePlayer() {
     Battle battle(42);
     assert(battle.addPlayer(80, std::vector<Card>(10, makeGuard())));
     assert(battle.addEnemy(std::make_unique<Combatant>(40)));
@@ -39,8 +37,7 @@ void testSinglePlayer()
     std::cout << "Single player end turn PASS\n";
 }
 
-void testTwoPlayers()
-{
+void testTwoPlayers() {
     Battle battle(42);
     std::vector<Card> cards(10, makeGuard());
     assert(battle.addPlayer(80, cards));
@@ -66,8 +63,7 @@ void testTwoPlayers()
     std::cout << "Two player turn order PASS\n";
 }
 
-void testInvalidActions()
-{
+void testInvalidActions() {
     Battle battle(42);
     std::vector<Card> cards(10, makeGuard());
     assert(battle.addPlayer(80, cards));
@@ -92,8 +88,7 @@ void testInvalidActions()
     std::cout << "Invalid end turn PASS\n";
 }
 
-void testUnplayedPower()
-{
+void testUnplayedPower() {
     Card power;
     power.id = "test_power";
     power.type = CardType::Power;
@@ -111,8 +106,7 @@ void testUnplayedPower()
     std::cout << "Unplayed power discard PASS\n";
 }
 
-void testNoEarlyDecay()
-{
+void testNoEarlyDecay() {
     Battle battle(42);
     Card card = makeGuard();
     card.effects.push_back({EffectKind::ApplyStatus, 2, 1, StatusType::Weak, {}});
@@ -133,8 +127,7 @@ void testNoEarlyDecay()
     std::cout << "No premature status decay PASS\n";
 }
 
-void testVictoryGuard()
-{
+void testVictoryGuard() {
     Card attack;
     attack.type = CardType::Attack;
     attack.target = TargetType::Enemy;
@@ -150,8 +143,7 @@ void testVictoryGuard()
     std::cout << "Finished battle guard PASS\n";
 }
 
-int main()
-{
+int main() {
     testSinglePlayer();
     testTwoPlayers();
     testInvalidActions();

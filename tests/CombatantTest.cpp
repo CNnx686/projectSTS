@@ -8,98 +8,81 @@
 // ==================================================
 // T1：基础伤害与力量
 // ==================================================
-void testT1()
-{
+void testT1() {
     Combatant attacker(80);
     Combatant defender(40);
 
     attacker.addStatus(StatusType::Strength, 3);
 
-    int damage = Battle::calculateDamage(
-        6, attacker, defender);
+    int damage = Battle::calculateDamage(6, attacker, defender);
 
     assert(damage == 9);
 }
 
-
 // ==================================================
 // T2：虚弱修正
 // ==================================================
-void testT2()
-{
+void testT2() {
     Combatant attacker(80);
     Combatant defender(40);
 
     attacker.addStatus(StatusType::Strength, 3);
     attacker.addStatus(StatusType::Weak, 1);
 
-    int damage = Battle::calculateDamage(
-        6, attacker, defender);
+    int damage = Battle::calculateDamage(6, attacker, defender);
 
     assert(damage == 6);
 }
 
-
 // ==================================================
 // T3：脆弱修正
 // ==================================================
-void testT3()
-{
+void testT3() {
     Combatant attacker(80);
     Combatant defender(40);
 
     defender.addStatus(StatusType::Vulnerable, 1);
 
-    int damage = Battle::calculateDamage(
-        6, attacker, defender);
+    int damage = Battle::calculateDamage(6, attacker, defender);
 
     assert(damage == 9);
 }
 
-
 // ==================================================
 // T4：负力量
 // ==================================================
-void testT4()
-{
+void testT4() {
     Combatant attacker(80);
     Combatant defender(40);
 
     attacker.addStatus(StatusType::Strength, -2);
 
-    int damage = Battle::calculateDamage(
-        6, attacker, defender);
+    int damage = Battle::calculateDamage(6, attacker, defender);
 
     assert(damage == 4);
 }
 
-
 // ==================================================
 // T5：负力量下限
 // ==================================================
-void testT5()
-{
+void testT5() {
     Combatant attacker(80);
     Combatant defender(40);
 
     attacker.addStatus(StatusType::Strength, -5);
 
     // 力量最低为-3
-    assert(attacker.getStatus(
-        StatusType::Strength) == -3);
+    assert(attacker.getStatus(StatusType::Strength) == -3);
 
-    int damage = Battle::calculateDamage(
-        6, attacker, defender);
+    int damage = Battle::calculateDamage(6, attacker, defender);
 
     assert(damage == 3);
 }
 
-
 // ==================================================
 // T6：临时护盾吸收
 // ==================================================
-void testT6()
-{
+void testT6() {
     Combatant defender(40);
 
     defender.addBlock(5);
@@ -112,12 +95,10 @@ void testT6()
     assert(defender.getHp() == 37);
 }
 
-
 // ==================================================
 // T7：两种护盾的吸收顺序
 // ==================================================
-void testT7()
-{
+void testT7() {
     Combatant defender(40);
 
     defender.addBlock(5);
@@ -135,12 +116,10 @@ void testT7()
     assert(defender.getHp() == 40);
 }
 
-
 // ==================================================
 // T8：中毒绕过两种护盾
 // ==================================================
-void testT8()
-{
+void testT8() {
     Combatant defender(40);
 
     defender.addBlock(6);
@@ -158,12 +137,10 @@ void testT8()
     assert(defender.getPersistentBlock() == 4);
 }
 
-
 // ==================================================
 // T9：中毒层数衰减
 // ==================================================
-void testT9()
-{
+void testT9() {
     Combatant defender(40);
 
     defender.addStatus(StatusType::Poison, 3);
@@ -174,23 +151,19 @@ void testT9()
     assert(defender.getHp() == 37);
 
     // 中毒层数减少1
-    assert(defender.getStatus(
-        StatusType::Poison) == 2);
+    assert(defender.getStatus(StatusType::Poison) == 2);
 }
-
 
 // ==================================================
 // T10：伤害最低为0
 // ==================================================
-void testT10()
-{
+void testT10() {
     Combatant attacker(80);
     Combatant defender(40);
 
     attacker.addStatus(StatusType::Strength, -3);
 
-    int damage = Battle::calculateDamage(
-        2, attacker, defender);
+    int damage = Battle::calculateDamage(2, attacker, defender);
 
     // 最终伤害不能为负数
     assert(damage == 0);
@@ -201,12 +174,10 @@ void testT10()
     assert(defender.getHp() == 40);
 }
 
-
 // ==================================================
 // 主函数：执行所有测试
 // ==================================================
-int main()
-{
+int main() {
     testT1();
     std::cout << "T1 PASS\n";
 

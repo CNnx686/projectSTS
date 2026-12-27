@@ -5,13 +5,17 @@ namespace sts {
 namespace {
 
 constexpr int lanes = 5;
-constexpr int nodeId(int row, int lane) { return 1 + lanes * (row - 1) + lane; }
+constexpr int nodeId(int row, int lane) {
+    return 1 + lanes * (row - 1) + lane;
+}
 
 // Uniform bounded draw with a fixed implementation for MSVC/MinGW replays.
 unsigned below(std::mt19937& rng, unsigned bound) {
     const auto threshold = static_cast<std::uint32_t>(0u - bound) % bound;
     std::uint32_t value;
-    do { value = static_cast<std::uint32_t>(rng()); } while (value < threshold);
+    do {
+        value = static_cast<std::uint32_t>(rng());
+    } while (value < threshold);
     return value % bound;
 }
 
@@ -22,9 +26,12 @@ NodeKind chooseKind(std::mt19937& rng, int row, int fights, int elites, int rest
     const unsigned eliteWeight = row >= 3 && elites < 2 ? 15u : 0u;
     const unsigned restWeight = !mustFight && rests == 0 ? 10u : 0u;
     const unsigned roll = below(rng, 55 + chestWeight + eliteWeight + restWeight);
-    if (roll < 55) return NodeKind::Fight;
-    if (roll < 55 + chestWeight) return NodeKind::Chest;
-    if (roll < 55 + chestWeight + eliteWeight) return NodeKind::Elite;
+    if (roll < 55)
+        return NodeKind::Fight;
+    if (roll < 55 + chestWeight)
+        return NodeKind::Chest;
+    if (roll < 55 + chestWeight + eliteWeight)
+        return NodeKind::Elite;
     return NodeKind::Rest;
 }
 } // namespace
@@ -57,7 +64,8 @@ Map MapGenerator::generate(std::uint32_t seed) {
         for (int lane = 0; lane < lanes; ++lane) {
             auto& next = map[nodeId(row, lane)].next;
             next.push_back(row == 5 ? 26 : nodeId(row + 1, lane));
-            if (row == 5) continue;
+            if (row == 5)
+                continue;
             for (int other : {lane - 1, lane + 1}) {
                 if (other >= 0 && other < lanes && below(rng, 100) < 40)
                     next.push_back(nodeId(row + 1, other));

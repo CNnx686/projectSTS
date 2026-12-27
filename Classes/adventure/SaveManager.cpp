@@ -35,67 +35,73 @@ std::string_view stringView(const json::Value& value) {
 }
 
 bool read(const json::Value& value, int& out) {
-    if (!value.IsInt()) return false;
+    if (!value.IsInt())
+        return false;
     out = value.GetInt();
     return true;
 }
 
 bool read(const json::Value& value, unsigned& out) {
-    if (!value.IsUint()) return false;
+    if (!value.IsUint())
+        return false;
     out = value.GetUint();
     return true;
 }
 
 bool read(const json::Value& value, std::string& out) {
-    if (!value.IsString()) return false;
+    if (!value.IsString())
+        return false;
     out = stringView(value);
     return true;
 }
 
-template <typename T>
-bool read(const json::Value& value, std::vector<T>& out) {
-    if (!value.IsArray()) return false;
+template <typename T> bool read(const json::Value& value, std::vector<T>& out) {
+    if (!value.IsArray())
+        return false;
     out.clear(); // A present [] is distinct from an omitted field.
     out.reserve(value.Size());
     for (const auto& entry : value.GetArray()) {
-        if (!read(entry, out.emplace_back())) return false;
+        if (!read(entry, out.emplace_back()))
+            return false;
     }
     return true;
 }
 
-template <typename T>
-bool read(const json::Value& value, std::optional<T>& out) {
+template <typename T> bool read(const json::Value& value, std::optional<T>& out) {
     return read(value, out.emplace());
 }
 
 bool read(const json::Value& value, Counts& out) {
-    if (!value.IsObject()) return false;
+    if (!value.IsObject())
+        return false;
     for (const auto& entry : value.GetObject()) {
         unsigned count;
-        if (!read(entry.value, count) ||
-            !out.emplace(std::string(stringView(entry.name)), count).second) return false;
+        if (!read(entry.value, count) || !out.emplace(std::string(stringView(entry.name)), count).second)
+            return false;
     }
     return true;
 }
 
-template <typename T>
-bool field(const json::Value& object, const char* key, T& out) {
+template <typename T> bool field(const json::Value& object, const char* key, T& out) {
     const auto it = object.FindMember(key);
     return it == object.MemberEnd() || read(it->value, out);
 }
 
 LoadResult decode(std::string_view bytes) {
-    if (bytes.substr(0, 3) == "\xEF\xBB\xBF") bytes.remove_prefix(3);
+    if (bytes.substr(0, 3) == "\xEF\xBB\xBF")
+        bytes.remove_prefix(3);
     // RapidJSON uses a zero sentinel, even with a length-delimited input.
-    if (bytes.find('\0') != bytes.npos) return {SaveStatus::Corrupt, {}};
+    if (bytes.find('\0') != bytes.npos)
+        return {SaveStatus::Corrupt, {}};
     json::Document doc;
-    doc.Parse<json::kParseValidateEncodingFlag | json::kParseIterativeFlag>(
-        bytes.data(), bytes.size());
-    if (doc.HasParseError() || !doc.IsObject()) return {SaveStatus::Corrupt, {}};
+    doc.Parse<json::kParseValidateEncodingFlag | json::kParseIterativeFlag>(bytes.data(), bytes.size());
+    if (doc.HasParseError() || !doc.IsObject())
+        return {SaveStatus::Corrupt, {}};
 
     std::unordered_set<std::string_view> names;
     for (const auto& entry : doc.GetObject()) {
-        if (!names.insert(stringView(entry.name)).second) return {SaveStatus::Corrupt, {}};
+        if (!names.insert(stringView(entry.name)).second)
+            return {SaveStatus::Corrupt, {}};
     }
     RunSnapshot s;
     // Version is the format discriminator and must never be inferred from the
@@ -103,30 +109,32 @@ LoadResult decode(std::string_view bytes) {
     const auto version = doc.FindMember("version");
     if (version == doc.MemberEnd() || !read(version->value, s.version))
         return {SaveStatus::Corrupt, {}};
-    if (s.version != 1) return {SaveStatus::Incompatible, {}};
+    if (s.version != 1)
+        return {SaveStatus::Incompatible, {}};
     if (!field(doc, "savedAt", s.savedAt) || !field(doc, "character", s.character) ||
-        !field(doc, "hp", s.hp) || !field(doc, "maxHp", s.maxHp) ||
-        !field(doc, "deck", s.deck) || !field(doc, "relics", s.relics) ||
-        !field(doc, "mapSeed", s.mapSeed) || !field(doc, "currentNode", s.currentNode) ||
-        !field(doc, "visitedNodes", s.visitedNodes) ||
-        !field(doc, "rewardAppearCount", s.rewardAppearCount)) return {SaveStatus::Corrupt, {}};
+        !field(doc, "hp", s.hp) || !field(doc, "maxHp", s.maxHp) || !field(doc, "deck", s.deck) ||
+        !field(doc, "relics", s.relics) || !field(doc, "mapSeed", s.mapSeed) ||
+        !field(doc, "currentNode", s.currentNode) || !field(doc, "visitedNodes", s.visitedNodes) ||
+        !field(doc, "rewardAppearCount", s.rewardAppearCount))
+        return {SaveStatus::Corrupt, {}};
     return {SaveStatus::Ok, std::move(s)};
 }
 
-using Writer = json::Writer<json::StringBuffer, json::UTF8<>, json::UTF8<>,
-                            json::CrtAllocator, json::kWriteValidateEncodingFlag>;
+using Writer = json::Writer<json::StringBuffer, json::UTF8<>, json::UTF8<>, json::CrtAllocator,
+                            json::kWriteValidateEncodingFlag>;
 
 bool writeString(Writer& w, const std::string& value) {
-    return value.size() <= MaxSlotBytes &&
-           w.String(value.data(), static_cast<json::SizeType>(value.size()));
+    return value.size() <= MaxSlotBytes && w.String(value.data(), static_cast<json::SizeType>(value.size()));
 }
 
 bool writeList(Writer& w, const char* key, const std::optional<std::vector<std::string>>& list) {
-    if (!list) return true;
+    if (!list)
+        return true;
     w.Key(key);
     w.StartArray();
     for (const auto& item : *list) {
-        if (!writeString(w, item)) return false;
+        if (!writeString(w, item))
+            return false;
     }
     w.EndArray();
     return true;
@@ -135,34 +143,56 @@ bool writeList(Writer& w, const char* key, const std::optional<std::vector<std::
 std::string utcTimestamp() {
     const auto now = std::time(nullptr);
     std::tm utc{};
-    if (now == static_cast<std::time_t>(-1)) return {};
+    if (now == static_cast<std::time_t>(-1))
+        return {};
 #ifdef _WIN32
-    if (gmtime_s(&utc, &now) != 0) return {};
+    if (gmtime_s(&utc, &now) != 0)
+        return {};
 #else
-    if (!gmtime_r(&now, &utc)) return {};
+    if (!gmtime_r(&now, &utc))
+        return {};
 #endif
     char text[21];
-    if (!std::strftime(text, sizeof(text), "%Y-%m-%dT%H:%M:%SZ", &utc)) return {};
+    if (!std::strftime(text, sizeof(text), "%Y-%m-%dT%H:%M:%SZ", &utc))
+        return {};
     return text;
 }
 
 bool encode(const RunSnapshot& s, const std::string& savedAt, json::StringBuffer& buffer) {
     Writer w(buffer);
     w.StartObject();
-    w.Key("version"); w.Int(s.version);
-    w.Key("savedAt"); if (!writeString(w, savedAt)) return false;
-    w.Key("character"); if (!writeString(w, s.character)) return false;
-    if (s.hp) { w.Key("hp"); w.Int(*s.hp); }
-    if (s.maxHp) { w.Key("maxHp"); w.Int(*s.maxHp); }
-    if (!writeList(w, "deck", s.deck) || !writeList(w, "relics", s.relics)) return false;
-    w.Key("mapSeed"); w.Uint(s.mapSeed);
-    w.Key("currentNode"); w.Int(s.currentNode);
-    w.Key("visitedNodes"); w.StartArray();
-    for (int id : s.visitedNodes) w.Int(id);
+    w.Key("version");
+    w.Int(s.version);
+    w.Key("savedAt");
+    if (!writeString(w, savedAt))
+        return false;
+    w.Key("character");
+    if (!writeString(w, s.character))
+        return false;
+    if (s.hp) {
+        w.Key("hp");
+        w.Int(*s.hp);
+    }
+    if (s.maxHp) {
+        w.Key("maxHp");
+        w.Int(*s.maxHp);
+    }
+    if (!writeList(w, "deck", s.deck) || !writeList(w, "relics", s.relics))
+        return false;
+    w.Key("mapSeed");
+    w.Uint(s.mapSeed);
+    w.Key("currentNode");
+    w.Int(s.currentNode);
+    w.Key("visitedNodes");
+    w.StartArray();
+    for (int id : s.visitedNodes)
+        w.Int(id);
     w.EndArray();
-    w.Key("rewardAppearCount"); w.StartObject();
+    w.Key("rewardAppearCount");
+    w.StartObject();
     for (const auto& entry : s.rewardAppearCount) {
-        if (!writeString(w, entry.first)) return false;
+        if (!writeString(w, entry.first))
+            return false;
         w.Uint(entry.second);
     }
     w.EndObject();
@@ -187,13 +217,15 @@ struct StagingFile {
                 file = directory / "snapshot";
                 return true;
             }
-            if (ec && ec != std::errc::file_exists) return false;
+            if (ec && ec != std::errc::file_exists)
+                return false;
         }
         return false;
     }
 
     ~StagingFile() {
-        if (directory.empty()) return;
+        if (directory.empty())
+            return;
         std::error_code ignored;
         fs::remove(file, ignored);
         fs::remove(directory, ignored);
@@ -204,62 +236,75 @@ struct StagingFile {
 SaveManager::SaveManager(std::filesystem::path file) : file_(std::move(file)) {}
 
 LoadResult SaveManager::load() const {
-    if (file_.empty()) return {SaveStatus::IoError, {}};
+    if (file_.empty())
+        return {SaveStatus::IoError, {}};
     // Match clearSlot(): never follow a symlink or attempt to parse a directory
     // as a save file. The slot is an application-owned regular file.
     std::error_code ec;
     const auto linkStatus = fs::symlink_status(file_, ec);
-    if (ec == std::errc::no_such_file_or_directory ||
-        (!ec && linkStatus.type() == fs::file_type::not_found))
+    if (ec == std::errc::no_such_file_or_directory || (!ec && linkStatus.type() == fs::file_type::not_found))
         return {SaveStatus::Missing, {}};
-    if (ec || !fs::is_regular_file(linkStatus)) return {SaveStatus::IoError, {}};
+    if (ec || !fs::is_regular_file(linkStatus))
+        return {SaveStatus::IoError, {}};
     std::ifstream in(file_, std::ios::binary);
-    if (!in) return {SaveStatus::IoError, {}};
+    if (!in)
+        return {SaveStatus::IoError, {}};
     std::string bytes;
     std::array<char, 8192> chunk;
     do {
         in.read(chunk.data(), chunk.size());
         const auto n = static_cast<std::size_t>(in.gcount());
-        if (bytes.size() + n > MaxSlotBytes) return {SaveStatus::Corrupt, {}};
+        if (bytes.size() + n > MaxSlotBytes)
+            return {SaveStatus::Corrupt, {}};
         bytes.append(chunk.data(), n);
     } while (in);
-    if (in.bad() || !in.eof()) return {SaveStatus::IoError, {}};
+    if (in.bad() || !in.eof())
+        return {SaveStatus::IoError, {}};
     return decode(bytes);
 }
 
 SaveStatus SaveManager::save(const RunSnapshot& snapshot) const {
-    if (snapshot.version != 1) return SaveStatus::Incompatible;
-    if (!validCheckpoint(snapshot)) return SaveStatus::Corrupt;
+    if (snapshot.version != 1)
+        return SaveStatus::Incompatible;
+    if (!validCheckpoint(snapshot))
+        return SaveStatus::Corrupt;
     const std::string savedAt = snapshot.savedAt.empty() ? utcTimestamp() : snapshot.savedAt;
-    if (savedAt.empty()) return SaveStatus::IoError;
+    if (savedAt.empty())
+        return SaveStatus::IoError;
     json::StringBuffer buffer;
-    if (!encode(snapshot, savedAt, buffer)) return SaveStatus::Corrupt;
-    if (file_.empty()) return SaveStatus::IoError;
+    if (!encode(snapshot, savedAt, buffer))
+        return SaveStatus::Corrupt;
+    if (file_.empty())
+        return SaveStatus::IoError;
     // Refuse to replace symlinks, directories, or other special slot targets.
     std::error_code targetError;
     const auto targetStatus = fs::symlink_status(file_, targetError);
     if (targetError && targetError != std::errc::no_such_file_or_directory)
         return SaveStatus::IoError;
-    if (!targetError && targetStatus.type() != fs::file_type::not_found &&
-        !fs::is_regular_file(targetStatus)) return SaveStatus::IoError;
+    if (!targetError && targetStatus.type() != fs::file_type::not_found && !fs::is_regular_file(targetStatus))
+        return SaveStatus::IoError;
     StagingFile staging;
-    if (!staging.create(file_)) return SaveStatus::IoError;
+    if (!staging.create(file_))
+        return SaveStatus::IoError;
     std::ofstream out(staging.file, std::ios::binary | std::ios::trunc);
     out.write(buffer.GetString(), static_cast<std::streamsize>(buffer.GetSize()));
     out.close();
-    if (!out) return SaveStatus::IoError;
+    if (!out)
+        return SaveStatus::IoError;
     std::error_code ec;
     fs::rename(staging.file, file_, ec);
     return ec ? SaveStatus::IoError : SaveStatus::Ok;
 }
 
 SaveStatus SaveManager::clearSlot() const {
-    if (file_.empty()) return SaveStatus::IoError;
+    if (file_.empty())
+        return SaveStatus::IoError;
     std::error_code ec;
     const auto status = fs::symlink_status(file_, ec);
-    if (status.type() == fs::file_type::not_found &&
-        (!ec || ec == std::errc::no_such_file_or_directory)) return SaveStatus::Ok;
-    if (ec || !fs::is_regular_file(status)) return SaveStatus::IoError;
+    if (status.type() == fs::file_type::not_found && (!ec || ec == std::errc::no_such_file_or_directory))
+        return SaveStatus::Ok;
+    if (ec || !fs::is_regular_file(status))
+        return SaveStatus::IoError;
     fs::remove(file_, ec);
     return ec ? SaveStatus::IoError : SaveStatus::Ok;
 }

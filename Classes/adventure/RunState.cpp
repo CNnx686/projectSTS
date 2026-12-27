@@ -1,4 +1,4 @@
-﻿#include "RunState.h"
+#include "RunState.h"
 #include <algorithm>
 #include <atomic>
 #include <set>
@@ -15,17 +15,19 @@ std::uint64_t nextActionId() {
 
 RunState::RunState(GameData& data) : data_(data) {}
 RunState::~RunState() {
-    if (battle_) data_.abandonBattle(battle_->battleId);
+    if (battle_)
+        data_.abandonBattle(battle_->battleId);
 }
 
 Result RunState::startRun(const std::string& characterId, std::uint32_t seed) {
     const auto characters = data_.characters();
     const auto it = std::find_if(characters.begin(), characters.end(),
-        [&](const Character& candidate) { return candidate.id == characterId; });
+                                 [&](const Character& candidate) { return candidate.id == characterId; });
     if (it == characters.end() || it->maxHp <= 0 || it->deck.empty())
         return {Error::BadCharacter, u8"角色或初始牌组无效"};
 
-    if (battle_) data_.abandonBattle(battle_->battleId);
+    if (battle_)
+        data_.abandonBattle(battle_->battleId);
     character_ = *it;
     relics_ = it->relics;
     deck_ = it->deck;
@@ -44,12 +46,14 @@ Result RunState::startRun(const std::string& characterId, std::uint32_t seed) {
 }
 
 std::vector<int> RunState::reachableNodes() const {
-    if (phase_ != Phase::MapSelect) return {};
+    if (phase_ != Phase::MapSelect)
+        return {};
     return map_[current_].next;
 }
 
 Result RunState::enterNode(int id) {
-    if (phase_ != Phase::MapSelect) return {Error::WrongPhase, u8"当前不能选路"};
+    if (phase_ != Phase::MapSelect)
+        return {Error::WrongPhase, u8"当前不能选路"};
     const auto& next = map_[current_].next;
     if (std::find(next.begin(), next.end(), id) == next.end())
         return {Error::Unreachable, u8"只能前往连线指向的下一节点"};
@@ -82,8 +86,7 @@ Result RunState::enterNode(int id) {
     std::seed_seq source{seed_, static_cast<std::uint32_t>(id)};
     std::uint32_t battleSeed;
     source.generate(&battleSeed, &battleSeed + 1);
-    battle_ = BattleInput{nextActionId(), id, kind, *character_, hp_,
-                          deck_, relics_, battleSeed};
+    battle_ = BattleInput{nextActionId(), id, kind, *character_, hp_, deck_, relics_, battleSeed};
     data_.registerBattleId(battle_->battleId);
     phase_ = Phase::Battle;
     current_ = id;
@@ -106,7 +109,8 @@ Result RunState::finishBattle(BattleResult result) {
         std::seed_seq source{seed_, static_cast<std::uint32_t>(current_), 2u};
         std::mt19937 rng(source);
         auto cards = drawReward(data_.rewardPools(character_->id), appearances_, rng);
-        for (const auto& id : cards) ++appearances_[id];
+        for (const auto& id : cards)
+            ++appearances_[id];
         offer_ = Offer{nextActionId(), std::move(cards)};
         phase_ = Phase::Reward;
     }
@@ -116,7 +120,8 @@ Result RunState::finishBattle(BattleResult result) {
 }
 
 Result RunState::chooseReward(OfferId id, const CardId& card) {
-    if (!offer_ || offer_->id != id) return {Error::Stale, u8"该奖励已结束"};
+    if (!offer_ || offer_->id != id)
+        return {Error::Stale, u8"该奖励已结束"};
     const auto& cards = offer_->cards;
     if (std::find(cards.begin(), cards.end(), card) == cards.end())
         return {Error::NotOffered, u8"请选择本次展示的卡牌"};
@@ -125,7 +130,8 @@ Result RunState::chooseReward(OfferId id, const CardId& card) {
 }
 
 Result RunState::skipReward(OfferId id) {
-    if (!offer_ || offer_->id != id) return {Error::Stale, u8"该奖励已结束"};
+    if (!offer_ || offer_->id != id)
+        return {Error::Stale, u8"该奖励已结束"};
     offer_.reset();
     phase_ = Phase::MapSelect;
     return {Error::Ok, {}};
@@ -137,7 +143,8 @@ void RunState::finishNode() {
 }
 
 Result RunState::restHeal(std::uint64_t id) {
-    if (phase_ != Phase::Rest || id != nodeAction_) return {Error::Stale, u8"休息操作已过期"};
+    if (phase_ != Phase::Rest || id != nodeAction_)
+        return {Error::Stale, u8"休息操作已过期"};
     const int maxHp = character_->maxHp;
     hp_ += std::min(maxHp - hp_, static_cast<int>(3LL * maxHp / 10));
     finishNode();
@@ -145,19 +152,24 @@ Result RunState::restHeal(std::uint64_t id) {
 }
 
 Result RunState::removeCardAt(std::uint64_t id, std::size_t position) {
-    if (phase_ != Phase::Rest || id != nodeAction_) return {Error::Stale, u8"休息操作已过期"};
-    if (position >= deck_.size()) return {Error::BadCard, u8"请选择牌组中的一张牌"};
-    if (deck_.size() <= 5) return {Error::BadCard, u8"牌组太薄"};
+    if (phase_ != Phase::Rest || id != nodeAction_)
+        return {Error::Stale, u8"休息操作已过期"};
+    if (position >= deck_.size())
+        return {Error::BadCard, u8"请选择牌组中的一张牌"};
+    if (deck_.size() <= 5)
+        return {Error::BadCard, u8"牌组太薄"};
     deck_.erase(deck_.begin() + static_cast<std::ptrdiff_t>(position));
     finishNode();
     return {};
 }
 
 Result RunState::takeRelic(std::uint64_t id, const std::string& relic) {
-    if (!chest_ || id != chest_->id) return {Error::Stale, u8"宝箱操作已过期"};
+    if (!chest_ || id != chest_->id)
+        return {Error::Stale, u8"宝箱操作已过期"};
     const auto canonical = data_.canonicalRelicId(relic);
     std::optional<std::string> offered;
-    if (chest_->relic) offered = data_.canonicalRelicId(*chest_->relic);
+    if (chest_->relic)
+        offered = data_.canonicalRelicId(*chest_->relic);
     if (!canonical || !offered || *canonical != *offered)
         return {Error::NotOffered, u8"请选择当前宝箱中的遗物"};
     if (std::find(relics_.begin(), relics_.end(), *canonical) != relics_.end())
@@ -168,13 +180,15 @@ Result RunState::takeRelic(std::uint64_t id, const std::string& relic) {
 }
 
 Result RunState::skipChest(std::uint64_t id) {
-    if (!chest_ || id != chest_->id) return {Error::Stale, u8"宝箱操作已过期"};
+    if (!chest_ || id != chest_->id)
+        return {Error::Stale, u8"宝箱操作已过期"};
     finishNode();
     return {};
 }
 
 std::optional<RunSnapshot> RunState::checkpoint() const {
-    if (phase_ != Phase::MapSelect || current_ == 0) return std::nullopt;
+    if (phase_ != Phase::MapSelect || current_ == 0)
+        return std::nullopt;
     RunSnapshot saved;
     saved.character = character_->id;
     saved.hp = hp_;
@@ -189,27 +203,33 @@ std::optional<RunSnapshot> RunState::checkpoint() const {
 }
 
 SaveStatus RunState::restore(const RunSnapshot& saved) {
-    if (saved.version != 1) return SaveStatus::Incompatible;
-    if (!validCheckpoint(saved)) return SaveStatus::Corrupt;
+    if (saved.version != 1)
+        return SaveStatus::Incompatible;
+    if (!validCheckpoint(saved))
+        return SaveStatus::Corrupt;
     const auto characters = data_.characters();
-    if (characters.empty()) return SaveStatus::Corrupt;
+    if (characters.empty())
+        return SaveStatus::Corrupt;
     const auto chosen = std::find_if(characters.begin(), characters.end(),
-        [&](const Character& c) { return c.id == saved.character; });
+                                     [&](const Character& c) { return c.id == saved.character; });
     // §9.2: old saves may reference a retired hero or cards.
     Character character = chosen == characters.end() ? characters.front() : *chosen;
     character.maxHp = saved.maxHp.value_or(character.maxHp);
     const int hp = saved.hp.value_or(character.maxHp);
-    if (character.maxHp <= 0 || hp <= 0) return SaveStatus::Corrupt;
+    if (character.maxHp <= 0 || hp <= 0)
+        return SaveStatus::Corrupt;
 
     std::vector<CardId> deck;
     for (const auto& id : saved.deck ? *saved.deck : character.deck) {
         const auto card = data_.card(id);
-        if (!card && saved.deck) continue;
+        if (!card && saved.deck)
+            continue;
         if (!card || (card->pool != "common" && card->pool != character.id))
             return SaveStatus::Incompatible;
         deck.push_back(id);
     }
-    if (saved.deck && deck.size() < 5) return SaveStatus::Corrupt;
+    if (saved.deck && deck.size() < 5)
+        return SaveStatus::Corrupt;
 
     auto relics = saved.relics.value_or(character.relics);
     std::set<std::string> canonicalRelics;
@@ -230,7 +250,8 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
 
     // Apply only after the entire snapshot has passed catalog validation.
     // This keeps the current live run untouched when a save is incompatible.
-    if (battle_) data_.abandonBattle(battle_->battleId);
+    if (battle_)
+        data_.abandonBattle(battle_->battleId);
     battle_.reset();
     offer_.reset();
     seed_ = saved.mapSeed;

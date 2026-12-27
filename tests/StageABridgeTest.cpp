@@ -27,10 +27,11 @@ using namespace std::chrono_literals;
 using Notices = std::vector<CoopNotice>;
 namespace fs = std::filesystem;
 
-void ok(Result r) { assert(r.code == Error::Ok); }
+void ok(Result r) {
+    assert(r.code == Error::Ok);
+}
 
-template<class Predicate>
-void until(Predicate done) {
+template <class Predicate> void until(Predicate done) {
     const auto deadline = std::chrono::steady_clock::now() + 10s;
     while (!done()) {
         assert(std::chrono::steady_clock::now() < deadline);
@@ -55,7 +56,8 @@ void catalogAndSolo() {
         assert(pools.exclusive.size() == (warrior ? 3u : 4u));
         assert(std::count(pools.common.begin(), pools.common.end(), "strike") == (warrior ? 1 : 0));
         assert(std::count(pools.common.begin(), pools.common.end(), guard) == 1);
-        for (const auto& id : pools.exclusive) assert(data->card(id)->pool == hero.id);
+        for (const auto& id : pools.exclusive)
+            assert(data->card(id)->pool == hero.id);
         all.insert(pools.common.begin(), pools.common.end());
         all.insert(pools.exclusive.begin(), pools.exclusive.end());
         assert(data->card(guard)->text.find(std::to_string(block)) != std::string::npos);
@@ -71,7 +73,9 @@ void catalogAndSolo() {
         ok(data->playCard(in.battleId, 1, view.hand.at(0).instance, 0));
         auto log = data->eventsAfter(in.battleId, 0);
         int casts = 1;
-        for (const auto& e : log.events) if (e.kind == EventKind::ChainCast) ++casts;
+        for (const auto& e : log.events)
+            if (e.kind == EventKind::ChainCast)
+                ++casts;
         assert(data->battleView().player.block == block * casts);
         assert(data->eventsAfter(in.battleId, log.nextCursor).events.empty());
         ok(data->abandonBattle(in.battleId));
@@ -82,7 +86,7 @@ void catalogAndSolo() {
         auto c = source->coreCard(id);
         assert(c && c->id == id && c->cost == data->card(id)->cost && Battle::canResolveCard(*c));
     }
-    for (auto id : {"veteran_gloves","star_poker","iron_wall","poison_coating","embers"})
+    for (auto id : {"veteran_gloves", "star_poker", "iron_wall", "poison_coating", "embers"})
         assert(data->relicName(id) && !data->relicName(id)->empty());
 
     std::set<CoreEnemyKind> enemies;
@@ -106,19 +110,24 @@ void catalogAndSolo() {
     RunState run(*data);
     ok(run.startRun("hayek", 42));
     for (int node : run.reachableNodes())
-        if (run.map()[node].kind == NodeKind::Fight) { ok(run.enterNode(node)); break; }
+        if (run.map()[node].kind == NodeKind::Fight) {
+            ok(run.enterNode(node));
+            break;
+        }
     assert(run.battleInput());
     ok(data->beginBattle(*run.battleInput()));
     for (int i = 0; i < 100 && !data->outcome(); ++i) {
         auto v = data->battleView();
-        auto enemy = std::find_if(v.enemies.begin(), v.enemies.end(), [](const Unit& e){return e.hp > 0;});
-        auto card = std::find_if(v.hand.begin(), v.hand.end(), [&](const HandCard& h){
+        auto enemy = std::find_if(v.enemies.begin(), v.enemies.end(), [](const Unit& e) { return e.hp > 0; });
+        auto card = std::find_if(v.hand.begin(), v.hand.end(), [&](const HandCard& h) {
             auto c = data->card(h.card);
             return c->cost <= v.energy && (c->type == Type::Attack || c->cost == 0);
         });
-        if (card == v.hand.end()) ok(data->endTurn(v.battleId, v.revision));
-        else ok(data->playCard(v.battleId, v.revision, card->instance,
-            data->card(card->card)->target == Target::Self ? 0 : enemy->id));
+        if (card == v.hand.end())
+            ok(data->endTurn(v.battleId, v.revision));
+        else
+            ok(data->playCard(v.battleId, v.revision, card->instance,
+                              data->card(card->card)->target == Target::Self ? 0 : enemy->id));
     }
     assert(data->outcome() && data->outcome()->won);
     ok(run.finishBattle(*data->outcome()));
@@ -133,14 +142,14 @@ struct Pair {
     CoopSession host, guest;
     Notices local, remote;
 
-    Pair(const GameData& data, const char* p0, const char* p1)
-        : host(data), guest(data) {
-        connect(p0, p1);
-    }
+    Pair(const GameData& data, const char* p0, const char* p1) : host(data), guest(data) { connect(p0, p1); }
     void connect(const char* p0, const char* p1) {
         ok(host.host(0));
         ok(guest.join("127.0.0.1", host.room().port));
-        until([&]{ pump(); return guest.room().peerConnected; });
+        until([&] {
+            pump();
+            return guest.room().peerConnected;
+        });
         ok(host.selectCharacter(p0));
         ok(guest.selectCharacter(p1));
         ready();
@@ -148,13 +157,18 @@ struct Pair {
     void ready() {
         ok(host.ready(true));
         ok(guest.ready(true));
-        until([&]{ pump(); return guest.room().ready[0] && guest.room().ready[1]; });
+        until([&] {
+            pump();
+            return guest.room().ready[0] && guest.room().ready[1];
+        });
     }
     void pump() {
         auto add = [](Notices& dst, Notices batch) {
             for (auto& n : batch) {
-                if (n.kind != Notice::Started && n.kind != Notice::Updated) continue;
-                assert(n.snapshot && n.snapshot->battleId == n.battleId && n.snapshot->revision == n.revision);
+                if (n.kind != Notice::Started && n.kind != Notice::Updated)
+                    continue;
+                assert(n.snapshot && n.snapshot->battleId == n.battleId &&
+                       n.snapshot->revision == n.revision);
                 dst.push_back(std::move(n));
             }
         };
@@ -162,8 +176,11 @@ struct Pair {
         add(remote, guest.poll());
     }
     const CoopNotice& sync(std::uint64_t revision) {
-        until([&]{ pump(); return !remote.empty() && remote.back().revision == revision &&
-            remote.back().battleId == host.snapshot()->battleId; });
+        until([&] {
+            pump();
+            return !remote.empty() && remote.back().revision == revision &&
+                   remote.back().battleId == host.snapshot()->battleId;
+        });
         auto& h = local.back();
         auto& g = remote.back();
         assert(h.gap == g.gap && h.revision == g.revision && h.battleId == g.battleId);
@@ -189,7 +206,8 @@ void contentFromJson() {
     const auto root = fs::current_path() / "catalog";
     assert(fs::create_directory(root));
     for (const auto& entry : fs::directory_iterator(defaultContentDirectory()))
-        if (entry.path().extension() == ".json") fs::copy_file(entry, root / entry.path().filename());
+        if (entry.path().extension() == ".json")
+            fs::copy_file(entry, root / entry.path().filename());
     const auto file = root / "enemies.json";
     std::ifstream input(file, std::ios::binary);
     std::string json{std::istreambuf_iterator<char>(input), {}};
@@ -247,8 +265,8 @@ void contentFromJson() {
     // and scaled values tell whether this roll is representable on the wire.
     for (int low : {555554, 555556}) {
         auto ranged = json;
-        for (const auto& change : {std::make_pair("\"maxHp\": 17", low),
-                                   std::make_pair("\"maxHpMax\": 18", low + 1)}) {
+        for (const auto& change :
+             {std::make_pair("\"maxHp\": 17", low), std::make_pair("\"maxHpMax\": 18", low + 1)}) {
             const std::string key = change.first;
             const auto pos = ranged.find(key);
             assert(pos != std::string::npos);
@@ -266,7 +284,10 @@ void contentFromJson() {
                 assert(u.maxHp == 999998 || u.maxHp == 999999);
         } else {
             assert(result.code == Error::BadResult);
-            until([&]{ edge.pump(); return edge.guest.room().phase == RoomPhase::Offline; });
+            until([&] {
+                edge.pump();
+                return edge.guest.room().phase == RoomPhase::Offline;
+            });
             assert(edge.host.room().phase == RoomPhase::Offline);
             assert(!edge.guest.snapshot() && !edge.host.snapshot());
             assert(edge.local.empty() && edge.remote.empty());
@@ -277,11 +298,13 @@ void contentFromJson() {
         }
     }
     fs::remove_all(root);
-    std::cout << "PASS wire bounds: rolled HP 999998..999999 accepted, 1000001..1000003 refused, restart rev1\n";
+    std::cout
+        << "PASS wire bounds: rolled HP 999998..999999 accepted, 1000001..1000003 refused, restart rev1\n";
 }
 
 class CustomSource final : public BattleContentSource {
     const std::shared_ptr<const BattleContentSource> base = makeDefaultContentSource();
+
 public:
     std::vector<Character> characters() const override { return base->characters(); }
     std::optional<sts::Card> card(const CardId& id) const override { return base->card(id); }
@@ -333,7 +356,8 @@ void publicationLimits() {
                          {IntentKind::Burrow, 0, 1, 500000 + extra, 0, {}}};
         ok(pair.host.startBattle(0, fixed));
         const auto id = pair.sync(1).battleId;
-        for (int i = 0; i < 3; ++i) pair.end();
+        for (int i = 0; i < 3; ++i)
+            pair.end();
         assert(pair.guest.snapshot()->enemy.persistentBlock == 500000);
         if (!extra) {
             const auto& fifth = pair.end();
@@ -374,12 +398,16 @@ void ruleAndDisconnect() {
     assert(first->enemies.size() == 2 && first->enemy.intent->hits == 2);
     assert(pair.host.playCard(first->battleId, 1, 0, {}).code == Error::BadCard);
     assert(pair.host.snapshot()->revision == 1);
-    for (int i = 0; i < 8; ++i) pair.end();
+    for (int i = 0; i < 8; ++i)
+        pair.end();
     auto& last = pair.remote.back();
     assert(first->round == 1 && first->revision == 1);
     assert(last.snapshot->enemy.intent->status == "corrosion" && last.snapshot->enemy.intent->stacks == 6);
     pair.guest.leave();
-    until([&]{ pair.host.poll(); return pair.host.room().phase == RoomPhase::Offline; });
+    until([&] {
+        pair.host.poll();
+        return pair.host.room().phase == RoomPhase::Offline;
+    });
     assert(pair.host.snapshot()->revision == last.revision && !pair.host.snapshot()->won);
     std::cout << "PASS rule enemies, rejected input, immutable snapshots, corrosion and disconnect\n";
 }
@@ -387,6 +415,7 @@ void ruleAndDisconnect() {
 // Substitute only starting decks. All card definitions, actions and TCP are real.
 class FixedDeck final : public GameData {
     std::shared_ptr<GameData> base = makeBattleGameData();
+
 public:
     std::vector<Character> characters() const override {
         auto heroes = base->characters();
@@ -418,10 +447,17 @@ void absorptionAndGap() {
         pair.end();
         const auto& batch = pair.end();
         int losses = 0, hits = 0;
-        for (const auto& e : batch.events) if (e.target == 0) {
-            if (e.kind == "block_loss") { assert(e.amount == 5); ++losses; }
-            if (e.kind == "damage") { assert(e.amount == 3 && e.absorbed == 5); ++hits; }
-        }
+        for (const auto& e : batch.events)
+            if (e.target == 0) {
+                if (e.kind == "block_loss") {
+                    assert(e.amount == 5);
+                    ++losses;
+                }
+                if (e.kind == "damage") {
+                    assert(e.amount == 3 && e.absorbed == 5);
+                    ++hits;
+                }
+            }
         assert(losses == 1 && hits == 1 && batch.snapshot->players[0].unit.hp == 77);
     }
     // Four 16-hit attacks against two shielded players exceed the 200-entry
@@ -443,7 +479,8 @@ void absorptionAndGap() {
             pair.end();
         }
         const auto& batch = pair.remote.back();
-        if (!batch.gap) continue;
+        if (!batch.gap)
+            continue;
         assert(batch.events.size() == 200 && batch.snapshot->round == 2);
         const auto& next = pair.end();
         assert(!next.gap && !next.events.empty() && next.events.size() < 200);
@@ -466,9 +503,8 @@ void reviveAndRollback() {
     auto s = *pair.host.snapshot();
     while (s.round < 4) {
         auto& hand = s.players[0].hand;
-        auto it = std::find_if(hand.begin(), hand.end(), [&](const HandCard& h) {
-            return data->card(h.card)->type == Type::Attack;
-        });
+        auto it = std::find_if(hand.begin(), hand.end(),
+                               [&](const HandCard& h) { return data->card(h.card)->type == Type::Attack; });
         if (it != hand.end()) {
             ok(pair.host.playCard(id, s.revision, it->instance, 2));
             break;
@@ -478,15 +514,22 @@ void reviveAndRollback() {
     const auto& last = pair.sync(s.revision + 1);
     assert(last.snapshot->won == true && last.snapshot->players[1].unit.hp == 32);
     assert(std::count_if(last.events.begin(), last.events.end(), [](const CoopEvent& e) {
-        return e.kind == "revive" && e.target == 1 && e.amount == 32;
-    }) == 1);
-    until([&]{ pair.pump(); return pair.guest.room().phase == RoomPhase::Lobby; });
+               return e.kind == "revive" && e.target == 1 && e.amount == 32;
+           }) == 1);
+    until([&] {
+        pair.pump();
+        return pair.guest.room().phase == RoomPhase::Lobby;
+    });
     pair.ready();
     // Leave one frame free. StartBattle fits, its EventList must fail. No pump in between.
-    for (int i = 0; i < 2047; ++i) ok(pair.host.ready(true));
+    for (int i = 0; i < 2047; ++i)
+        ok(pair.host.ready(true));
     assert(pair.host.startBattle(77).code == Error::BadResult);
     assert(pair.host.room().phase == RoomPhase::Offline && pair.host.snapshot()->battleId == id);
-    until([&]{ pair.pump(); return pair.guest.room().phase == RoomPhase::Offline; });
+    until([&] {
+        pair.pump();
+        return pair.guest.room().phase == RoomPhase::Offline;
+    });
     assert(pair.guest.snapshot()->battleId == id && pair.remote.back().battleId == id);
     std::cout << "PASS revive, queue refusal retains published state and closes before partial delivery\n";
 }
@@ -498,17 +541,24 @@ void deliveryBoundary() {
     std::vector<Message> received;
     ok(host.host(0));
     assert(client.connect("127.0.0.1", host.room().port));
-    until([&]{ host.poll(); return client.poll(received) == Link::Connected; });
+    until([&] {
+        host.poll();
+        return client.poll(received) == Link::Connected;
+    });
     assert(client.send({Msg::Hello, {"guest"}}));
     assert(client.send({Msg::SelectCharacter, {"lainly"}}));
     assert(client.send({Msg::Ready, {"1"}}));
-    until([&]{ client.poll(received); host.poll(); return host.room().ready[1]; });
+    until([&] {
+        client.poll(received);
+        host.poll();
+        return host.room().ready[1];
+    });
     ok(host.selectCharacter("hayek"));
     ok(host.ready(true));
     ok(host.startBattle(0));
     const auto id = host.snapshot()->battleId;
     auto readPair = [&](Msg type, int rev) {
-        until([&]{
+        until([&] {
             host.poll();
             client.poll(received);
             return !received.empty() && received.back().type == Msg::EventList;
@@ -528,19 +578,40 @@ void deliveryBoundary() {
     readPair(Msg::Snapshot, 2);
     ok(host.endTurn(id, 2));
     client.close(); // after local commit and before the pump
-    until([&]{ host.poll(); return host.room().phase == RoomPhase::Offline; });
+    until([&] {
+        host.poll();
+        return host.room().phase == RoomPhase::Offline;
+    });
     assert(host.snapshot()->battleId == id && host.snapshot()->revision == 3 && !host.snapshot()->won);
     std::cout << "PASS ordinary wire pairs without suffix, disconnect after queue commit\n";
 }
 
 Message snapshotFrame(int revision) {
     const char* hp = revision == 2 ? "77" : "76";
-    return {revision == 1 ? Msg::StartBattle : Msg::Snapshot, {
-        "99", std::to_string(revision), "1", "1", "0", "-1",
-        "hayek","0","P1","80",hp,"0","0","0","3","0","0","0","0","0",
-        "hayek","1","P2","80","80","0","0","0","3","0","0","0","0","0",
-        "2","slime","31","31","0","0","0","0","3","2","0","0",""
-    }};
+    return {revision == 1 ? Msg::StartBattle : Msg::Snapshot, {"99",    std::to_string(revision),
+                                                               "1",     "1",
+                                                               "0",     "-1",
+                                                               "hayek", "0",
+                                                               "P1",    "80",
+                                                               hp,      "0",
+                                                               "0",     "0",
+                                                               "3",     "0",
+                                                               "0",     "0",
+                                                               "0",     "0",
+                                                               "hayek", "1",
+                                                               "P2",    "80",
+                                                               "80",    "0",
+                                                               "0",     "0",
+                                                               "3",     "0",
+                                                               "0",     "0",
+                                                               "0",     "0",
+                                                               "2",     "slime",
+                                                               "31",    "31",
+                                                               "0",     "0",
+                                                               "0",     "0",
+                                                               "3",     "2",
+                                                               "0",     "0",
+                                                               ""}};
 }
 
 void emptyGap(bool withKey = false) {
@@ -550,29 +621,35 @@ void emptyGap(bool withKey = false) {
     assert(server.listen(0));
     ok(guest.join("127.0.0.1", server.port()));
     std::vector<Message> incoming;
-    until([&]{ guest.poll(); server.poll(incoming); return !incoming.empty(); });
-    assert(incoming.front().type == Msg::Hello);
-    assert(server.send({Msg::Room, {"hayek","hayek","1","1"}}));
-    assert(server.send(snapshotFrame(1)));
-    assert(server.send({Msg::EventList, {"99","1","0"}}));
-    until([&]{
+    until([&] {
+        guest.poll();
         server.poll(incoming);
-        for (auto& n : guest.poll()) if (n.kind == Notice::Started) {
-            assert(!n.gap && n.snapshot->revision == 1);
-            return true;
-        }
+        return !incoming.empty();
+    });
+    assert(incoming.front().type == Msg::Hello);
+    assert(server.send({Msg::Room, {"hayek", "hayek", "1", "1"}}));
+    assert(server.send(snapshotFrame(1)));
+    assert(server.send({Msg::EventList, {"99", "1", "0"}}));
+    until([&] {
+        server.poll(incoming);
+        for (auto& n : guest.poll())
+            if (n.kind == Notice::Started) {
+                assert(!n.gap && n.snapshot->revision == 1);
+                return true;
+            }
         return false;
     });
     auto keyed = snapshotFrame(2);
-    if (withKey) keyed.fields.insert(keyed.fields.end(), {"enemyContentId/1", "addon"});
+    if (withKey)
+        keyed.fields.insert(keyed.fields.end(), {"enemyContentId/1", "addon"});
     assert(server.send(keyed));
     server.poll(incoming);
     std::this_thread::sleep_for(80ms);
     assert(guest.poll().empty() && guest.snapshot()->revision == 1);
     assert(guest.enemyContentId(99, 2).empty());
-    assert(server.send({Msg::EventList, {"99","2","0","1"}}));
+    assert(server.send({Msg::EventList, {"99", "2", "0", "1"}}));
     assert(server.send(snapshotFrame(3)));
-    assert(server.send({Msg::EventList, {"99","3","1","damage","2","0","1","0","hit"}}));
+    assert(server.send({Msg::EventList, {"99", "3", "1", "damage", "2", "0", "1", "0", "hit"}}));
     server.poll(incoming);
     std::this_thread::sleep_for(250ms);
     const auto batches = guest.poll();
@@ -585,11 +662,18 @@ void emptyGap(bool withKey = false) {
     assert(batches[1].snapshot->enemyContentId(99, 2).empty());
     assert(guest.enemyContentId(99, 2).empty());
     assert(server.send(snapshotFrame(4)));
-    assert(server.send({Msg::EventList, {"99","5","0","1"}}));
-    until([&]{ server.poll(incoming); guest.poll(); return guest.room().phase == RoomPhase::Offline; });
+    assert(server.send({Msg::EventList, {"99", "5", "0", "1"}}));
+    until([&] {
+        server.poll(incoming);
+        guest.poll();
+        return guest.room().phase == RoomPhase::Offline;
+    });
     assert(guest.snapshot()->revision == 3);
-    if (withKey) std::cout << "PASS ID3 pending key hidden, paired gap, later legacy snapshot has no key\n";
-    else std::cout << "PASS legacy EventList, staged snapshot, empty gap + increment in one poll, revision mismatch\n";
+    if (withKey)
+        std::cout << "PASS ID3 pending key hidden, paired gap, later legacy snapshot has no key\n";
+    else
+        std::cout
+            << "PASS legacy EventList, staged snapshot, empty gap + increment in one poll, revision mismatch\n";
 }
 
 std::string slot() {
@@ -601,8 +685,8 @@ std::string slot() {
 int main() {
     std::cout << std::unitbuf;
     const auto previous = fs::current_path();
-    const auto tmp = fs::temp_directory_path() / ("sts20-" +
-        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto tmp = fs::temp_directory_path() /
+                     ("sts20-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     assert(fs::create_directory(tmp));
     fs::current_path(tmp);
     catalogAndSolo();

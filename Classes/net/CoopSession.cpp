@@ -34,33 +34,45 @@ struct Reader {
     const Fields& fields;
     std::size_t pos = 0;
     const std::string& next() {
-        if (pos >= fields.size()) throw BadMessage{};
+        if (pos >= fields.size())
+            throw BadMessage{};
         return fields[pos++];
     }
-    template<class T> T number(T lo, T hi) {
+    template <class T> T number(T lo, T hi) {
         const auto& field = next();
         T n{};
         const char* end = field.data() + field.size();
         auto r = std::from_chars(field.data(), end, n);
-        if (r.ec != std::errc{} || r.ptr != end || n < lo || n > hi) throw BadMessage{};
+        if (r.ec != std::errc{} || r.ptr != end || n < lo || n > hi)
+            throw BadMessage{};
         return n;
     }
     int integer(int low = 0, int high = cap) { return number(low, high); }
     U64 id() { return number(U64{1}, std::numeric_limits<U64>::max()); }
     std::string str(bool allowEmpty = false) {
         const auto& s = next();
-        if ((!allowEmpty && s.empty()) || s.size() > maxStringBytes) throw BadMessage{};
+        if ((!allowEmpty && s.empty()) || s.size() > maxStringBytes)
+            throw BadMessage{};
         return s;
     }
-    void done() const { if (pos != fields.size()) throw BadMessage{}; }
+    void done() const {
+        if (pos != fields.size())
+            throw BadMessage{};
+    }
 };
-Result fail(Error code, const char* why) { return {code, why}; }
-void require(bool valid) { if (!valid) throw BadMessage{}; }
+Result fail(Error code, const char* why) {
+    return {code, why};
+}
+void require(bool valid) {
+    if (!valid)
+        throw BadMessage{};
+}
 
 void putUnit(Fields& f, const Unit& u) {
-    f.insert(f.end(), {to_string(u.id), u.name, to_string(u.maxHp), to_string(u.hp),
-             to_string(u.block), to_string(u.persistentBlock), to_string(u.statuses.size())});
-    for (const auto& kv : u.statuses) f.insert(f.end(), {kv.first, to_string(kv.second)});
+    f.insert(f.end(), {to_string(u.id), u.name, to_string(u.maxHp), to_string(u.hp), to_string(u.block),
+                       to_string(u.persistentBlock), to_string(u.statuses.size())});
+    for (const auto& kv : u.statuses)
+        f.insert(f.end(), {kv.first, to_string(kv.second)});
 }
 Unit readUnit(Reader& r, int id) {
     Unit u;
@@ -77,40 +89,45 @@ Unit readUnit(Reader& r, int id) {
     return u;
 }
 void putEnemy(Fields& f, const Unit& enemy) {
-    putUnit(f,enemy);
+    putUnit(f, enemy);
     const auto& i = enemy.intent.value();
-    f.insert(f.end(), {to_string(static_cast<int>(i.kind)), to_string(i.damage),
-             to_string(i.hits), to_string(i.block), to_string(i.stacks), i.status});
+    f.insert(f.end(), {to_string(static_cast<int>(i.kind)), to_string(i.damage), to_string(i.hits),
+                       to_string(i.block), to_string(i.stacks), i.status});
 }
 Unit readEnemy(Reader& r, int id) {
-    auto enemy = readUnit(r,id);
+    auto enemy = readUnit(r, id);
     Intent i;
     i.kind = static_cast<IntentKind>(r.integer(0, static_cast<int>(IntentKind::Unknown)));
-    i.damage = r.integer(); i.hits = r.integer(i.kind == IntentKind::Attack ? 1 : 0, maxAttackHits);
-    i.block = r.integer(); i.stacks = r.integer(-cap,cap); i.status = r.str(true);
+    i.damage = r.integer();
+    i.hits = r.integer(i.kind == IntentKind::Attack ? 1 : 0, maxAttackHits);
+    i.block = r.integer();
+    i.stacks = r.integer(-cap, cap);
+    i.status = r.str(true);
     require(i.stacks >= 0 || signedStrength(i));
     enemy.intent = std::move(i);
     return enemy;
 }
 Fields pack(const CoopSnapshot& s, bool sendContentIds) {
-    Fields f{to_string(s.battleId), to_string(s.revision), to_string(s.seed),
-        to_string(s.round), to_string(s.activeSlot), s.won ? (*s.won ? "1" : "0") : "-1"};
+    Fields f{to_string(s.battleId), to_string(s.revision),   to_string(s.seed),
+             to_string(s.round),    to_string(s.activeSlot), s.won ? (*s.won ? "1" : "0") : "-1"};
     for (const auto& p : s.players) {
         f.push_back(p.characterId);
         putUnit(f, p.unit);
         f.insert(f.end(), {to_string(p.energy), to_string(p.drawCount), to_string(p.discardCount),
-                 to_string(p.exhaustCount), to_string(p.hand.size())});
-        for (const auto& c : p.hand) f.insert(f.end(), {to_string(c.instance), c.card});
+                           to_string(p.exhaustCount), to_string(p.hand.size())});
+        for (const auto& c : p.hand)
+            f.insert(f.end(), {to_string(c.instance), c.card});
         f.push_back(to_string(p.relics.size()));
         f.insert(f.end(), p.relics.begin(), p.relics.end());
     }
-    putEnemy(f,s.enemies.front());
+    putEnemy(f, s.enemies.front());
     if (s.enemies.size() > 1) {
-        f.push_back(to_string(s.enemies.size()-1));
-        for (std::size_t i=1; i<s.enemies.size(); ++i) putEnemy(f,s.enemies[i]);
+        f.push_back(to_string(s.enemies.size() - 1));
+        for (std::size_t i = 1; i < s.enemies.size(); ++i)
+            putEnemy(f, s.enemies[i]);
     }
     if (sendContentIds && std::any_of(s.enemies.begin(), s.enemies.end(),
-            [](const Unit& u) { return !u.enemyContentId.empty(); })) {
+                                      [](const Unit& u) { return !u.enemyContentId.empty(); })) {
         f.emplace_back(contentMarker);
         for (const auto& u : s.enemies) {
             // Unrepresentable optional metadata must not prevent a battle.
@@ -127,7 +144,8 @@ CoopSnapshot unpack(Reader& r) {
     s.round = r.integer(1, std::numeric_limits<int>::max());
     s.activeSlot = r.integer(-1, 1);
     const int won = r.integer(-1, 1);
-    if (won >= 0) s.won = won != 0;
+    if (won >= 0)
+        s.won = won != 0;
     require((s.activeSlot < 0) == s.won.has_value());
     for (int slot = 0; slot < 2; ++slot) {
         auto& p = s.players[slot];
@@ -138,17 +156,21 @@ CoopSnapshot unpack(Reader& r) {
         p.drawCount = r.integer(0, 128);
         p.discardCount = r.integer(0, 128);
         p.exhaustCount = r.integer(0, 128);
-        for (int n = r.integer(0,10); n > 0; --n) p.hand.push_back({r.id(), r.str()});
-        for (int n = r.integer(0,16); n > 0; --n) p.relics.push_back(r.str());
+        for (int n = r.integer(0, 10); n > 0; --n)
+            p.hand.push_back({r.id(), r.str()});
+        for (int n = r.integer(0, 16); n > 0; --n)
+            p.relics.push_back(r.str());
     }
-    s.enemies.push_back(readEnemy(r,firstEnemyId));
+    s.enemies.push_back(readEnemy(r, firstEnemyId));
     if (r.pos < r.fields.size() && r.fields[r.pos] != contentMarker) {
-        const int extra = r.integer(1,maxEnemies-1);
-        for (int i=1; i<=extra; ++i) s.enemies.push_back(readEnemy(r,firstEnemyId+i));
+        const int extra = r.integer(1, maxEnemies - 1);
+        for (int i = 1; i <= extra; ++i)
+            s.enemies.push_back(readEnemy(r, firstEnemyId + i));
     }
     if (r.pos < r.fields.size()) {
         require(r.next() == contentMarker);
-        for (auto& u : s.enemies) u.enemyContentId = r.str(true);
+        for (auto& u : s.enemies)
+            u.enemyContentId = r.str(true);
     }
     r.done();
     s.enemy = s.enemies.front();
@@ -167,13 +189,17 @@ EventList unpackEvents(Reader& r, const CoopSnapshot& state, bool start,
     require(r.id() == state.battleId && r.id() == state.revision);
     EventList batch;
     const int maxId = state.enemies.back().id;
-    for (int n=r.integer(0,256); n>0; --n) {
-        CoopEvent e{r.str(),r.integer(-1,maxId),r.integer(-1,maxId),
-                    r.integer(-cap,cap),r.integer(0,2*cap),r.str(true)};
+    for (int n = r.integer(0, 256); n > 0; --n) {
+        CoopEvent e{r.str(),
+                    r.integer(-1, maxId),
+                    r.integer(-1, maxId),
+                    r.integer(-cap, cap),
+                    r.integer(0, 2 * cap),
+                    r.str(true)};
         require(e.amount >= 0 || (e.kind == "debuff" && e.detail == "strength"));
         batch.events.push_back(std::move(e));
     }
-    batch.gap = r.pos < r.fields.size() && r.integer(0,1) != 0;
+    batch.gap = r.pos < r.fields.size() && r.integer(0, 1) != 0;
     r.done();
     require(start || batch.gap || (previous && state.revision == previous->revision + 1));
     return batch;
@@ -183,7 +209,8 @@ EventList unpackEvents(Reader& r, const CoopSnapshot& state, bool start,
 class RoomContent final : public BattleContentSource {
 public:
     explicit RoomContent(const GameData& catalog) : catalog_(catalog), rules_(catalog.battleContent()) {
-        if (!rules_) rules_ = makeDefaultContentSource();
+        if (!rules_)
+            rules_ = makeDefaultContentSource();
     }
     const ::BattleCatalog* battleCatalog() const override { return rules_->battleCatalog(); }
     std::vector<Character> characters() const override { return catalog_.characters(); }
@@ -196,6 +223,7 @@ public:
     std::optional<std::vector<CoreEncounterEnemy>> encounter(const BattleInput& in) const override {
         return rules_->encounter(in);
     }
+
 private:
     const GameData& catalog_;
     std::shared_ptr<const BattleContentSource> rules_;
@@ -211,14 +239,15 @@ U64 newBattleId() {
 }
 U64 steadyMillis() {
     return static_cast<U64>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
+                                std::chrono::steady_clock::now().time_since_epoch())
+                                .count());
 }
 } // namespace
 
 struct CoopSession::Impl {
     Impl(const GameData& g, Clock c, U64 ms)
-        : data(g), bridge(std::make_shared<RoomContent>(g)),
-          clock(c ? std::move(c) : Clock{steadyMillis}), timeout(std::max<U64>(1,ms)) {}
+        : data(g), bridge(std::make_shared<RoomContent>(g)), clock(c ? std::move(c) : Clock{steadyMillis}),
+          timeout(std::max<U64>(1, ms)) {}
     const GameData& data;
     CoopNetworkBridge bridge;
     Clock clock;
@@ -235,59 +264,81 @@ struct CoopSession::Impl {
     std::vector<CoopNotice> notices;
 
     void notice(Notice kind, Result result = {}) {
-        notices.push_back({kind, published ? published->battleId : 0,
-                           published ? published->revision : 0, std::move(result), {}});
+        notices.push_back({kind,
+                           published ? published->battleId : 0,
+                           published ? published->revision : 0,
+                           std::move(result),
+                           {}});
     }
     void commit(CoopSnapshot next, bool start, std::vector<CoopEvent> events, bool gap) {
         published = std::move(next);
-        notices.push_back({start ? Notice::Started : Notice::Updated, published->battleId,
-                           published->revision, {}, std::move(events), gap,
+        notices.push_back({start ? Notice::Started : Notice::Updated,
+                           published->battleId,
+                           published->revision,
+                           {},
+                           std::move(events),
+                           gap,
                            std::make_shared<const CoopSnapshot>(*published)});
     }
     void close() {
-        if (activeBattle) bridge.abandonBattle(activeBattle);
+        if (activeBattle)
+            bridge.abandonBattle(activeBattle);
         activeBattle = 0;
-        server.close(); client.close();
-        room = {}; pending.reset(); connected = false; peerReadsContentIds = false;
+        server.close();
+        client.close();
+        room = {};
+        pending.reset();
+        connected = false;
+        peerReadsContentIds = false;
     }
     void lost(Notice kind, const char* why) {
         // The previous complete publication remains available for display.
-        close(); notice(kind, fail(Error::BadResult,why));
+        close();
+        notice(kind, fail(Error::BadResult, why));
     }
     bool send(Msg type, Fields fields = {}) {
         const Message m{type, std::move(fields)};
-        if (room.isHost ? server.send(m) : client.send(m)) return true;
-        lost(Notice::Disconnected,"Connection closed");
+        if (room.isHost ? server.send(m) : client.send(m))
+            return true;
+        lost(Notice::Disconnected, "Connection closed");
         return false;
     }
     std::optional<Character> character(const std::string& id) const {
-        for (const auto& ch : data.characters()) if (ch.id == id) return ch;
+        for (const auto& ch : data.characters())
+            if (ch.id == id)
+                return ch;
         return {};
     }
     bool sendRoom() {
-        return !room.peerConnected || send(Msg::Room, {room.characters[0],room.characters[1],
-                            to_string(room.ready[0]),to_string(room.ready[1])});
+        return !room.peerConnected || send(Msg::Room, {room.characters[0], room.characters[1],
+                                                       to_string(room.ready[0]), to_string(room.ready[1])});
     }
     Result syncRoom() {
-        if (!sendRoom()) return fail(Error::BadResult,"Connection closed");
+        if (!sendRoom())
+            return fail(Error::BadResult, "Connection closed");
         notice(Notice::RoomChanged);
         return {};
     }
     Result lobbyAction(int slot, Msg type, const std::string& value) {
-        if (room.phase != RoomPhase::Lobby) return fail(Error::WrongPhase,"Not in lobby");
+        if (room.phase != RoomPhase::Lobby)
+            return fail(Error::WrongPhase, "Not in lobby");
         if (type == Msg::SelectCharacter) {
-            if (!character(value)) return fail(Error::BadCharacter,"Unknown character");
-            if (room.characters[slot] != value) room.ready[slot] = false;
+            if (!character(value))
+                return fail(Error::BadCharacter, "Unknown character");
+            if (room.characters[slot] != value)
+                room.ready[slot] = false;
             room.characters[slot] = value;
         } else {
-            if (room.characters[slot].empty()) return fail(Error::BadCharacter,"Select a character first");
+            if (room.characters[slot].empty())
+                return fail(Error::BadCharacter, "Select a character first");
             room.ready[slot] = value == "1";
         }
         return syncRoom();
     }
     Result queue(Msg m, Fields f) {
-        if (!room.peerConnected) return fail(Error::WrongPhase,"Peer unavailable");
-        return send(m,std::move(f)) ? Result{} : fail(Error::BadResult,"Connection closed");
+        if (!room.peerConnected)
+            return fail(Error::WrongPhase, "Peer unavailable");
+        return send(m, std::move(f)) ? Result{} : fail(Error::BadResult, "Connection closed");
     }
     Result publish(bool start) {
         auto next = bridge.snapshot();
@@ -305,10 +356,11 @@ struct CoopSession::Impl {
         Fields events{to_string(s.battleId), to_string(s.revision), to_string(batch.events.size())};
         for (const auto& e : batch.events)
             events.insert(events.end(), {e.kind, to_string(e.source), to_string(e.target),
-                          to_string(e.amount), to_string(e.absorbed), e.detail});
+                                         to_string(e.amount), to_string(e.absorbed), e.detail});
         // Preserve the old fields for ordinary batches. A gap replaces the log,
         // even when no retained events remain.
-        if (core.gap) events.push_back("1");
+        if (core.gap)
+            events.push_back("1");
 
         auto state = pack(s, peerReadsContentIds);
         try {
@@ -347,11 +399,13 @@ struct CoopSession::Impl {
         return {};
     }
     Result start(std::uint32_t seed, const std::optional<CoopEncounter>& config) {
-        if (!room.isHost) return fail(Error::WrongActor, "Host only");
+        if (!room.isHost)
+            return fail(Error::WrongActor, "Host only");
         if (room.phase != RoomPhase::Lobby || !room.peerConnected || !room.ready[0] || !room.ready[1])
             return fail(Error::WrongPhase, "Both players must be ready");
         for (const auto& id : room.characters)
-            if (!character(id)) return fail(Error::BadCharacter, "Unknown character");
+            if (!character(id))
+                return fail(Error::BadCharacter, "Unknown character");
 
         CoopBattleInput in;
         in.battleId = newBattleId();
@@ -359,7 +413,8 @@ struct CoopSession::Impl {
         in.seed = seed;
         // CoopBattleHost validates deck, roster, enemy and wire limits before starting.
         auto result = config ? bridge.start(in, config) : bridge.start(in);
-        if (result.code != Error::Ok) return result;
+        if (result.code != Error::Ok)
+            return result;
         activeBattle = in.battleId;
         return publish(true);
     }
@@ -372,19 +427,23 @@ struct CoopSession::Impl {
             return fail(Error::WrongActor, "Not your turn");
         const auto result = kind == Msg::PlayCard ? bridge.playCard(slot, id, rev, instance, target)
                                                   : bridge.endTurn(slot, id, rev);
-        if (result.code != Error::Ok) return result;
+        if (result.code != Error::Ok)
+            return result;
         return publish(false);
     }
-    Result local(Msg kind,U64 id,U64 rev,U64 instance,std::optional<int> target) {
-        if (target && *target < 0) return fail(Error::BadTarget,"Invalid target");
+    Result local(Msg kind, U64 id, U64 rev, U64 instance, std::optional<int> target) {
+        if (target && *target < 0)
+            return fail(Error::BadTarget, "Invalid target");
         if (room.isHost) {
-            auto result = act(0,kind,id,rev,instance,target);
-            if (result.code != Error::Ok && room.phase != RoomPhase::Offline) notice(Notice::Rejected,result);
+            auto result = act(0, kind, id, rev, instance, target);
+            if (result.code != Error::Ok && room.phase != RoomPhase::Offline)
+                notice(Notice::Rejected, result);
             return result;
         }
-        Fields f{to_string(id),to_string(rev)};
-        if (kind == Msg::PlayCard) f.insert(f.end(),{to_string(instance),to_string(target.value_or(-1))});
-        return queue(kind,std::move(f));
+        Fields f{to_string(id), to_string(rev)};
+        if (kind == Msg::PlayCard)
+            f.insert(f.end(), {to_string(instance), to_string(target.value_or(-1))});
+        return queue(kind, std::move(f));
     }
 
     void onHost(const Message& m, Reader& r) {
@@ -392,48 +451,63 @@ struct CoopSession::Impl {
             require(!room.peerConnected);
             peerReadsContentIds = r.str() == contentHello;
             r.done();
-            room.peerConnected = true; syncRoom(); return;
+            room.peerConnected = true;
+            syncRoom();
+            return;
         }
         require(room.peerConnected);
         Result result;
         if (m.type == Msg::SelectCharacter || m.type == Msg::Ready) {
-            const auto value = m.type == Msg::Ready ? to_string(r.integer(0,1)) : r.str();
-            r.done(); result = lobbyAction(1,m.type,value);
+            const auto value = m.type == Msg::Ready ? to_string(r.integer(0, 1)) : r.str();
+            r.done();
+            result = lobbyAction(1, m.type, value);
         } else {
             require(m.type == Msg::PlayCard || m.type == Msg::EndTurn);
-            const U64 id = r.number(U64{0},std::numeric_limits<U64>::max());
-            const U64 rev = r.number(U64{0},std::numeric_limits<U64>::max());
-            U64 instance = 0; std::optional<int> target;
+            const U64 id = r.number(U64{0}, std::numeric_limits<U64>::max());
+            const U64 rev = r.number(U64{0}, std::numeric_limits<U64>::max());
+            U64 instance = 0;
+            std::optional<int> target;
             if (m.type == Msg::PlayCard) {
-                instance = r.number(U64{0},std::numeric_limits<U64>::max());
-                const int n = r.integer(std::numeric_limits<int>::min(),std::numeric_limits<int>::max());
-                if (n != -1) target = n;
+                instance = r.number(U64{0}, std::numeric_limits<U64>::max());
+                const int n = r.integer(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+                if (n != -1)
+                    target = n;
             }
-            r.done(); result = act(1,m.type,id,rev,instance,target);
+            r.done();
+            result = act(1, m.type, id, rev, instance, target);
         }
         if (result.code != Error::Ok && room.peerConnected)
-            send(Msg::ActionRejected,{to_string(static_cast<int>(result.code)),result.message,
-                to_string(published ? published->battleId : 0),to_string(published ? published->revision : 0)});
+            send(Msg::ActionRejected, {to_string(static_cast<int>(result.code)), result.message,
+                                       to_string(published ? published->battleId : 0),
+                                       to_string(published ? published->revision : 0)});
     }
-    void onGuest(Msg type,Reader& r) {
+    void onGuest(Msg type, Reader& r) {
         if (type == Msg::Room) {
             require(!pending && room.phase != RoomPhase::Battle);
-            std::array<std::string,2> ids{r.str(true),r.str(true)};
-            std::array<bool,2> ready{r.integer(0,1)!=0,r.integer(0,1)!=0};
-            r.done(); room.characters = std::move(ids); room.ready = ready;
-            room.phase = RoomPhase::Lobby; room.peerConnected = true;
-            notice(Notice::RoomChanged); return;
+            std::array<std::string, 2> ids{r.str(true), r.str(true)};
+            std::array<bool, 2> ready{r.integer(0, 1) != 0, r.integer(0, 1) != 0};
+            r.done();
+            room.characters = std::move(ids);
+            room.ready = ready;
+            room.phase = RoomPhase::Lobby;
+            room.peerConnected = true;
+            notice(Notice::RoomChanged);
+            return;
         }
         require(room.peerConnected);
         if (type == Msg::StartBattle || type == Msg::Snapshot) {
             require(!pending);
             auto next = unpack(r);
             const bool start = type == Msg::StartBattle;
-            if (start) require(room.phase == RoomPhase::Lobby && next.revision == 1 &&
-                               (!published || next.battleId > published->battleId));
-            else require(room.phase == RoomPhase::Battle && published && !published->won &&
-                         next.battleId == published->battleId && next.revision > published->revision);
-            pending = std::move(next); pendingStart = start; return;
+            if (start)
+                require(room.phase == RoomPhase::Lobby && next.revision == 1 &&
+                        (!published || next.battleId > published->battleId));
+            else
+                require(room.phase == RoomPhase::Battle && published && !published->won &&
+                        next.battleId == published->battleId && next.revision > published->revision);
+            pending = std::move(next);
+            pendingStart = start;
+            return;
         }
         if (type == Msg::EventList) {
             require(pending.has_value());
@@ -446,98 +520,140 @@ struct CoopSession::Impl {
         if (type == Msg::BattleEnd) {
             require(room.phase == RoomPhase::Battle && !pending && published && published->won.has_value());
             require(r.id() == published->battleId && r.id() == published->revision &&
-                    (r.integer(0,1)!=0) == *published->won);
-            r.done(); room.phase = RoomPhase::Lobby; room.ready = {};
-            notice(Notice::Ended); return;
+                    (r.integer(0, 1) != 0) == *published->won);
+            r.done();
+            room.phase = RoomPhase::Lobby;
+            room.ready = {};
+            notice(Notice::Ended);
+            return;
         }
         require(!pending && type == Msg::ActionRejected);
-        const auto code = static_cast<Error>(r.integer(1,static_cast<int>(Error::BadResult)));
+        const auto code = static_cast<Error>(r.integer(1, static_cast<int>(Error::BadResult)));
         auto why = r.str();
-        const auto id = r.number(U64{0},std::numeric_limits<U64>::max());
-        const auto rev = r.number(U64{0},std::numeric_limits<U64>::max());
-        r.done(); notices.push_back({Notice::Rejected,id,rev,{code,std::move(why)},{}});
+        const auto id = r.number(U64{0}, std::numeric_limits<U64>::max());
+        const auto rev = r.number(U64{0}, std::numeric_limits<U64>::max());
+        r.done();
+        notices.push_back({Notice::Rejected, id, rev, {code, std::move(why)}, {}});
     }
     void tick() {
-        if (room.phase == RoomPhase::Offline) return;
+        if (room.phase == RoomPhase::Offline)
+            return;
         std::vector<Message> incoming;
         const Link link = room.isHost ? server.poll(incoming) : client.poll(incoming);
         const U64 now = clock();
         if (link == Link::Connected && !connected) {
-            lastRx = lastPing = now; connected = true;
-            if (!room.isHost && !send(Msg::Hello,{contentHello})) return;
+            lastRx = lastPing = now;
+            connected = true;
+            if (!room.isHost && !send(Msg::Hello, {contentHello}))
+                return;
         }
         try {
             for (const auto& m : incoming) {
                 Reader r{m.fields};
                 if (m.type == Msg::Ping || m.type == Msg::Pong) {
-                    r.done(); require(room.peerConnected);
-                    if (m.type == Msg::Ping && !send(Msg::Pong)) return;
-                } else if (room.isHost) onHost(m,r);
-                else onGuest(m.type,r);
-                if (room.phase == RoomPhase::Offline) return;
+                    r.done();
+                    require(room.peerConnected);
+                    if (m.type == Msg::Ping && !send(Msg::Pong))
+                        return;
+                } else if (room.isHost)
+                    onHost(m, r);
+                else
+                    onGuest(m.type, r);
+                if (room.phase == RoomPhase::Offline)
+                    return;
                 lastRx = now;
             }
         } catch (const BadMessage&) {
-            lost(Notice::Disconnected,"Invalid peer message"); return;
+            lost(Notice::Disconnected, "Invalid peer message");
+            return;
         }
         if (link == Link::Closed || link == Link::Error) {
-            lost(Notice::Disconnected,"Peer disconnected"); return;
+            lost(Notice::Disconnected, "Peer disconnected");
+            return;
         }
-        if (!connected && room.isHost) return; // empty listening room has no peer deadline
-        if (now-lastRx >= timeout) {
-            lost(Notice::Timeout,u8"\u5bf9\u65b9\u8fde\u63a5\u8d85\u65f6"); return;
+        if (!connected && room.isHost)
+            return; // empty listening room has no peer deadline
+        if (now - lastRx >= timeout) {
+            lost(Notice::Timeout, u8"\u5bf9\u65b9\u8fde\u63a5\u8d85\u65f6");
+            return;
         }
-        if (room.peerConnected && now-lastPing >= std::max<U64>(1,timeout/3)) {
-            lastPing = now; send(Msg::Ping);
+        if (room.peerConnected && now - lastPing >= std::max<U64>(1, timeout / 3)) {
+            lastPing = now;
+            send(Msg::Ping);
         }
     }
 };
 
-CoopSession::CoopSession(const GameData& data,Clock clock,U64 timeoutMs)
-    : impl_(std::make_unique<Impl>(data,std::move(clock),timeoutMs)) {}
-CoopSession::~CoopSession() { impl_->close(); }
-Result CoopSession::host(std::uint16_t port) {
-    leave(); auto& s = *impl_;
-    if (!s.server.listen(port)) return fail(Error::BadResult,"Cannot listen on port");
-    s.room.isHost = true; s.room.localSlot = 0; s.room.phase = RoomPhase::Lobby;
-    s.room.port = s.server.port(); return {};
+CoopSession::CoopSession(const GameData& data, Clock clock, U64 timeoutMs)
+    : impl_(std::make_unique<Impl>(data, std::move(clock), timeoutMs)) {}
+CoopSession::~CoopSession() {
+    impl_->close();
 }
-Result CoopSession::join(const std::string& ipv4,std::uint16_t port) {
-    leave(); auto& s = *impl_;
-    if (!s.client.connect(ipv4,port)) return fail(Error::BadResult,"Cannot connect");
-    s.room.localSlot = 1; s.room.port = port; s.room.phase = RoomPhase::Connecting;
-    s.lastRx = s.lastPing = s.clock(); return {};
+Result CoopSession::host(std::uint16_t port) {
+    leave();
+    auto& s = *impl_;
+    if (!s.server.listen(port))
+        return fail(Error::BadResult, "Cannot listen on port");
+    s.room.isHost = true;
+    s.room.localSlot = 0;
+    s.room.phase = RoomPhase::Lobby;
+    s.room.port = s.server.port();
+    return {};
+}
+Result CoopSession::join(const std::string& ipv4, std::uint16_t port) {
+    leave();
+    auto& s = *impl_;
+    if (!s.client.connect(ipv4, port))
+        return fail(Error::BadResult, "Cannot connect");
+    s.room.localSlot = 1;
+    s.room.port = port;
+    s.room.phase = RoomPhase::Connecting;
+    s.lastRx = s.lastPing = s.clock();
+    return {};
 }
 Result CoopSession::selectCharacter(const std::string& id) {
     auto& s = *impl_;
-    if (id.empty() || id.size()>256 || !s.character(id)) return fail(Error::BadCharacter,"Unknown character");
-    return s.room.isHost ? s.lobbyAction(0,Msg::SelectCharacter,id) : s.queue(Msg::SelectCharacter,{id});
+    if (id.empty() || id.size() > 256 || !s.character(id))
+        return fail(Error::BadCharacter, "Unknown character");
+    return s.room.isHost ? s.lobbyAction(0, Msg::SelectCharacter, id) : s.queue(Msg::SelectCharacter, {id});
 }
 Result CoopSession::ready(bool value) {
     auto& s = *impl_;
-    return s.room.isHost ? s.lobbyAction(0,Msg::Ready,to_string(value)) : s.queue(Msg::Ready,{to_string(value)});
+    return s.room.isHost ? s.lobbyAction(0, Msg::Ready, to_string(value))
+                         : s.queue(Msg::Ready, {to_string(value)});
 }
 Result CoopSession::startBattle(std::uint32_t seed) {
     return impl_->start(seed, std::nullopt);
 }
-Result CoopSession::startBattle(std::uint32_t seed,const CoopEncounter& encounter) {
-    return impl_->start(seed,encounter);
+Result CoopSession::startBattle(std::uint32_t seed, const CoopEncounter& encounter) {
+    return impl_->start(seed, encounter);
 }
-Result CoopSession::playCard(U64 id,U64 rev,U64 instance,std::optional<int> target) {
-    return impl_->local(Msg::PlayCard,id,rev,instance,target);
+Result CoopSession::playCard(U64 id, U64 rev, U64 instance, std::optional<int> target) {
+    return impl_->local(Msg::PlayCard, id, rev, instance, target);
 }
-Result CoopSession::endTurn(U64 id,U64 rev) { return impl_->local(Msg::EndTurn,id,rev,0,{}); }
-const RoomView& CoopSession::room() const { return impl_->room; }
-const std::optional<CoopSnapshot>& CoopSession::snapshot() const { return impl_->published; }
+Result CoopSession::endTurn(U64 id, U64 rev) {
+    return impl_->local(Msg::EndTurn, id, rev, 0, {});
+}
+const RoomView& CoopSession::room() const {
+    return impl_->room;
+}
+const std::optional<CoopSnapshot>& CoopSession::snapshot() const {
+    return impl_->published;
+}
 std::string CoopSession::enemyContentId(U64 id, int unitId) const {
     const auto& s = snapshot();
     return s ? s->enemyContentId(id, unitId) : std::string{};
 }
 std::vector<CoopNotice> CoopSession::poll() {
     impl_->tick();
-    std::vector<CoopNotice> out; out.swap(impl_->notices); return out;
+    std::vector<CoopNotice> out;
+    out.swap(impl_->notices);
+    return out;
 }
 void CoopSession::leave() {
-    impl_->close(); impl_->published.reset(); impl_->cursor = 0; impl_->notices.clear();
+    impl_->close();
+    impl_->published.reset();
+    impl_->cursor = 0;
+    impl_->notices.clear();
 }
 } // namespace sts::net
