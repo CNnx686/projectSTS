@@ -571,6 +571,50 @@ private:
 // A1: Corrosion intent ("corrosion"/6), positive block_loss & signed strength
 // ===========================================================================
 void testA1_CorrosionAndPositiveBlockLoss() {
+    // #58：同一房间里两轮衰弱后由客端出轻击，核对房主结算及回传的两段日志。
+    {
+        StageACatalog cat;
+        cat.setCharacters({{"hayek", "Hayek", "Test", 80, 3, {"defend"}, {}},
+                           {"lainly", "Lainly", "Test", 65, 3, {"light_strike"}, {}}});
+        StageACoopPair pair(&cat);
+        CHECK_TRUE(pair.connectAndReady("hayek", "lainly"));
+        net::CoopEncounter enc;
+        enc.enemies = {{31, "Curser", {{sts::IntentKind::Debuff, 0, 0, 0, -2, "strength"}}}};
+        CHECK_EQ(pair.host.startBattle(58u, enc).code, sts::Error::Ok);
+        CHECK_TRUE(pair.syncSnapshots());
+        const auto id = pair.host.snapshot()->battleId;
+        for (unsigned rev = 1; rev <= 5; ++rev) {
+            auto& active = rev % 2 ? pair.host : pair.guest;
+            CHECK_EQ(active.endTurn(id, rev).code, sts::Error::Ok);
+            CHECK_TRUE(pair.syncRevision(rev + 1));
+        }
+        const auto before = *pair.guest.snapshot();
+        CHECK_EQ(before.players[1].unit.statuses.at("strength"), -3);
+        const auto inst = findHandCard(before.players[1].hand, "light_strike");
+        CHECK_TRUE(inst.has_value());
+        if (!inst)
+            return;
+        CHECK_EQ(pair.guest.playCard(id, 6u, *inst, before.enemies.front().id).code, sts::Error::Ok);
+        CHECK_TRUE(pair.syncRevision(7u));
+        CHECK_TRUE(snapshotsEqual(*pair.host.snapshot(), *pair.guest.snapshot()));
+        CHECK_EQ(pair.host.snapshot()->enemies.front().hp, before.enemies.front().hp - 1);
+        const auto* host = pair.findNotice(pair.hostNotices, net::Notice::Updated, 7u);
+        const auto* guest = pair.findNotice(pair.guestNotices, net::Notice::Updated, 7u);
+        CHECK_TRUE(host && guest);
+        if (host && guest) {
+            CHECK_TRUE(eventsEqual(host->events, guest->events));
+            int hits = 0;
+            for (const auto& e : guest->events) {
+                if (e.kind != "damage")
+                    continue;
+                CHECK_EQ(e.amount, hits == 0 ? 1 : 0);
+                CHECK_TRUE((e.detail.find(u8"保底") != std::string::npos) == (hits == 0));
+                ++hits;
+            }
+            CHECK_EQ(hits, 2);
+        }
+    }
+
     // Part 1: Real TCP CoopSession loopback with corrosion=6 & strength=-2 enemies
     {
         StageACatalog cat;

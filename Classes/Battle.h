@@ -864,22 +864,46 @@ private:
         statusEvent(target, StatusType::Weak, w, -1, CoreEventKind::StatusTick);
         statusEvent(target, StatusType::Vulnerable, v, -1, CoreEventKind::StatusTick);
     }
-    void formulaDamage(int base, const Combatant& attacker, Combatant& target, double multiplier = 1.0) {
-        int damage = calculateDamage(base, attacker, target, multiplier);
+    enum class DamagePart { Ordinary, LainlyOpening, RandomBonus };
+
+    void formulaDamage(int base, const Combatant& attacker, Combatant& target, double multiplier = 1.0,
+                       DamagePart part = DamagePart::Ordinary) {
+        const int strength = attacker.getStatus(StatusType::Strength);
+        const int calculated = calculateDamage(base, attacker, target, multiplier);
+        // 轻击、星火每次施放只保护固定段。先完成倍率和取整，再正常扣盾。
+        const bool protectedHit = part == DamagePart::LainlyOpening && strength < 0 && calculated == 0;
+        const int damage = protectedHit ? 1 : calculated;
         std::ostringstream detail;
-        detail << "floor((" << base << " + " << attacker.getStatus(StatusType::Strength) << ") * "
+        const char* label = "生命伤害";
+        if (protectedHit) {
+            label = "保底伤害";
+            detail << "负力量下固定段保底 1 点。";
+        } else if (damage == 0 && part == DamagePart::RandomBonus && base == 0) {
+            label = "随机追加";
+            detail << "随机掷出 0 点。";
+        } else if (damage == 0 && strength < 0 && base > 0 && base + strength <= 0) {
+            label = "负力量抵消，伤害";
+            detail << "负力量抵消本段伤害。";
+        }
+        detail << "floor((" << base << " + " << strength << ") * "
                << (attacker.getStatus(StatusType::Weak) > 0 ? 0.75 : 1.0) << " * "
                << (target.getStatus(StatusType::Vulnerable) > 0 ? 1.5 : 1.0) << " * " << multiplier << ") => "
-               << damage << " (扣盾前)";
-        dealUnitDamage(target, damage, unitId(attacker), detail.str());
+               << calculated;
+        if (protectedHit)
+            detail << " → 1";
+        detail << " (扣盾前)";
+        dealUnitDamage(target, damage, unitId(attacker), detail.str(), label);
     }
-    void dealUnitDamage(Combatant& target, int damage, int actor = -1, std::string detail = {}) {
+    void dealUnitDamage(Combatant& target, int damage, int actor = -1, std::string detail = {},
+                        const char* label = "生命伤害") {
         int hp = target.getHp(), block = target.getBlock(), persistent = target.getPersistentBlock();
         target.takeDamage(damage);
         blockEvent(target, actor, block, target.getBlock(), false);
         blockEvent(target, actor, persistent, target.getPersistentBlock(), true);
-        emit(CoreEventKind::Damage, actor, unitId(target), hp - target.getHp(), hp, target.getHp(),
-             "生命伤害", detail.empty() ? "固定伤害 " + std::to_string(damage) : std::move(detail));
+        if (damage > 0 && hp == target.getHp())
+            label = "全格挡，失血";
+        emit(CoreEventKind::Damage, actor, unitId(target), hp - target.getHp(), hp, target.getHp(), label,
+             detail.empty() ? "固定伤害 " + std::to_string(damage) : std::move(detail));
         deathEvent(target, hp, actor);
         for (auto& enemy : enemies_)
             if (enemy.unit.get() == &target) {
@@ -1135,7 +1159,7 @@ private:
             multiplier *= m;
         }
         for (const auto& effect : card.effects)
-            resolveEffect(player, card.target, targetIndex, effect, multiplier);
+            resolveEffect(player, card, targetIndex, effect, multiplier);
         if (player.unit.isAlive())
             for (auto& relic : player.relics)
                 relic->onCardPlayed(*this, player, card, targetIndex);
@@ -1146,14 +1170,14 @@ private:
 
     // 对一个存活目标结算伤害或状态效果
     void resolveTargetEffect(const Combatant& attacker, Combatant& target, const CardEffect& effect,
-                             double multiplier) {
+                             double multiplier, DamagePart part = DamagePart::Ordinary) {
         if (!target.isAlive())
             return;
 
         switch (effect.kind) {
         case EffectKind::Damage:
             for (int i = 0; i < effect.times && target.isAlive(); ++i) {
-                formulaDamage(effect.value, attacker, target, multiplier);
+                formulaDamage(effect.value, attacker, target, multiplier, part);
             }
             break;
         case EffectKind::ExecuteDamage: {
@@ -1164,10 +1188,10 @@ private:
             break;
         }
         case EffectKind::DamageRandom: {
-            // 暂定：随机基础伤害使用普通伤害公式，每次结算独立抽取。
+            // 随机段每次独立抽取，不继承固定段的保底。
             std::uniform_int_distribution<int> roll(0, effect.value);
             int base = roll(damageRng_);
-            formulaDamage(base, attacker, target, multiplier);
+            formulaDamage(base, attacker, target, multiplier, DamagePart::RandomBonus);
             break;
         }
         case EffectKind::Poison:
@@ -1182,7 +1206,7 @@ private:
     }
 
     // 结算单个效果：自身资源与目标效果分开处理
-    void resolveEffect(BattlePlayer& player, TargetType targetType, int targetIndex, const CardEffect& effect,
+    void resolveEffect(BattlePlayer& player, const Card& card, int targetIndex, const CardEffect& effect,
                        double multiplier) {
         switch (effect.kind) {
         case EffectKind::Block:
@@ -1211,13 +1235,18 @@ private:
             return; // 入口校验已拒绝未支持的效果
         }
 
-        switch (targetType) {
+        switch (card.target) {
         case TargetType::Self:
             resolveTargetEffect(player.unit, player.unit, effect, multiplier);
             break;
-        case TargetType::Enemy:
-            resolveTargetEffect(player.unit, *enemies_[targetIndex].unit, effect, multiplier);
+        case TargetType::Enemy: {
+            const bool opening = &effect == &card.effects.front() && effect.kind == EffectKind::Damage &&
+                                 effect.times == 1 && effect.value > 0 &&
+                                 (card.id == "light_strike" || card.id == "spark");
+            resolveTargetEffect(player.unit, *enemies_[targetIndex].unit, effect, multiplier,
+                                opening ? DamagePart::LainlyOpening : DamagePart::Ordinary);
             break;
+        }
         case TargetType::AllEnemies:
             for (auto& enemy : enemies_) {
                 resolveTargetEffect(player.unit, *enemy.unit, effect, multiplier);
