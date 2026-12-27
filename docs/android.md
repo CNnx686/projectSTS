@@ -17,6 +17,8 @@ adb -s SERIAL install -r .\projectSTS-arm64-v8a-debug.apk
 adb -s SERIAL shell am start -n com.cnnx686.projectsts.debug/com.cnnx686.projectsts.GameActivity
 ```
 
+此版用于功能试验。Android 10 x86 模拟器曾出现一次启动崩溃和一次长时间黑屏，重新打开后可用。尚未在 ARM64 实机验证，请保留原版和已有存档。建议先玩单机，联机为实验功能，已测入房和首批战斗同步，后续曾超时。
+
 如果提示签名不一致，请索取同一开发签名的包。直接卸载会清除进度。
 
 ## 试玩路线
