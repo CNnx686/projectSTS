@@ -394,8 +394,8 @@ public:
     // 每名玩家独立配置。正式莱恩利使用 0.6、3；默认不连锁。
     bool configureChainCast(int playerIndex, double chance, int maxChain)
     {
-        if (phase_ != BattlePhase::NotStarted || playerIndex < 0 ||
-            playerIndex >= getPlayerCount() || !std::isfinite(chance) ||
+        if (phase_ != BattlePhase::NotStarted || startupHooksRunning_ ||
+            playerIndex < 0 || playerIndex >= getPlayerCount() || !std::isfinite(chance) ||
             chance < 0.0 || chance > 1.0 || maxChain < 0 || maxChain > 3)
             return false;
         players_[playerIndex].chainCastChance = chance;
@@ -406,8 +406,8 @@ public:
     // 只能在开战前装备遗物，同一玩家不得重复持有同一遗物。
     bool addRelic(int playerIndex, const std::string& id)
     {
-        if (phase_ != BattlePhase::NotStarted || playerIndex < 0 ||
-            playerIndex >= getPlayerCount()) return false;
+        if (phase_ != BattlePhase::NotStarted || startupHooksRunning_ ||
+            playerIndex < 0 || playerIndex >= getPlayerCount()) return false;
         auto& relics = players_[playerIndex].relics;
         if (relics.size() >= 16) return false;
         auto candidate = makeRelic(id);
@@ -428,8 +428,8 @@ public:
     bool addEnemy(std::unique_ptr<Combatant> enemy,
                   std::vector<CoreEnemyIntent> pattern)
     {
-        if (phase_ != BattlePhase::NotStarted || enemies_.size() >= 4 ||
-            !enemy || !enemy->isAlive() || enemy->getMaxHp() > 1000000 ||
+        if (phase_ != BattlePhase::NotStarted || startupHooksRunning_ ||
+            enemies_.size() >= 4 || !enemy || !enemy->isAlive() || enemy->getMaxHp() > 1000000 ||
             pattern.empty() || pattern.size() > 64)
         {
             return false;
@@ -456,8 +456,8 @@ public:
     // 规则基准敌人；maxHp=0 采用默认生命，正数允许内容模块指定生命。
     bool addRuleEnemy(CoreEnemyKind kind, int maxHp = 0, bool coopScale = false)
     {
-        if (phase_ != BattlePhase::NotStarted || enemies_.size() >= 4 ||
-            maxHp < 0 || maxHp > 1000000 ||
+        if (phase_ != BattlePhase::NotStarted || startupHooksRunning_ ||
+            enemies_.size() >= 4 || maxHp < 0 || maxHp > 1000000 ||
             (coopScale && getPlayerCount() != 2)) return false;
         switch (kind) {
         case CoreEnemyKind::RockBeast:
@@ -635,7 +635,7 @@ public:
     bool startBattle()
     {
         // 防止重复启动战斗
-        if (phase_ != BattlePhase::NotStarted)
+        if (phase_ != BattlePhase::NotStarted || startupHooksRunning_)
         {
             return false;
         }
@@ -645,6 +645,14 @@ public:
         {
             return false;
         }
+
+        // Lock roster/configuration mutation while startup hooks execute.
+        // The guard also releases the lock if a user-defined hook throws.
+        startupHooksRunning_ = true;
+        struct StartupHookGuard {
+            bool& active;
+            ~StartupHookGuard() { active = false; }
+        } startupHookGuard{startupHooksRunning_};
 
         turn_ = 1;
         // 遗物按获得顺序触发，然后触发已有能力。
@@ -1588,6 +1596,10 @@ private:
 
     // 当前战斗阶段
     BattlePhase phase_ = BattlePhase::NotStarted;
+    // Prevent callbacks from changing the participant/enemy roster while
+    // startBattle is traversing it; RAII restores this flag on every exit.
+
+    bool startupHooksRunning_ = false;
 
     // 当前回合数
     int turn_ = 0;
