@@ -42,13 +42,16 @@ public:
         candidateDrawPile.reserve(initialDeck.size());
 
         CardInstanceId nextInstance = firstInstance;
-        for (const Card& card : initialDeck)
+        for (std::size_t i = 0; i < initialDeck.size(); ++i)
         {
             CardInstance instance;
             instance.instance = nextInstance;
-            instance.card = card;
+            instance.card = initialDeck[i];
             candidateDrawPile.push_back(std::move(instance));
-            ++nextInstance;
+
+            // Do not advance after assigning the final ID: when the range
+            // ends at UINT64_MAX, even an otherwise-unused increment wraps.
+            if (i + 1 < initialDeck.size()) ++nextInstance;
         }
 
         std::shuffle(candidateDrawPile.begin(), candidateDrawPile.end(), candidateRng);
