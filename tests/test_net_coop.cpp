@@ -2464,7 +2464,7 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
     };
     // Unknown cards, duplicate hand instances, missing/duplicate/foreign relics,
     // and another character's exclusive cards must not enter a published snapshot.
-    for (int scenario = 0; scenario != 9; ++scenario) {
+    for (int scenario = 0; scenario != 10; ++scenario) {
         auto catalog = sts::makeMock();
         net::TcpServer fakeHost;
         CHECK_TRUE(fakeHost.listen(0));
@@ -2518,8 +2518,16 @@ void testN21_GuestRejectsInvalidSnapshotContent() {
             forged[9] = "81"; // Character max HP is fixed by the catalog.
         } else if (scenario == 7) {
             forged[8] = "Forged Player"; // Display identity is catalog-owned too.
-        } else {
+        } else if (scenario == 8) {
             forged[15] = "9"; // One card has vanished from all four piles.
+        } else {
+            // Each player's hand contains one card, but forged peers reuse the
+            // same battle-wide instance ID. Per-player uniqueness is not enough.
+            forged[15] = "9"; forged[18] = "1";
+            forged.insert(forged.begin() + 19, {"9001", "strike"});
+            // Slot 1 now starts two fields later; keep total deck cardinality.
+            forged[32] = "9"; forged[35] = "1";
+            forged.insert(forged.begin() + 36, {"9001", "strike"});
         }
         CHECK_TRUE(fakeHost.send({net::Msg::StartBattle, forged}));
         bool disconnected = false;
