@@ -173,6 +173,9 @@ Fields pack(const CoopSnapshot& s) {
         throw std::invalid_argument("Inconsistent battle state for network snapshot");
     Fields f{to_string(s.battleId), to_string(s.revision), to_string(s.seed),
         to_string(s.round), to_string(s.activeSlot), s.won ? (*s.won ? "1" : "0") : "-1"};
+    // Card instance IDs are allocated from one battle-wide sequence, not one
+    // sequence per player. Enforce that invariant across both hands.
+    std::unordered_set<U64> instances;
     for (int slot = 0; slot < 2; ++slot) {
         const auto& p = s.players[slot];
         if (p.characterId.empty() || p.characterId.size() > 256 ||
@@ -181,7 +184,6 @@ Fields pack(const CoopSnapshot& s) {
             p.exhaustCount > 128 || p.hand.size() > 10 || p.relics.size() > 16)
             throw std::invalid_argument("Invalid player for network snapshot");
         validateWireUnit(p.unit, slot);
-        std::unordered_set<U64> instances;
         f.push_back(p.characterId);
         putUnit(f, p.unit);
         f.insert(f.end(), {to_string(p.energy), to_string(p.drawCount), to_string(p.discardCount),
@@ -217,6 +219,9 @@ CoopSnapshot unpack(Reader& r) {
     const int won = r.integer(-1, 1);
     if (won >= 0) s.won = won != 0;
     require((s.activeSlot < 0) == s.won.has_value());
+    // Reject duplicated IDs before the snapshot becomes actionable. IDs are
+    // globally unique in Battle::nextInstanceId_, including across players.
+    std::unordered_set<U64> instances;
     for (int slot = 0; slot < 2; ++slot) {
         auto& p = s.players[slot];
         p.characterId = r.str();
@@ -226,7 +231,12 @@ CoopSnapshot unpack(Reader& r) {
         p.drawCount = r.integer(0, 128);
         p.discardCount = r.integer(0, 128);
         p.exhaustCount = r.integer(0, 128);
-        for (int n = r.integer(0,10); n > 0; --n) p.hand.push_back({r.id(), r.str()});
+        for (int n = r.integer(0,10); n > 0; --n) {
+            const U64 instance = r.id();
+            const std::string card = r.str();
+            require(instances.insert(instance).second);
+            p.hand.push_back({instance, card});
+        }
         for (int n = r.integer(0,16); n > 0; --n) p.relics.push_back(r.str());
     }
     s.enemy = readEnemy(r,firstEnemyId);
@@ -513,6 +523,9 @@ struct CoopSession::Impl {
                 to_string(rejectedBattleId),to_string(rejectedRevision)});
     }
     void validateSnapshotContent(const CoopSnapshot& snapshot) const {
+        // Defense in depth: decoded snapshots and locally constructed states
+        // must obey the same battle-wide card identity invariant.
+        std::unordered_set<U64> instances;
         for (const auto& player : snapshot.players) {
             const auto selected = character(player.characterId);
             require(selected.has_value());
@@ -528,7 +541,6 @@ struct CoopSession::Impl {
             // original order. A peer cannot silently remove, add, or reorder relics.
             require(player.relics == selected->relics);
 
-            std::unordered_set<U64> instances;
             for (const auto& handCard : player.hand) {
                 const auto definition = data.card(handCard.card);
                 require(definition.has_value() && definition->id == handCard.card);
