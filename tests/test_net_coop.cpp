@@ -2936,7 +2936,7 @@ void registerNetCoopTests() {
     sts_test::registerTest("N26", "guest validates terminal outcome events and accepts explicit event-log gaps", &testN26_GuestRejectsContradictoryOutcomeEvents, "N");
     sts_test::registerTest("N25", "guest rejects unknown, negative, and duplicate unit statuses", &testN25_GuestRejectsInvalidUnitStatuses, "N");
     sts_test::registerTest("N23", "guest rejects malformed enemy intents and inconsistent battle states", &testN23_GuestRejectsMalformedIntentAndBattleState, "N");
-    sts_test::registerTest("N21", "guest rejects unknown cards, duplicate instances, foreign relics, and another character's cards", &testN21_GuestRejectsInvalidSnapshotContent, "N");
+    sts_test::registerTest("N21", "guest rejects unknown cards, duplicate instances across both players, foreign relics, and foreign character cards", &testN21_GuestRejectsInvalidSnapshotContent, "N");
     sts_test::registerTest("N22", "guest requires terminal room reset and rejects unknown event kinds", &testN22_GuestRequiresTerminalRoomResetAndKnownEvents, "N");
     sts_test::registerTest("N20", "guest rejects start and update snapshots that mutate the lobby player roster", &testN20_GuestRejectsSnapshotRosterMutation, "N");
 }
