@@ -21,6 +21,10 @@ void next(Battle& b, int player=0) {
     assert(b.resolveEnemyTurn());
 }
 
+class EmptyIdRelic final : public Relic {
+public:
+    std::string id() const override { return {}; }
+};
 class VectorGrowingRelic final : public Relic {
 public:
     std::string id() const override { return "vector-growth-relic-test"; }
@@ -105,7 +109,10 @@ int main() {
         Battle b(43);
         assert(b.addPlayer(80,{guardCard()}));
         assert(b.addEnemy(std::make_unique<Combatant>(40)));
+        assert(!b.addRelic(0, std::unique_ptr<Relic>{}));
+        assert(!b.addRelic(0, std::make_unique<EmptyIdRelic>()));
         assert(b.addRelic(0, std::make_unique<VectorGrowingRelic>()));
+        assert(!b.addRelic(0, std::make_unique<VectorGrowingRelic>()));
         assert(b.startBattle());
         assert(b.getPlayer(0).relics.size()==4); // battle-start, opening-block, turn-start
         play(b,0,"guard");
