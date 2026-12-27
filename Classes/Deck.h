@@ -219,6 +219,14 @@ public:
         hand_.clear();
     }
 
+    // 查询当前牌组中的卡牌总数；正在结算的卡牌也计入总数。
+    // 用于检查抽牌、弃牌、消耗和重洗过程中的实例守恒。
+    std::size_t getTotalCardCount() const noexcept
+    {
+        return drawPile_.size() + hand_.size() + discardPile_.size() +
+            exhaustPile_.size() + (resolvingCard_.has_value() ? 1u : 0u);
+    }
+
     // 获取各牌堆数量
     int getDrawPileCount() const
     {
