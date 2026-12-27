@@ -20,6 +20,28 @@ void next(Battle& b, int player=0) {
     assert(b.endTurn(player)==PlayCardResult::Success);
     assert(b.resolveEnemyTurn());
 }
+
+class VectorGrowingPower final : public Power {
+public:
+    void onBattleStart(Battle& battle, Combatant& owner) override {
+        appendToOwner(battle, owner);
+    }
+    void onCardPlayed(Battle& battle, Combatant& owner, const Card&) override {
+        appendToOwner(battle, owner);
+    }
+    std::string describe() const override { return "vector-growth-test"; }
+private:
+    static void appendToOwner(Battle& battle, Combatant& owner) {
+        for (int i = 0; i < battle.getPlayerCount(); ++i) {
+            BattlePlayer& player = battle.getPlayer(i);
+            if (&player.unit == &owner) {
+                player.powers.push_back(std::make_unique<ChainEnhance>());
+                return;
+            }
+        }
+        assert(false && "hook owner must belong to battle");
+    }
+};
 int main() {
     {
         Battle b(42); assert(b.addPlayer(80,{powerCard("metallicize",3),guardCard()}));
@@ -65,6 +87,19 @@ int main() {
             play(b,0,"thousand_blades"); play(b,0,"guard"); return std::vector<int>{b.getEnemy(0).getHp(),b.getEnemy(1).getHp(),b.getEnemy(2).getHp()};};
         auto hp=run(); assert(hp==run()); assert(hp[0]+hp[1]+hp[2]==118);
         std::cout<<"Seeded random target PASS\n";
+    }
+    {
+        // A hook may grant another power while the owning vector is being
+        // traversed. The new power is deferred until the next trigger pass.
+        Battle b(42);
+        assert(b.addPlayer(80,{guardCard()}));
+        assert(b.addEnemy(std::make_unique<Combatant>(40)));
+        b.getPlayer(0).powers.push_back(std::make_unique<VectorGrowingPower>());
+        assert(b.startBattle());
+        assert(b.getPlayer(0).powers.size()==2);
+        play(b,0,"guard");
+        assert(b.getPlayer(0).powers.size()==3);
+        std::cout<<"Power hook vector-growth safety PASS\\n";
     }
     std::cout<<"All Battle power tests passed!\n";
 }
