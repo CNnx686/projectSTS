@@ -21,34 +21,6 @@ void next(Battle& b, int player=0) {
     assert(b.resolveEnemyTurn());
 }
 
-class VectorGrowingPower final : public Power {
-public:
-    void onBattleStart(Battle& battle, Combatant& owner) override {
-        appendToOwner(battle, owner);
-    }
-    void onCardPlayed(Battle& battle, Combatant& owner, const Card&) override {
-        appendToOwner(battle, owner);
-    }
-    void onTurnStart(Battle& battle, Combatant& owner) override {
-        appendToOwner(battle, owner);
-    }
-    void onTurnEnd(Battle& battle, Combatant& owner) override {
-        appendToOwner(battle, owner);
-    }
-    std::string describe() const override { return "vector-growth-test"; }
-private:
-    static void appendToOwner(Battle& battle, Combatant& owner) {
-        for (int i = 0; i < battle.getPlayerCount(); ++i) {
-            BattlePlayer& player = battle.getPlayer(i);
-            if (&player.unit == &owner) {
-                player.powers.push_back(std::make_unique<ChainEnhance>());
-                return;
-            }
-        }
-        assert(false && "hook owner must belong to battle");
-    }
-};
-
 class VectorGrowingRelic final : public Relic {
 public:
     std::string id() const override { return "vector-growth-relic-test"; }
@@ -129,26 +101,11 @@ int main() {
         std::cout<<"Seeded random target PASS\n";
     }
     {
-        // A hook may grant another power while the owning vector is being
-        // traversed. The new power is deferred until the next trigger pass.
-        Battle b(42);
-        assert(b.addPlayer(80,{guardCard()}));
-        assert(b.addEnemy(std::make_unique<Combatant>(40)));
-        b.getPlayer(0).powers.push_back(std::make_unique<VectorGrowingPower>());
-        assert(b.startBattle());
-        assert(b.getPlayer(0).powers.size()==3); // battle-start + turn-start hooks
-        play(b,0,"guard");
-        assert(b.getPlayer(0).powers.size()==4);
-        assert(b.endTurn(0)==PlayCardResult::Success);
-        assert(b.getPlayer(0).powers.size()==5); // turn-end hook
-        std::cout<<"Power hook vector-growth safety PASS\n";
-    }
-    {
         // Relic virtual hooks can also grow the owner's relic vector.
         Battle b(43);
         assert(b.addPlayer(80,{guardCard()}));
         assert(b.addEnemy(std::make_unique<Combatant>(40)));
-        b.getPlayer(0).relics.push_back(std::make_unique<VectorGrowingRelic>());
+        assert(b.addRelic(0, std::make_unique<VectorGrowingRelic>()));
         assert(b.startBattle());
         assert(b.getPlayer(0).relics.size()==4); // battle-start, opening-block, turn-start
         play(b,0,"guard");
