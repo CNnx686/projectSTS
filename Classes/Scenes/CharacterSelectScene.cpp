@@ -1,4 +1,5 @@
 #include "CharacterSelectScene.h"
+#include "Audio/GameAudio.h"
 
 #include "MapScene.h"
 #include "MenuUI.h"
@@ -167,6 +168,7 @@ bool CharacterSelectScene::init() {
     back->addClickEventListener([this](Ref*) {
         if (!starting_ && Director::getInstance()->getRunningScene() == this) {
             starting_ = true;
+            GameAudio::cue("ui_back");
             Director::getInstance()->popScene();
         }
     });
@@ -198,6 +200,8 @@ void CharacterSelectScene::select(std::size_t index) {
         return;
     }
 
+    if (isRunning())
+        GameAudio::playMenuEffect();
     const auto& selected = choices_[index];
     selected_ = selected.id;
     for (auto& choice : choices_) {

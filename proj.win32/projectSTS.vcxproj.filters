@@ -257,10 +257,16 @@
     <ClInclude Include="..\Classes\Views\CombatCue.h">
       <Filter>src\Views</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\Views\EndingPose.h">
+      <Filter>src\Views</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\Views\CombatFx.h">
       <Filter>src\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\Scenes\ExpeditionUI.h">
+      <Filter>src\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\Scenes\Finale.h">
       <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\AppDelegate.h">
