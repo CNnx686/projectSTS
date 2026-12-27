@@ -8,11 +8,9 @@
 
 using namespace cocos2d;
 
-RestScene* RestScene::createScene(std::shared_ptr<AdventureSession> session)
-{
+RestScene* RestScene::createScene(std::shared_ptr<AdventureSession> session) {
     auto scene = new RestScene();
-    if (!scene->init(std::move(session)))
-    {
+    if (!scene->init(std::move(session))) {
         delete scene;
         return nullptr;
     }
@@ -20,10 +18,8 @@ RestScene* RestScene::createScene(std::shared_ptr<AdventureSession> session)
     return scene;
 }
 
-bool RestScene::init(std::shared_ptr<AdventureSession> session)
-{
-    if (!session || session->run.phase() != sts::Phase::Rest || !Scene::init())
-    {
+bool RestScene::init(std::shared_ptr<AdventureSession> session) {
+    if (!session || session->run.phase() != sts::Phase::Rest || !Scene::init()) {
         return false;
     }
     session_ = std::move(session);
@@ -31,8 +27,8 @@ bool RestScene::init(std::shared_ptr<AdventureSession> session)
     const auto center = MenuUI::center();
     const auto& run = session_->run;
     const auto character = run.character();
-    const auto health = u8"当前生命 " + std::to_string(run.hp()) + (character ?
-        u8" / " + std::to_string(character->maxHp) : "");
+    const auto health = u8"当前生命 " + std::to_string(run.hp()) +
+                        (character ? u8" / " + std::to_string(character->maxHp) : "");
     MenuUI::addLabel(*this, u8"篝火", 40.f, center + Vec2(0.f, 269.f));
     MenuUI::addLabel(*this, health, 20.f, center + Vec2(0.f, 216.f));
     MenuUI::addLabel(*this, u8"休息回血，或从牌组移除一张牌。", 18.f, center + Vec2(0.f, 177.f));
@@ -47,7 +43,7 @@ bool RestScene::init(std::shared_ptr<AdventureSession> session)
     const bool canRemove = deck.size() > 5;
     auto remove = MenuUI::addButton(*this, u8"删牌 · 移除一张牌", center + Vec2(-280.f, 25.f));
     auto heading = MenuUI::addLabel(*this, u8"移除一张牌 · 当前 " + std::to_string(deck.size()) + u8" 张",
-        20.f, center + Vec2(232.f, 123.f));
+                                    20.f, center + Vec2(232.f, 123.f));
     auto list = ui::ScrollView::create();
     list->setDirection(ui::ScrollView::Direction::VERTICAL);
     list->setContentSize({440.f, 294.f});
@@ -64,8 +60,7 @@ bool RestScene::init(std::shared_ptr<AdventureSession> session)
     confirm->setVisible(false);
     confirm->setEnabled(false);
     remove->addClickEventListener([this, canRemove, list, heading, confirm](Ref*) {
-        if (!canRemove)
-        {
+        if (!canRemove) {
             feedback_->setString(u8"牌组太薄，至少保留 5 张牌。");
             return;
         }
@@ -74,12 +69,11 @@ bool RestScene::init(std::shared_ptr<AdventureSession> session)
         confirm->setVisible(true);
         feedback_->setString(u8"点选一张牌，然后确认删除。");
     });
-    for (std::size_t index = 0; index < deck.size(); ++index)
-    {
+    for (std::size_t index = 0; index < deck.size(); ++index) {
         const auto card = session_->data->card(deck[index]);
         const auto name = card ? card->name : deck[index];
         auto item = MenuUI::addButton(*list, std::to_string(index + 1) + u8" · " + name,
-            {220.f, innerHeight - 24.f - 48.f * static_cast<float>(index)});
+                                      {220.f, innerHeight - 24.f - 48.f * static_cast<float>(index)});
         item->setContentSize({400.f, 40.f});
         item->setTitleFontSize(18);
         item->addClickEventListener([this, confirm, index, name](Ref*) {
@@ -91,29 +85,25 @@ bool RestScene::init(std::shared_ptr<AdventureSession> session)
     }
     list->jumpToTop();
     confirm->addClickEventListener([this, actionId](Ref*) {
-        if (selected_)
-        {
+        if (selected_) {
             apply([this, actionId] { return session_->run.removeCardAt(actionId, *selected_); },
-                u8"已移除「" + selectedName_ + u8"」。");
+                  u8"已移除「" + selectedName_ + u8"」。");
         }
     });
 
-    feedback_ = MenuUI::addLabel(*this, canRemove ? u8"选定后即完成当前篝火。" :
-        u8"牌组须保留至少 5 张牌，可选择回血。", 18.f, center + Vec2(0.f, -300.f));
+    feedback_ = MenuUI::addLabel(
+        *this, canRemove ? u8"选定后即完成当前篝火。" : u8"牌组须保留至少 5 张牌，可选择回血。", 18.f,
+        center + Vec2(0.f, -300.f));
     return true;
 }
 
-void RestScene::apply(const std::function<sts::Result()>& action, const std::string& message)
-{
-    if (!isRunning() || Director::getInstance()->getRunningScene() != this)
-    {
+void RestScene::apply(const std::function<sts::Result()>& action, const std::string& message) {
+    if (!isRunning() || Director::getInstance()->getRunningScene() != this) {
         return;
     }
-    if (!committed_)
-    {
+    if (!committed_) {
         const auto result = action();
-        if (result.code != sts::Error::Ok)
-        {
+        if (result.code != sts::Error::Ok) {
             feedback_->setString(result.message);
             return;
         }
@@ -124,10 +114,8 @@ void RestScene::apply(const std::function<sts::Result()>& action, const std::str
     openMap();
 }
 
-void RestScene::openMap()
-{
-    if (auto map = MapScene::createScene(session_, mapMessage_))
-    {
+void RestScene::openMap() {
+    if (auto map = MapScene::createScene(session_, mapMessage_)) {
         Director::getInstance()->replaceScene(map);
         return;
     }

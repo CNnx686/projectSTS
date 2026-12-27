@@ -17,10 +17,8 @@ Size lastWindowSize(1280.f, 720.f);
 } // namespace
 #endif
 
-bool SettingsScene::init()
-{
-    if (!Scene::init())
-    {
+bool SettingsScene::init() {
+    if (!Scene::init()) {
         return false;
     }
 
@@ -29,8 +27,8 @@ bool SettingsScene::init()
     MenuUI::addLabel(*this, u8"设置", 42.f, center + Vec2(0.f, 220.f));
     MenuUI::addLabel(*this, u8"音量", 23.f, center + Vec2(-126.f, 131.f));
 
-    auto volumeLabel = MenuUI::addLabel(*this, std::to_string(GameAudio::volumePercent()) + "%",
-        23.f, center + Vec2(128.f, 131.f));
+    auto volumeLabel = MenuUI::addLabel(*this, std::to_string(GameAudio::volumePercent()) + "%", 23.f,
+                                        center + Vec2(128.f, 131.f));
 
     auto slider = ui::Slider::create();
     slider->loadBarTexture("ui/slider-track.png");
@@ -42,16 +40,14 @@ bool SettingsScene::init()
     slider->setPercent(GameAudio::volumePercent());
     slider->setPosition(center + Vec2(0.f, 80.f));
     slider->addEventListener([slider, volumeLabel](Ref*, ui::Slider::EventType event) {
-        if (event == ui::Slider::EventType::ON_PERCENTAGE_CHANGED)
-        {
+        if (event == ui::Slider::EventType::ON_PERCENTAGE_CHANGED) {
             const int percent = slider->getPercent();
             GameAudio::setVolumePercent(percent);
             volumeLabel->setString(std::to_string(percent) + "%");
         }
     });
     slider->addTouchEventListener([](Ref*, ui::Widget::TouchEventType event) {
-        if (event == ui::Widget::TouchEventType::ENDED)
-        {
+        if (event == ui::Widget::TouchEventType::ENDED) {
             GameAudio::playMenuEffect();
         }
     });
@@ -74,8 +70,7 @@ bool SettingsScene::init()
     return true;
 }
 
-void SettingsScene::refreshWindowMode()
-{
+void SettingsScene::refreshWindowMode() {
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
     const auto view = static_cast<GLViewImpl*>(Director::getInstance()->getOpenGLView());
     modeButton_->setEnabled(view != nullptr);
@@ -86,22 +81,17 @@ void SettingsScene::refreshWindowMode()
 #endif
 }
 
-void SettingsScene::toggleWindowMode()
-{
+void SettingsScene::toggleWindowMode() {
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
     const auto view = static_cast<GLViewImpl*>(Director::getInstance()->getOpenGLView());
-    if (!view)
-    {
+    if (!view) {
         return;
     }
 
     const bool wasFullscreen = view->isFullscreen();
-    if (wasFullscreen)
-    {
+    if (wasFullscreen) {
         view->setWindowed(static_cast<int>(lastWindowSize.width), static_cast<int>(lastWindowSize.height));
-    }
-    else
-    {
+    } else {
         lastWindowSize = view->getFrameSize();
         view->setFullscreen();
     }

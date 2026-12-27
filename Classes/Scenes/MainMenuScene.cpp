@@ -11,17 +11,13 @@ using namespace cocos2d;
 
 namespace {
 
-std::shared_ptr<AdventureSession> readAdventure(sts::SaveStatus& status, std::string& error)
-try
-{
+std::shared_ptr<AdventureSession> readAdventure(sts::SaveStatus& status, std::string& error) try {
     const auto saved = AdventureSession::saveSlot().load();
     status = saved.status;
-    if (status != sts::SaveStatus::Ok)
-    {
+    if (status != sts::SaveStatus::Ok) {
         return nullptr;
     }
-    if (!saved.snapshot)
-    {
+    if (!saved.snapshot) {
         status = sts::SaveStatus::Corrupt;
         return nullptr;
     }
@@ -31,33 +27,32 @@ try
     error.clear();
     status = session->restore(*saved.snapshot);
     return status == sts::SaveStatus::Ok ? session : nullptr;
-}
-catch (const std::exception& cause)
-{
+} catch (const std::exception& cause) {
     cocos2d::log("Continue failed: %s", cause.what());
     status = sts::SaveStatus::IoError;
     return nullptr;
 }
 
-const char* saveStatusMessage(sts::SaveStatus status)
-{
-    switch (status)
-    {
-    case sts::SaveStatus::Missing: return u8"未找到存档。";
-    case sts::SaveStatus::Corrupt: return u8"存档损坏，无法继续。";
-    case sts::SaveStatus::Incompatible: return u8"存档版本不兼容，无法继续。";
-    case sts::SaveStatus::IoError: return u8"无法读取存档，请检查文件权限后重试。";
-    default: return "";
+const char* saveStatusMessage(sts::SaveStatus status) {
+    switch (status) {
+    case sts::SaveStatus::Missing:
+        return u8"未找到存档。";
+    case sts::SaveStatus::Corrupt:
+        return u8"存档损坏，无法继续。";
+    case sts::SaveStatus::Incompatible:
+        return u8"存档版本不兼容，无法继续。";
+    case sts::SaveStatus::IoError:
+        return u8"无法读取存档，请检查文件权限后重试。";
+    default:
+        return "";
     }
 }
 
 } // namespace
 
-MainMenuScene* MainMenuScene::createScene(Action newGame, Action continueGame, Action openLobby)
-{
+MainMenuScene* MainMenuScene::createScene(Action newGame, Action continueGame, Action openLobby) {
     auto scene = new MainMenuScene();
-    if (!scene->init(std::move(newGame), std::move(continueGame), std::move(openLobby)))
-    {
+    if (!scene->init(std::move(newGame), std::move(continueGame), std::move(openLobby))) {
         delete scene;
         return nullptr;
     }
@@ -66,10 +61,8 @@ MainMenuScene* MainMenuScene::createScene(Action newGame, Action continueGame, A
     return scene;
 }
 
-bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby)
-{
-    if (!Scene::init())
-    {
+bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby) {
+    if (!Scene::init()) {
         return false;
     }
 
@@ -80,12 +73,9 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby)
     auto newButton = MenuUI::addButton(*this, u8"新游戏", center + Vec2(0.f, 130.f));
     newButton->addClickEventListener([this, action = std::move(newGame)](Ref*) {
         GameAudio::playMenuEffect();
-        if (action)
-        {
+        if (action) {
             action();
-        }
-        else
-        {
+        } else {
             showFeedback(u8"选角暂未开放。");
         }
     });
@@ -95,12 +85,9 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby)
     continue_->setEnabled(!useSaveSlot_);
     continue_->addClickEventListener([this, action = std::move(continueGame)](Ref*) {
         GameAudio::playMenuEffect();
-        if (action)
-        {
+        if (action) {
             action();
-        }
-        else
-        {
+        } else {
             loadAdventure();
         }
     });
@@ -108,12 +95,9 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby)
     auto lobbyButton = MenuUI::addButton(*this, u8"联机", center + Vec2(0.f, -4.f));
     lobbyButton->addClickEventListener([this, action = std::move(openLobby)](Ref*) {
         GameAudio::playMenuEffect();
-        if (action)
-        {
+        if (action) {
             action();
-        }
-        else
-        {
+        } else {
             showFeedback(u8"联机大厅暂未开放。");
         }
     });
@@ -121,13 +105,10 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby)
     auto settingsButton = MenuUI::addButton(*this, u8"设置", center + Vec2(0.f, -71.f));
     settingsButton->addClickEventListener([this](Ref*) {
         GameAudio::playMenuEffect();
-        if (auto settings = SettingsScene::create())
-        {
+        if (auto settings = SettingsScene::create()) {
             showFeedback("");
             Director::getInstance()->pushScene(settings);
-        }
-        else
-        {
+        } else {
             showFeedback(u8"无法打开设置。");
         }
     });
@@ -139,45 +120,38 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby)
     return true;
 }
 
-void MainMenuScene::onEnter()
-{
+void MainMenuScene::onEnter() {
     Scene::onEnter();
-    if (useSaveSlot_)
-    {
+    if (useSaveSlot_) {
         refreshSave();
     }
 }
 
-void MainMenuScene::refreshSave()
-{
+void MainMenuScene::refreshSave() {
     sts::SaveStatus status;
     std::string error;
     const auto session = readAdventure(status, error);
     continue_->setEnabled(static_cast<bool>(session));
     continue_->setTitleColor(session ? Color3B(235, 241, 246) : Color3B(164, 176, 185));
-    showFeedback(status == sts::SaveStatus::Missing ? "" : (error.empty() ? saveStatusMessage(status) : error));
+    showFeedback(status == sts::SaveStatus::Missing ? ""
+                                                    : (error.empty() ? saveStatusMessage(status) : error));
 }
 
-void MainMenuScene::loadAdventure()
-{
-    if (Director::getInstance()->getRunningScene() != this || !continue_->isEnabled())
-    {
+void MainMenuScene::loadAdventure() {
+    if (Director::getInstance()->getRunningScene() != this || !continue_->isEnabled()) {
         return;
     }
     sts::SaveStatus status;
     std::string error;
     const auto session = readAdventure(status, error);
-    if (!session)
-    {
+    if (!session) {
         continue_->setEnabled(false);
         continue_->setTitleColor(Color3B(164, 176, 185));
         showFeedback(error.empty() ? saveStatusMessage(status) : error);
         return;
     }
-    if (auto map = MenuUI::prepareScene([&] {
-        return MapScene::createScene(session, u8"已读取进度，请继续选路。");
-    }))
-    {
+    if (auto map = MenuUI::prepareScene(
+            [&] { return MapScene::createScene(session, u8"已读取进度，请继续选路。"); })) {
         continue_->setEnabled(false);
         Director::getInstance()->pushScene(map);
         return;
@@ -185,7 +159,6 @@ void MainMenuScene::loadAdventure()
     showFeedback(u8"无法打开存档地图，请重试。");
 }
 
-void MainMenuScene::showFeedback(const std::string& message)
-{
+void MainMenuScene::showFeedback(const std::string& message) {
     feedback_->setString(message);
 }

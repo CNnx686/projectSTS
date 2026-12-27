@@ -21,7 +21,8 @@ public:
 
     static LobbyScene* createScene(std::shared_ptr<Room> room = {});
     void showResult(bool won);
-    static void leaveWithMessage(cocos2d::Scene& scene, std::shared_ptr<Room> room, const std::string& message);
+    static void leaveWithMessage(cocos2d::Scene& scene, std::shared_ptr<Room> room,
+                                 const std::string& message);
 
 private:
     bool init(std::shared_ptr<Room> room);

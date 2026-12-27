@@ -16,7 +16,7 @@ public:
 
     static BattleScene* createScene(std::shared_ptr<sts::GameData> data, Complete onComplete);
     static BattleScene* createCoopScene(std::shared_ptr<LobbyScene::Room> room,
-        const std::vector<sts::net::CoopNotice>& initialNotices);
+                                        const std::vector<sts::net::CoopNotice>& initialNotices);
 
 private:
     struct TurnStamp {
