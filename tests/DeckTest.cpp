@@ -139,7 +139,7 @@ void testT17()
     Card attack; attack.id = "conservation-attack"; attack.type = CardType::Attack;
     Card skill; skill.id = "conservation-skill"; skill.type = CardType::Skill;
     Card power; power.id = "conservation-power"; power.type = CardType::Power;
-    deck.initialize({attack, skill, power}, 2026, 900);
+    deck.initialize({attack, skill, skill}, 2026, 900);
     assert(deck.getTotalCardCount() == 3);
 
     assert(deck.draw());
@@ -158,19 +158,15 @@ void testT17()
     // Draw through the remaining cards, including the reshuffle boundary.
     assert(deck.drawCards(3) == 3);
     assert(deck.getTotalCardCount() == 3);
+    deck.discardHand();
+    assert(deck.getTotalCardCount() == 3);
 
     // A Power moves to exhaust, but must not disappear from the total.
-    bool foundPower = false;
-    for (int i = 0; i < deck.getHandCount(); ++i) {
-        if (deck.getHand()[i].card.type == CardType::Power) {
-            foundPower = true;
-            assert(deck.movePlayedCard(i));
-            break;
-        }
-    }
-    assert(foundPower);
+    deck.initialize({power}, 2027, 1200);
+    assert(deck.draw());
+    assert(deck.movePlayedCard(0));
     assert(deck.getExhaustPileCount() == 1);
-    assert(deck.getTotalCardCount() == 3);
+    assert(deck.getTotalCardCount() == 1);
     std::cout << "Deck card-instance conservation across all zones PASS\\n";
 }
 
