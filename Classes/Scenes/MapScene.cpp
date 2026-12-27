@@ -1,4 +1,5 @@
 #include "MapScene.h"
+#include "Audio/GameAudio.h"
 
 #include "BattleScene.h"
 #include "ExpeditionUI.h"
@@ -126,6 +127,10 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string messa
     }
 
     session_ = std::move(session);
+    setOnEnterCallback([] {
+        GameAudio::environment("map");
+        GameAudio::cue("map_open", .45f);
+    });
     using namespace ExpeditionUI;
     backdrop(*this, 91);
     const auto center = MenuUI::center();
@@ -272,6 +277,7 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string messa
     back->addClickEventListener([this](Ref*) {
         if (!opening_ && !overlay_ && Director::getInstance()->getRunningScene() == this) {
             opening_ = true;
+            GameAudio::cue("ui_back");
             Director::getInstance()->popScene();
         }
     });
@@ -303,6 +309,7 @@ void MapScene::selectNode(int id) {
         return;
     }
     if (std::find(reachable.begin(), reachable.end(), id) == reachable.end()) {
+        GameAudio::cue("ui_deny");
         guide_->setVisible(!reachable.empty());
         feedback_->setString(reachable.empty() ? u8"此处不可达，当前没有可前往的节点。"
                                                : u8"此处不可达。请沿加粗路线选择标有「↓ 可前往」的节点。");
@@ -322,6 +329,7 @@ void MapScene::selectNode(int id) {
         feedback_->setString(entered.message);
         return;
     }
+    GameAudio::cue(type == sts::NodeKind::Chest ? "chest" : "map_step");
     for (auto button : nodeButtons_) {
         button->setEnabled(false);
     }
@@ -445,7 +453,8 @@ void MapScene::openBattle() {
             return sts::Result{};
         },
         {input->character.id, input->relics,
-         u8"第 " + std::to_string(session_->run.map().at(input->nodeId).row) + u8" 层"});
+         u8"第 " + std::to_string(session_->run.map().at(input->nodeId).row) + u8" 层",
+         session_->run.map().at(input->nodeId).kind == sts::NodeKind::Boss});
     if (battle) {
         Director::getInstance()->replaceScene(battle);
     } else {
@@ -501,6 +510,7 @@ void MapScene::resolveChest(const sts::ChestOffer& offer, bool claim) {
             chestFeedback_->setString(result.message);
             return;
         }
+        GameAudio::cue(claim && offer.relic ? "relic" : "ui_back");
         chestResult_ =
             claim && offer.relic
                 ? u8"已领取遗物「" + session_->data->relicName(*offer.relic).value_or(*offer.relic) + u8"」。"

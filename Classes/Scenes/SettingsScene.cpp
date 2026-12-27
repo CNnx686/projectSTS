@@ -2,6 +2,7 @@
 
 #include "Audio/GameAudio.h"
 #include "ExpeditionUI.h"
+#include "Finale.h"
 
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
 #include "platform/desktop/CCGLViewImpl-desktop.h"
@@ -64,7 +65,14 @@ bool SettingsScene::init() {
         GameAudio::playMenuEffect();
     });
 
-    auto back = button(*this, u8"返回主菜单", center + Vec2(0, -200), {310, 60}, Style::Gold);
+    setOnEnterCallback([] { GameAudio::playMenuMusic(); });
+    auto preview = button(*this, u8"胜负演出", center + Vec2(-132, -200), {236, 60}, Style::Slate);
+    preview->addClickEventListener([this](Ref*) {
+        if (Director::getInstance()->getRunningScene() == this)
+            if (auto scene = Finale::preview(0))
+                Director::getInstance()->pushScene(scene);
+    });
+    auto back = button(*this, u8"返回主菜单", center + Vec2(132, -200), {236, 60}, Style::Gold);
     back->addClickEventListener([back](Ref*) {
         if (!back->isEnabled())
             return;

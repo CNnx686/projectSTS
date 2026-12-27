@@ -1,4 +1,5 @@
 #include "RestScene.h"
+#include "Audio/GameAudio.h"
 
 #include "MapScene.h"
 #include "ExpeditionUI.h"
@@ -65,6 +66,7 @@ bool RestScene::init(std::shared_ptr<AdventureSession> session) {
         return false;
     }
     session_ = std::move(session);
+    setOnEnterCallback([] { GameAudio::environment("camp"); });
     using namespace ExpeditionUI;
     backdrop(*this, 97);
     const auto center = MenuUI::center();
@@ -98,8 +100,14 @@ bool RestScene::init(std::shared_ptr<AdventureSession> session) {
     text(*options, gain ? u8"恢复 30% 最大生命，本次 +" + std::to_string(gain) : u8"生命已满，休息后直接离开",
          20, right + Vec2(0, -5), gold);
     heal->addClickEventListener([this, actionId, gain](Ref*) {
-        apply([this, actionId] { return session_->run.restHeal(actionId); },
-              u8"已休息，恢复 " + std::to_string(gain) + u8" 点生命。");
+        apply(
+            [this, actionId] {
+                auto result = session_->run.restHeal(actionId);
+                if (result.code == sts::Error::Ok)
+                    GameAudio::cue("rest");
+                return result;
+            },
+            u8"已休息，恢复 " + std::to_string(gain) + u8" 点生命。");
     });
     auto remove = button(*options, u8"移除一张牌", right + Vec2(0, -91), {422, 62}, Style::Slate, 26);
     enabled(remove, canRemove);

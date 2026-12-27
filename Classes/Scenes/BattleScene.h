@@ -19,6 +19,7 @@ public:
         std::string characterId;
         std::vector<std::string> relics;
         std::string stage;
+        bool boss;
     };
     static BattleScene* createScene(std::shared_ptr<sts::GameData> data, Complete onComplete,
                                     Encounter encounter = {});
@@ -65,7 +66,9 @@ private:
     cocos2d::Node* panel_ = nullptr;
     cocos2d::Node* effects_ = nullptr;
     BattleLogView* log_ = nullptr;
-    Encounter encounter_;
+    Encounter encounter_{};
+    bool celebrated_ = false;
+    std::vector<int> secondPhase_;
     cocos2d::Node* actors_ = nullptr;
     std::uint64_t binding_ = 0;
     std::uint64_t drawn_ = 0;

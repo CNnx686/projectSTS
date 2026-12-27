@@ -1,6 +1,8 @@
 #include "BattleScene.h"
+#include "Audio/GameAudio.h"
 
 #include "MenuUI.h"
+#include "Views/EndingPose.h"
 #include "Views/BattleUI.h"
 #include "Views/CombatFx.h"
 #include "Views/CombatantView.h"
@@ -381,6 +383,8 @@ BattleScene* BattleScene::createCoopScene(std::shared_ptr<LobbyScene::Room> room
     auto scene = createScene(data, [room](const sts::BattleResult& result) {
         if (auto lobby = LobbyScene::createScene(room)) {
             lobby->showResult(result.won);
+            if (!result.won)
+                GameAudio::cue("defeat");
             Director::getInstance()->replaceScene(lobby);
             return sts::Result{};
         }
@@ -399,6 +403,7 @@ bool BattleScene::init(std::shared_ptr<sts::GameData> data, Complete onComplete)
         return false;
     }
 
+    setOnEnterCallback([] { GameAudio::environment("battle"); });
     data_ = std::move(data);
     coop_ = std::dynamic_pointer_cast<CoopBattleData>(data_);
     onComplete_ = std::move(onComplete);
@@ -445,6 +450,7 @@ void BattleScene::render() {
     const TurnStamp stamp{battle.battleId, battle.revision, ++binding_};
     auto batch = data_->eventsAfter(battle.battleId, battle.battleId == logBattle_ ? lastSeen_ : 0);
     if (battle.battleId != logBattle_ || batch.gap) {
+        secondPhase_.clear();
         actors_->removeAllChildren();
         effects_->removeAllChildren();
         target_.reset();
@@ -494,6 +500,10 @@ void BattleScene::portrait(const sts::Unit& unit, const std::string& key, bool e
     }
     if (!actor->getActionByTag(combatfx::exitTag) && (!enemy || !actor->getActionByTag(combatfx::motionTag)))
         actor->setOpacity(unit.hp > 0 ? 255 : enemy ? 0 : 84);
+    if (!enemy && unit.hp > 0) {
+        effects_->removeChildByName("down-" + std::to_string(unit.id));
+        actor->setVisible(true);
+    }
     combatfx::status(actor, unit);
 }
 
@@ -685,6 +695,8 @@ void BattleScene::applyNotice(const sts::net::CoopNotice& notice) {
 void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch batch) {
     const bool newBattle = logBattle_ != battle.battleId;
     if (newBattle) {
+        secondPhase_.clear();
+        celebrated_ = false;
         logBattle_ = battle.battleId;
         lastSeen_ = 0;
     }
@@ -718,8 +730,10 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
     if (newBattle && !batch.gap && battle.revision == 1) {
         for (const auto& enemy : battle.enemies) {
             auto actor = actors_->getChildByTag(enemy.id);
-            if (actor && enemy.hp > 0 && actor->getName() == "gatekeeper")
+            if (actor && enemy.hp > 0 && actor->getName() == "gatekeeper") {
                 combatfx::arrive(effects_, actor, log_->getPositionX());
+                GameAudio::cue("gatekeeper_arrival");
+            }
         }
     }
     if (!newBattle && !batch.gap) {
@@ -743,6 +757,24 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
             if (isEnemy(e.actor) && e.kind == sts::EventKind::Damage && !combatfx::tick(e))
                 starts.emplace(e.actor, .085f * (std::min)(3, static_cast<int>(starts.size())));
         }
+        // Delayed audio belongs to the same effects layer as the flight.
+        // A gap, disconnect or scene exit discards unplayed callbacks only.
+        auto sound = [this](std::string key, float wait = 0.f, float level = .74f) {
+            if (wait <= 0.f) {
+                GameAudio::cue(key, level);
+                return;
+            }
+            auto timer = Node::create();
+            effects_->addChild(timer, 0, -2);
+            timer->runAction(Sequence::create(DelayTime::create(wait),
+                                              CallFunc::create([key, level] { GameAudio::cue(key, level); }),
+                                              RemoveSelf::create(), nullptr));
+        };
+        auto phaseTwo = [this](int id) {
+            return std::find(secondPhase_.begin(), secondPhase_.end(), id) != secondPhase_.end();
+        };
+        int chains = 0;
+        std::map<int, float> lastImpact;
         std::map<std::uint64_t, float> impacts;
         for (std::size_t i = 0; i < events.size(); ++i) {
             const auto& e = events[i];
@@ -751,9 +783,19 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
             auto target = e.target < 0 ? nullptr : actors_->getChildByTag(e.target);
             if (source && e.kind == K::CardPlayed) {
                 const auto spell = combatfx::spell(e.detail);
+                sound(spell == combatfx::Spell::Generic ? "strike"
+                                                        : e.detail.substr(0, e.detail.find(u8"；")));
+                if (spell == combatfx::Spell::Twin && combatfx::secondStrike(events, i))
+                    sound("second", .165f);
                 combatfx::card(effects_, source, target, spell,
                                spell == combatfx::Spell::Twin && combatfx::secondStrike(events, i));
             }
+            if (e.kind == K::ChainCast && chains < 5) {
+                ++chains;
+                sound("chain", .115f * chains, .72f * std::pow(.8f, static_cast<float>(chains - 1)));
+            }
+            if (target && combatfx::tick(e))
+                sound("poison", .04f);
             if (target && combatfx::tick(e))
                 combatfx::clip(effects_, combatfx::heart(target), .33f, [](DrawNode& d, float t) {
                     d.drawCircle(Vec2::ZERO, 39.f - 31.f * t, 0, 24, false, combatfx::jade);
@@ -763,19 +805,69 @@ void BattleScene::consumeEvents(const sts::BattleView& battle, sts::EventBatch b
                 int& hit = hits[{e.actor, e.target}];
                 const float wait = starts.at(e.actor) + .095f * (std::min)(hit, 2);
                 combatfx::markImpact(events, i, wait + combatfx::flightTime, impacts);
-                if (hit < 3)
+                if (hit < 3) {
                     combatfx::attack(effects_, source, target, hit, wait);
+                    const auto& key = source->getName();
+                    if (key == "slime" || key == "skeleton_mage" || key == "rock_beast" ||
+                        key == "gatekeeper")
+                        sound(key == "gatekeeper" && phaseTwo(e.actor) ? "gatekeeper_crush" : key + "_attack",
+                              wait, hit ? .48f : .71f);
+                }
                 ++hit;
             }
-            if (target && target->getName() == "rock_beast" && combatfx::burrows(e))
+            if (e.kind == K::Damage && !combatfx::tick(e)) {
+                const float delay = impacts.count(e.sequence) ? impacts.at(e.sequence) : .075f;
+                lastImpact[e.target] = delay;
+                if (i > 0 && events[i - 1].kind == K::Block && events[i - 1].target == e.target &&
+                    events[i - 1].actor == e.actor && events[i - 1].value < 0)
+                    sound("block", delay, .56f);
+                else if (!isEnemy(e.target) && target && target->getOpacity() == 255)
+                    sound("hurt", delay, .48f);
+            }
+            if (target && target->getName() == "rock_beast" && combatfx::burrows(e)) {
+                sound("rock_beast_burrow");
                 combatfx::dive(effects_, target);
-            else if (source && target && isEnemy(e.actor) &&
-                     (e.kind == K::StatusApplied || (e.kind == K::Block && e.value > 0) ||
-                      (e.kind == K::Block && e.value < 0 && source->getName() == "slime" &&
-                       !starts.count(e.actor))))
-                combatfx::enemySkill(effects_, source, target, e.kind == K::Block && e.value > 0);
-            if (target && e.kind == K::Death && isEnemy(e.target))
-                combatfx::fall(effects_, target);
+            } else if (source && target && isEnemy(e.actor) &&
+                       (e.kind == K::StatusApplied || (e.kind == K::Block && e.value > 0) ||
+                        (e.kind == K::Block && e.value < 0 && source->getName() == "slime" &&
+                         !starts.count(e.actor)))) {
+                const bool guard = e.kind == K::Block && e.value > 0;
+                combatfx::enemySkill(effects_, source, target, guard);
+                const auto& key = source->getName();
+                if (key == "rock_beast" && e.kind == K::StatusApplied && e.actor == e.target)
+                    sound("rock_beast_buff");
+                else if (key == "slime" || key == "skeleton_mage" || key == "gatekeeper")
+                    sound(key + (guard ? "_defend" : "_debuff"));
+            }
+            if (target && e.kind == K::Death) {
+                if (isEnemy(e.target)) {
+                    const auto& key = target->getName();
+                    if (key == "slime" || key == "skeleton_mage" || key == "rock_beast" ||
+                        key == "gatekeeper")
+                        sound(key + "_fall", std::max(.15f, lastImpact[e.target]));
+                    combatfx::fall(effects_, target);
+                } else {
+                    sound("down", lastImpact[e.target]);
+                    if (coop_ && target->getOpacity() < 255) {
+                        const auto name = "down-" + std::to_string(e.target);
+                        effects_->removeChildByName(name);
+                        if (auto pose = EndingPose::play(*effects_, target->getName(), false, true,
+                                                         target->getPosition(), 202)) {
+                            pose->setName(name);
+                            pose->runAction(Sequence::create(DelayTime::create(1.25f),
+                                                             FadeTo::create(.46f, 105), nullptr));
+                            target->setVisible(false);
+                        }
+                    }
+                }
+            }
+        }
+        for (const auto& enemy : battle.enemies) {
+            if (enemy.intent && enemy.intent->kind == sts::IntentKind::Stunned &&
+                data_->enemyContentId(battle.battleId, enemy.id) == "gatekeeper" && !phaseTwo(enemy.id)) {
+                secondPhase_.push_back(enemy.id);
+                sound("gatekeeper_stun", .1f);
+            }
         }
         auto totals =
             terminal ? combatfx::cues(batch, battle, lastSeen_, true) : std::vector<sts::BattleEvent>{};
@@ -995,9 +1087,36 @@ void BattleScene::handleResult(const sts::Result& result) {
 }
 
 void BattleScene::checkOutcome() {
-    if (data_->outcome() && !settling_) {
+    const auto result = data_->outcome();
+    if (result && !settling_) {
         settling_ = true;
-        scheduleOnce([this](float) { completeBattle(); }, .86f, "battle-complete");
+        const bool shortWin = result->won && !encounter_.boss && !celebrated_;
+        const bool teamLoss = coop_ && !result->won && !celebrated_;
+        celebrated_ = true;
+        if (shortWin) {
+            scheduleOnce(
+                [this](float) {
+                    if (disconnected_ || !settling_)
+                        return;
+                    GameAudio::cue("victory");
+                    const auto battle = data_->battleView();
+                    for (int i = 0; i < (coop_ ? 2 : 1); ++i) {
+                        const auto& unit = coop_ ? coop_->player(i).unit : battle.player;
+                        auto actor = actors_->getChildByTag(unit.id);
+                        if (!actor || unit.hp <= 0)
+                            continue;
+                        if (EndingPose::play(*effects_, actor->getName(), true, true, actor->getPosition(),
+                                             coop_ ? 202.f : 252.f))
+                            actor->setVisible(false);
+                    }
+                },
+                .36f, "battle-salute");
+        }
+        scheduleOnce([this](float) { completeBattle(); },
+                     shortWin   ? 2.51f
+                     : teamLoss ? 2.52f
+                                : .86f,
+                     "battle-complete");
     }
 }
 

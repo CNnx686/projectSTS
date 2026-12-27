@@ -137,6 +137,7 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby) 
 
 void MainMenuScene::onEnter() {
     Scene::onEnter();
+    GameAudio::playMenuMusic();
     if (useSaveSlot_) {
         refreshSave();
     }

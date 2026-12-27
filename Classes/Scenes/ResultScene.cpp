@@ -1,6 +1,7 @@
 #include "ResultScene.h"
 
 #include "ExpeditionUI.h"
+#include "Finale.h"
 
 #include <utility>
 
@@ -27,8 +28,7 @@ bool ResultScene::init(const Summary& summary, ReturnToMenu onReturn) {
     const auto left = center + Vec2(-290, 0);
     const auto right = center + Vec2(271, 0);
     const auto accent = summary.won ? gold : Color4B(247, 157, 131, 255);
-    halo(*this, left + Vec2(0, 54), 234);
-    portrait(*this, summary.characterId, left + Vec2(0, 41), 526);
+    Finale::stage(*this, summary.characterId, summary.won, left);
     bevel(*pen(*this, left + Vec2(0, -267)), {284, 57}, shade, brass);
     constrain(text(*this, summary.character, 25, left + Vec2(0, -267)), 254, 44);
     bevel(*pen(*this, right), {584, 606}, shade, brass, 23);

@@ -1,4 +1,5 @@
 #include "RewardScene.h"
+#include "Audio/GameAudio.h"
 
 #include "MapScene.h"
 #include "ExpeditionUI.h"
@@ -89,6 +90,7 @@ bool RewardScene::init(std::shared_ptr<AdventureSession> session) {
     }
 
     session_ = std::move(session);
+    setOnEnterCallback([] { GameAudio::environment("map"); });
     using namespace ExpeditionUI;
     backdrop(*this, 124);
     const auto center = MenuUI::center();
@@ -152,6 +154,7 @@ void RewardScene::resolve(sts::OfferId id, const std::optional<sts::CardId>& car
         return;
     }
 
+    GameAudio::cue(card ? "draw" : "ui_back");
     session_->saveCheckpoint();
     const auto after = std::to_string(session_->run.deck().size());
     mapMessage_ = card ? u8"已获得「" + (chosen ? chosen->name : *card) + u8"」，牌组 " +

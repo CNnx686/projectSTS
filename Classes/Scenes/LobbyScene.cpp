@@ -1,4 +1,5 @@
 #include "LobbyScene.h"
+#include "Audio/GameAudio.h"
 
 #include "BattleScene.h"
 #include "ExpeditionUI.h"
@@ -47,6 +48,7 @@ bool LobbyScene::init(std::shared_ptr<Room> room) {
     }
 
     using namespace ExpeditionUI;
+    setOnEnterCallback([] { GameAudio::environment("menu"); });
     backdrop(*this, 95);
     const auto center = MenuUI::center();
     text(*this, u8"局域网合作", 48, center + Vec2(0, 294), paper, true)->enableBold();
@@ -214,6 +216,7 @@ void LobbyScene::updateControls() {
 }
 
 void LobbyScene::report(const sts::Result& result) {
+    GameAudio::cue(result.code == sts::Error::Ok ? "ui_press" : "ui_deny");
     feedback_->setString(result.code == sts::Error::Ok
                              ? ""
                              : (result.message.empty() ? u8"操作失败，请重试。" : result.message));
