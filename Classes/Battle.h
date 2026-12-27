@@ -346,7 +346,7 @@ public:
     bool addPlayer(int maxHp, int currentHp,
         const std::vector<Card>& initialDeck)
     {
-        if (phase_ != BattlePhase::NotStarted)
+        if (phase_ != BattlePhase::NotStarted || startupHooksRunning_)
         {
             return false;
         }
