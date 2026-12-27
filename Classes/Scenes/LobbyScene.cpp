@@ -1,7 +1,7 @@
 #include "LobbyScene.h"
 
 #include "BattleScene.h"
-#include "MenuUI.h"
+#include "ExpeditionUI.h"
 #include "adapters/DefaultContentSource.h"
 
 #include <algorithm>
@@ -46,50 +46,84 @@ bool LobbyScene::init(std::shared_ptr<Room> room) {
         return true;
     }
 
-    MenuUI::addBackground(*this);
+    using namespace ExpeditionUI;
+    backdrop(*this, 95);
     const auto center = MenuUI::center();
-    MenuUI::addLabel(*this, u8"局域网合作", 42.f, center + Vec2(0.f, 252.f));
-    roomStatus_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, 204.f));
-    host_ = MenuUI::addButton(*this, u8"创建房间", center + Vec2(-366.f, 125.f));
-    host_->setContentSize({216.f, 48.f});
-    host_->addClickEventListener([this](Ref*) { report(room_->connection.host(roomPort)); });
+    text(*this, u8"局域网合作", 48, center + Vec2(0, 294), paper, true)->enableBold();
+    roomStatus_ = text(*this, "", 21, center + Vec2(0, 240), teal);
+    entrance_ = Node::create();
+    seats_ = Node::create();
+    addChild(entrance_);
+    addChild(seats_);
+    for (int i = 0; i < 2; ++i) {
+        const auto p = center + Vec2(i ? 262.f : -262.f, 0);
+        auto panel = pen(*this, p);
+        bevel(*panel, {494, 416}, shade, brass, 20);
+        panel->setLocalZOrder(-3);
+        auto light = pen(*this, p + Vec2(0, 86), -2);
+        light->drawSolidCircle({}, 89, 0, 64, {.12f, .25f, .26f, .57f});
+        halo(*entrance_, p + Vec2(0, 86), 91);
+        portrait(*entrance_, i ? "lainly" : "hayek", p + Vec2(0, 94), 207);
+        text(*entrance_, i ? u8"加入队友" : u8"担任房主", 30, p + Vec2(0, -29), gold, true)->enableBold();
+        if (!i)
+            text(*entrance_, u8"建房后，将本机 IPv4 地址发给队友", 19, p + Vec2(0, -84), quiet);
 
-    ip_ = ui::EditBox::create({270.f, 48.f}, ui::Scale9Sprite::create("ui/button-normal.png"));
-    ip_->setPosition(center + Vec2(0.f, 125.f));
+        halo(*seats_, p + Vec2(0, 86), 91);
+        portraits_[i] = Node::create();
+        portraits_[i]->setPosition(p + Vec2(0, 91));
+        seats_->addChild(portraits_[i]);
+        players_[i] = text(*seats_, "", 24, p + Vec2(0, -49));
+        constrain(players_[i], 464, 68);
+        rule(*seats_, p + Vec2(0, -93), 111);
+        bevel(*pen(*seats_, p + Vec2(0, -147)), {230, 54}, {.07f, .16f, .18f, 1}, brass);
+        readiness_[i] = text(*seats_, "", 22, p + Vec2(0, -147));
+    }
+    // Keep the native edit box at scene level so its Win32 input rectangle
+    // follows exactly the same design coordinates as the other controls.
+    host_ = button(*entrance_, u8"创建房间", center + Vec2(-262, -153), {320, 56}, Style::Gold);
+    host_->addClickEventListener([this](Ref*) {
+        const auto result = room_->connection.host(roomPort);
+        report(result);
+        if (result.code != sts::Error::Ok)
+            feedback_->setString(u8"创建房间失败，请检查端口 17853 是否被占用。");
+    });
+
+    ip_ = ui::EditBox::create({320.f, 46.f}, ui::Scale9Sprite::create("ui/button-normal.png"));
+    ip_->setPosition(center + Vec2(262, -84));
     ip_->setFont(MenuUI::font, 21);
     ip_->setPlaceholderFont(MenuUI::font, 18);
     ip_->setPlaceHolder(u8"输入房主 IPv4 地址");
     ip_->setInputMode(ui::EditBox::InputMode::SINGLE_LINE);
     ip_->setMaxLength(15);
     addChild(ip_);
-    join_ = MenuUI::addButton(*this, u8"加入房间", center + Vec2(366.f, 125.f));
-    join_->setContentSize({216.f, 48.f});
+    join_ = button(*entrance_, u8"加入房间", center + Vec2(262, -153), {320, 56});
     join_->addClickEventListener([this](Ref*) {
         const std::string address = ip_->getText();
         if (address.empty()) {
             feedback_->setString(u8"请输入房主 IPv4 地址。");
             return;
         }
-        report(room_->connection.join(address, roomPort));
+        const auto result = room_->connection.join(address, roomPort);
+        report(result);
+        if (result.code != sts::Error::Ok)
+            feedback_->setString(u8"无法连接，请检查房主 IPv4 地址和房间状态。");
     });
 
-    players_[0] = MenuUI::addLabel(*this, "", 19.f, center + Vec2(0.f, 57.f));
-    players_[1] = MenuUI::addLabel(*this, "", 19.f, center + Vec2(0.f, 16.f));
+    hint_ = text(*seats_, "", 19, center + Vec2(0, -236), teal);
     const auto roster = room_->catalog->characters();
     const auto count = static_cast<float>(roster.size());
     for (std::size_t index = 0; index < roster.size(); ++index) {
         const auto& character = roster[index];
-        const float x = (static_cast<float>(index) - (count - 1.f) / 2.f) * 265.f;
-        auto choice = MenuUI::addButton(*this, character.name, center + Vec2(x, -52.f));
-        choice->setContentSize({246.f, 47.f});
-        choice->setTitleFontSize(18);
+        const float stride = (std::min)(220.f, 448.f / count);
+        const float x = (static_cast<float>(index) - (count - 1.f) / 2.f) * stride;
+        auto choice =
+            button(*seats_, character.name, center + Vec2(x - 76, -301), {stride - 10, 52}, Style::Slate, 19);
         choice->addClickEventListener(
             [this, id = character.id](Ref*) { report(room_->connection.selectCharacter(id)); });
         characters_.emplace_back(character.id, choice);
     }
 
-    ready_ = MenuUI::addButton(*this, u8"准备", center + Vec2(-133.f, -122.f));
-    ready_->setContentSize({246.f, 47.f});
+    ready_ = button(*seats_, u8"准备", center + Vec2(264, -301), {188, 52}, Style::Gold);
     ready_->addClickEventListener([this](Ref*) {
         const auto& room = room_->connection.room();
         if (room.localSlot >= 0) {
@@ -97,14 +131,14 @@ bool LobbyScene::init(std::shared_ptr<Room> room) {
         }
     });
 
-    start_ = MenuUI::addButton(*this, u8"开始战斗", center + Vec2(133.f, -122.f));
-    start_->setContentSize({246.f, 47.f});
+    start_ = button(*seats_, u8"开始战斗", center + Vec2(460, -301), {174, 52}, Style::Gold);
     start_->addClickEventListener([this](Ref*) {
         report(room_->connection.startBattle(static_cast<std::uint32_t>(std::random_device{}())));
     });
 
-    feedback_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -188.f));
-    auto back = MenuUI::addButton(*this, u8"返回主菜单", center + Vec2(0.f, -258.f));
+    feedback_ = text(*this, "", 19, center + Vec2(0, -235), gold);
+    constrain(feedback_, 1080, 46);
+    auto back = button(*this, u8"返回主菜单", center + Vec2(-493, -301), {205, 52}, Style::Plain, 21);
     back->addClickEventListener([this](Ref*) {
         if (!transitioning_ && Director::getInstance()->getRunningScene() == this) {
             transitioning_ = true;
@@ -126,8 +160,10 @@ void LobbyScene::updateControls() {
     const bool selected = local >= 0 && !state.characters.at(local).empty();
     const bool ready = local >= 0 && state.ready.at(local);
 
-    host_->setEnabled(offline);
-    join_->setEnabled(offline);
+    entrance_->setVisible(!inLobby);
+    seats_->setVisible(inLobby);
+    ExpeditionUI::enabled(host_, offline);
+    ExpeditionUI::enabled(join_, offline);
     ip_->setVisible(offline);
     if (state.phase == Phase::Connecting) {
         roomStatus_->setString(u8"正在连接房主…");
@@ -137,23 +173,44 @@ void LobbyScene::updateControls() {
     } else {
         roomStatus_->setString(inLobby ? u8"已加入房间" : u8"同一局域网内创建房间或加入房间");
     }
+    const bool canStart = inLobby && state.peerConnected && state.ready[0] && state.ready[1] &&
+                          !state.characters[0].empty() && !state.characters[1].empty();
+    hint_->setString(!selected              ? u8"请先选择你的角色"
+                     : !state.peerConnected ? u8"等待队友加入后即可准备"
+                     : !ready               ? u8"角色已选定，点击准备"
+                     : !canStart            ? u8"等待队友准备"
+                     : state.isHost         ? u8"双方已就绪，可以开始战斗"
+                                            : u8"双方已就绪，等待房主开始");
+    hint_->setVisible(feedback_->getString().empty());
     for (std::size_t slot = 0; slot < players_.size(); ++slot) {
-        players_[slot]->setString(u8"玩家 " + std::to_string(slot + 1) +
+        const auto& id = state.characters[slot];
+        const bool vacant = !state.peerConnected && static_cast<int>(slot) != local;
+        auto container = portraits_[slot];
+        if (inLobby && (shown_[slot] != id || !container->getChildrenCount())) {
+            container->removeAllChildren();
+            shown_[slot] = id;
+            if (id.empty())
+                ExpeditionUI::star(*ExpeditionUI::pen(*container, {}), {}, 29, ExpeditionUI::brass);
+            else
+                ExpeditionUI::portrait(*container, id, {}, 209);
+        }
+        players_[slot]->setString(std::string(slot ? u8"队友" : u8"房主") +
                                   (static_cast<int>(slot) == local ? u8"（你）" : u8"") + u8" · " +
-                                  characterName(*room_->catalog, state.characters[slot]) +
-                                  (state.ready[slot] ? u8" · 已准备" : u8" · 未准备"));
+                                  (vacant ? u8"等待加入" : characterName(*room_->catalog, id)));
+        readiness_[slot]->setString(vacant ? u8"空席" : state.ready[slot] ? u8"已准备" : u8"未准备");
+        readiness_[slot]->setTextColor(state.ready[slot] ? ExpeditionUI::teal : ExpeditionUI::quiet);
     }
     for (auto& entry : characters_) {
         const bool active = inLobby && local >= 0;
-        entry.second->setEnabled(active && !ready);
-        entry.second->setTitleText((active && state.characters[local] == entry.first ? u8"✓ " : u8"") +
+        ExpeditionUI::enabled(entry.second, active && !ready);
+        entry.second->setTitleText((active && state.characters[local] == entry.first ? u8"已选 · " : u8"") +
                                    characterName(*room_->catalog, entry.first));
     }
-    ready_->setEnabled(inLobby && selected && state.peerConnected);
+    ExpeditionUI::enabled(ready_, inLobby && selected && state.peerConnected);
     ready_->setTitleText(ready ? u8"取消准备" : u8"准备");
+    ready_->setPositionX(MenuUI::center().x + (state.isHost ? 264.f : 366.f));
     start_->setVisible(inLobby && state.isHost);
-    start_->setEnabled(inLobby && state.isHost && state.peerConnected && state.ready[0] && state.ready[1] &&
-                       !state.characters[0].empty() && !state.characters[1].empty());
+    ExpeditionUI::enabled(start_, state.isHost && canStart);
 }
 
 void LobbyScene::report(const sts::Result& result) {
@@ -194,6 +251,7 @@ void LobbyScene::update(float) {
 void LobbyScene::showResult(bool won) {
     if (!feedback_)
         return; // A load error already has its own return control.
+    hint_->setVisible(false);
     feedback_->setString(won ? u8"合作战斗胜利，可以重新准备。" : u8"合作战斗失败，可以重新准备。");
 }
 

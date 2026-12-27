@@ -1,6 +1,6 @@
 #include "ResultScene.h"
 
-#include "MenuUI.h"
+#include "ExpeditionUI.h"
 
 #include <utility>
 
@@ -21,31 +21,38 @@ bool ResultScene::init(const Summary& summary, ReturnToMenu onReturn) {
         return false;
     }
 
-    MenuUI::addBackground(*this);
+    using namespace ExpeditionUI;
+    backdrop(*this, summary.won ? 64 : 150);
     const auto center = MenuUI::center();
-    MenuUI::addLabel(*this, summary.won ? u8"冒险通关" : u8"战斗失败", 43.f, center + Vec2(0.f, 211.f));
-    MenuUI::addLabel(*this, summary.character, 23.f, center + Vec2(0.f, 147.f));
-    MenuUI::addLabel(*this,
-                     u8"到达节点 " + std::to_string(summary.node) + u8"　胜利 " +
-                         std::to_string(summary.wins) + u8" 场",
-                     19.f, center + Vec2(0.f, 85.f));
-    MenuUI::addLabel(*this, u8"本局牌组 " + std::to_string(summary.deckSize) + u8" 张", 19.f,
-                     center + Vec2(0.f, 45.f));
-
-    std::string relics = u8"遗物";
-    if (summary.relics.empty()) {
-        relics += u8" · 无";
-    }
+    const auto left = center + Vec2(-290, 0);
+    const auto right = center + Vec2(271, 0);
+    const auto accent = summary.won ? gold : Color4B(247, 157, 131, 255);
+    halo(*this, left + Vec2(0, 54), 234);
+    portrait(*this, summary.characterId, left + Vec2(0, 41), 526);
+    bevel(*pen(*this, left + Vec2(0, -267)), {284, 57}, shade, brass);
+    constrain(text(*this, summary.character, 25, left + Vec2(0, -267)), 254, 44);
+    bevel(*pen(*this, right), {584, 606}, shade, brass, 23);
+    text(*this, summary.won ? u8"冒险通关" : u8"战斗失败", 59, right + Vec2(0, 206), accent, true);
+    rule(*this, right + Vec2(0, 145), 195);
+    const auto stat = [&](float x, const char* label, std::size_t value) {
+        text(*this, std::to_string(value), 45, right + Vec2(x, 75));
+        text(*this, label, 20, right + Vec2(x, 23), quiet);
+    };
+    stat(-170, u8"到达节点", summary.node);
+    stat(0, u8"胜利场次", summary.wins);
+    stat(170, u8"牌组张数", summary.deckSize);
+    text(*this, u8"收集的遗物", 20, right + Vec2(0, -47), teal);
+    std::string relics;
     for (const auto& name : summary.relics) {
-        relics += u8" · " + name;
+        if (!relics.empty())
+            relics += u8"  ·  ";
+        relics += name;
     }
-    auto relicList = MenuUI::addLabel(*this, relics, 18.f, center + Vec2(0.f, -21.f));
-    relicList->setDimensions(406.f, 75.f);
-    relicList->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-
+    constrain(text(*this, relics.empty() ? u8"本次未获得遗物" : relics, 22, right + Vec2(0, -103)), 500, 73);
     const auto initialError = onReturn ? onReturn() : std::string{};
-    auto feedback = MenuUI::addLabel(*this, initialError, 18.f, center + Vec2(0.f, -104.f));
-    auto back = MenuUI::addButton(*this, u8"返回主菜单", center + Vec2(0.f, -178.f));
+    auto feedback = text(*this, initialError, 19, right + Vec2(0, -170), gold);
+    constrain(feedback, 514, 48);
+    auto back = button(*this, u8"返回主菜单", right + Vec2(0, -234), {302, 58}, Style::Gold);
     back->addClickEventListener(
         [this, back, feedback, done = initialError.empty(), action = std::move(onReturn)](Ref*) mutable {
             if (Director::getInstance()->getRunningScene() != this || !back->isEnabled()) {

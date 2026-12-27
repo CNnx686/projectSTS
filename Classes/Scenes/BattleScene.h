@@ -2,6 +2,7 @@
 
 #include "adapters/GameData.h"
 #include "Views/BattleLogView.h"
+#include "Views/BattleUI.h"
 #include "LobbyScene.h"
 #include "cocos2d.h"
 
@@ -14,7 +15,13 @@ class BattleScene : public cocos2d::Scene {
 public:
     using Complete = std::function<sts::Result(const sts::BattleResult&)>;
 
-    static BattleScene* createScene(std::shared_ptr<sts::GameData> data, Complete onComplete);
+    struct Encounter {
+        std::string characterId;
+        std::vector<std::string> relics;
+        std::string stage;
+    };
+    static BattleScene* createScene(std::shared_ptr<sts::GameData> data, Complete onComplete,
+                                    Encounter encounter = {});
     static BattleScene* createCoopScene(std::shared_ptr<LobbyScene::Room> room,
                                         const std::vector<sts::net::CoopNotice>& initialNotices);
 
@@ -22,6 +29,7 @@ private:
     struct TurnStamp {
         std::uint64_t battleId;
         std::uint64_t revision;
+        std::uint64_t binding;
     };
     struct TargetSelection {
         TurnStamp stamp;
@@ -33,8 +41,13 @@ private:
     void render();
     void update(float elapsed) override;
     void applyNotice(const sts::net::CoopNotice& notice);
-    void consumeEvents(const sts::BattleView& battle);
-    void showHit(const sts::BattleEvent& event, int impactIndex);
+    void drawStage(const sts::BattleView& battle, TurnStamp stamp);
+    void drawControls(const sts::BattleView& battle, TurnStamp stamp);
+    void portrait(const sts::Unit& unit, const std::string& key, bool enemy, cocos2d::Vec2 feet,
+                  cocos2d::Size bounds);
+    void consumeEvents(const sts::BattleView& battle, sts::EventBatch batch);
+    void showEffect(const sts::BattleEvent& event, float impactDelay = 0);
+    void cancelTarget();
     void completeBattle();
     void redraw();
     bool isCurrent(TurnStamp stamp);
@@ -52,7 +65,10 @@ private:
     cocos2d::Node* panel_ = nullptr;
     cocos2d::Node* effects_ = nullptr;
     BattleLogView* log_ = nullptr;
-    std::unordered_map<int, cocos2d::Node*> units_;
+    Encounter encounter_;
+    cocos2d::Node* actors_ = nullptr;
+    std::uint64_t binding_ = 0;
+    std::uint64_t drawn_ = 0;
     std::uint64_t logBattle_ = 0;
     std::uint64_t lastSeen_ = 0;
     std::optional<TargetSelection> target_;
@@ -63,4 +79,5 @@ private:
     int mockShield_ = 0;
     bool finished_ = false;
     bool settling_ = false;
+    BattleUI::PanelText panelText_;
 };

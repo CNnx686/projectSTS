@@ -1,0 +1,585 @@
+[TCPHD host]
+BEFORE_OLD F=48 binding=1 drawn=1 battle=8021520753725546419 sceneRev=1 serverRev=2
+PASS out of band host update before redraw
+TOUCH 打击 (strike) at 740,616
+AFTER_OLD F=48 binding=1 sceneRev=1 serverRev=2 message=战斗状态已更新，请重新选择。
+PASS old live strike refused even without generation change
+TOUCH 打击 (strike) at 678,616
+TOUCH 打击 (strike) at 678,616
+PASS old scene callback after reconnect ignored
+PASS one action after reconnect
+PASS reconnected peer receives one action
+FINISHED PASS
+
+[TCPSD host]
+BEFORE_OLD F=21 binding=1 drawn=1 battle=5217506950015884887 sceneRev=1 serverRev=2
+PASS out of band host update before redraw
+TOUCH 打击 (strike) at 462.5,460
+AFTER_OLD F=21 binding=1 sceneRev=1 serverRev=2 message=战斗状态已更新，请重新选择。
+PASS old live strike refused even without generation change
+TOUCH 打击 (strike) at 423.75,460
+TOUCH 打击 (strike) at 423.75,460
+PASS old scene callback after reconnect ignored
+PASS one action after reconnect
+PASS reconnected peer receives one action
+FINISHED PASS
+
+[HD host]
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS actor 0 hayek texture
+PASS actor 1 lainly texture
+PASS actor 2 skeleton_mage texture
+PASS actor
+TOUCH 战意 (battle_spirit) at 616,616
+PASS one authoritative action before repaint
+PASS real TCP P1 spirit
+PASS stale binding refused
+TOUCH 打击 (strike) at 678,616
+PASS host selection
+TOUCH mage at 712,288
+PASS one host target submitted
+FIXTURE kind=0 r=4
+FIXTURE kind=1 r=5
+PASS full status tip
+FIXTURE kind=2 r=6
+PASS observer
+FIXTURE kind=3 r=7
+PASS ally dead
+FIXTURE kind=4 r=8
+PASS actor 2 slime texture
+PASS empty gap clears effects log
+FIXTURE kind=5 r=9
+PASS one incremental batch, 5 effects and 6 events
+LOG #10 r9 t1 玩家 1 复活，生命 12
+LOG #12 r9 t1 incremental enemy 失去 5 点护盾
+LOG #13 r9 t1 incremental enemy 失去 0 点生命 formula（护盾已吸收 5）
+LOG #14 r9 t1 incremental enemy 失去 2 点生命 formula
+LOG #15 r9 t1 incremental enemy 中毒失去 3 点生命 poison; 3
+PASS details visible
+PASS disconnect modal
+PASS old scene callback after reconnect ignored
+TOUCH 战意 (battle_spirit) at 385,460
+PASS one action after reconnect
+PASS reconnected peer receives one action
+FINISHED PASS
+
+[HD guest]
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS actor 0 hayek texture
+PASS actor 1 lainly texture
+PASS actor 2 skeleton_mage texture
+PASS guest permission
+PASS real TCP P1 spirit
+GUEST card=lainly_defend r=3
+TOUCH guest card at 368,616
+TOUCH guest repeat at 368,616
+PASS queued triple request no predicted settlement
+PASS real guest action once
+LOG #11 r4 t1 玩家 2 打出「防御」
+LOG #12 r4 t1 玩家 2 获得 4 点护盾
+LOG #13 r4 t1 玩家 2 连锁施法：防御
+LOG #14 r4 t1 玩家 2 获得 4 点护盾
+LOG #15 r4 t1 玩家 2 连锁施法：防御
+LOG #16 r4 t1 玩家 2 获得 4 点护盾
+LOG #17 r4 t1 玩家 2 连锁施法：防御
+LOG #18 r4 t1 玩家 2 获得 4 点护盾
+PASS rejection feedback
+FIXTURE kind=0 r=5
+FIXTURE kind=1 r=6
+PASS full status tip
+FIXTURE kind=2 r=7
+PASS observer
+FIXTURE kind=3 r=8
+PASS ally dead
+FIXTURE kind=4 r=9
+PASS actor 2 slime texture
+PASS empty gap clears effects log
+FIXTURE kind=5 r=10
+PASS one incremental batch, 5 effects and 6 events
+LOG #20 r10 t1 玩家 1 复活，生命 12
+LOG #22 r10 t1 incremental enemy 失去 5 点护盾
+LOG #23 r10 t1 incremental enemy 失去 0 点生命 formula（护盾已吸收 5）
+LOG #24 r10 t1 incremental enemy 失去 2 点生命 formula
+LOG #25 r10 t1 incremental enemy 中毒失去 3 点生命 poison; 3
+PASS details visible
+PASS disconnect modal
+FINISHED PASS
+
+[HD four]
+PASS actor 0 lainly texture
+PASS actor 1 slime texture
+PASS actor 2 slime texture
+PASS actor 3  fallback
+PASS actor 4 unregistered fallback
+PASS all slots hovered 5
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+PASS Esc cancel
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+INPUT design=475,96 screen=475,96
+INPUT design=527.5,285 screen=527.5,285
+PASS only one hit on 1
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+INPUT design=703,480 screen=703,480
+INPUT design=650.5,285 screen=650.5,285
+PASS only one hit on 2
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+INPUT design=721,96 screen=721,96
+INPUT design=773.5,285 screen=773.5,285
+PASS only one hit on 3
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+INPUT design=773.5,270 screen=773.5,270
+INPUT design=949,480 screen=949,480
+INPUT design=896.5,285 screen=896.5,285
+PASS only one hit on 4
+PASS 4 real zero cost strikes
+PASS next turn
+PASS victory after empty and unknown targets
+FINISHED PASS
+
+[HD fall]
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS default chain
+INPUT design=306,320 screen=306,320
+PASS only pick hayek
+PASS keyboard
+INPUT design=324,320 screen=324,320
+INPUT design=956,320 screen=956,320
+PASS only pick lainly
+INPUT design=324,320 screen=324,320
+INPUT design=1080,650 screen=1080,650
+INPUT design=1080,650 screen=1080,650
+PASS double confirm locked
+PASS one map after confirmation
+PASS actor 0 lainly texture
+PASS actor 1 slime fallback
+PASS actor 2 slime fallback
+PASS actor 3  fallback
+PASS actor 4 unregistered fallback
+PASS all slots hovered 5
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+PASS Esc cancel
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+INPUT design=475,96 screen=475,96
+INPUT design=527.5,285 screen=527.5,285
+PASS only one hit on 1
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+INPUT design=703,480 screen=703,480
+INPUT design=650.5,285 screen=650.5,285
+PASS only one hit on 2
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+INPUT design=721,96 screen=721,96
+INPUT design=773.5,285 screen=773.5,285
+PASS only one hit on 3
+INPUT design=970,290 screen=970,290
+INPUT design=240,240 screen=240,240
+INPUT design=773.5,270 screen=773.5,270
+INPUT design=949,480 screen=949,480
+INPUT design=896.5,285 screen=896.5,285
+PASS only one hit on 4
+PASS 4 real zero cost strikes
+PASS next turn
+PASS victory after empty and unknown targets
+FINISHED PASS
+
+[HD hand]
+PASS all slots hovered 1
+PASS no hover mutation
+INPUT design=616,616 screen=616,616
+PASS distinct hand hit count 1
+PASS all slots hovered 6
+PASS no hover mutation
+INPUT design=306,616 screen=306,616
+INPUT design=430,616 screen=430,616
+INPUT design=554,616 screen=554,616
+INPUT design=678,616 screen=678,616
+INPUT design=802,616 screen=802,616
+INPUT design=926,616 screen=926,616
+PASS distinct hand hit count 6
+PASS all slots hovered 10
+PASS no hover mutation
+INPUT design=261.4,616 screen=261.4,616
+INPUT design=340.2,616 screen=340.2,616
+INPUT design=419,616 screen=419,616
+INPUT design=497.8,616 screen=497.8,616
+INPUT design=576.6,616 screen=576.6,616
+INPUT design=655.4,616 screen=655.4,616
+INPUT design=734.2,616 screen=734.2,616
+INPUT design=813,616 screen=813,616
+INPUT design=891.8,616 screen=891.8,616
+INPUT design=970.6,616 screen=970.6,616
+PASS distinct hand hit count 10
+FINISHED PASS
+
+[HD low]
+INPUT design=616,616 screen=616,616
+PASS right cancel
+INPUT design=616,616 screen=616,616
+INPUT design=802,616 screen=802,616
+PASS low energy no action
+PASS rejection feedback
+FINISHED PASS
+
+[HD play]
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS default chain
+INPUT design=306,320 screen=306,320
+PASS only pick hayek
+PASS keyboard
+INPUT design=324,320 screen=324,320
+INPUT design=956,320 screen=956,320
+PASS only pick lainly
+INPUT design=324,320 screen=324,320
+INPUT design=1080,650 screen=1080,650
+INPUT design=1080,650 screen=1080,650
+PASS double confirm locked
+PASS one map after confirmation
+PASS map supplies real stage and relics
+PASS actor 0 hayek texture
+FINISHED PASS
+
+[HD catalogZero]
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS zero chain
+INPUT design=306,320 screen=306,320
+PASS only pick hayek
+PASS keyboard
+INPUT design=324,320 screen=324,320
+INPUT design=956,320 screen=956,320
+PASS only pick lainly
+INPUT design=324,320 screen=324,320
+INPUT design=1080,650 screen=1080,650
+INPUT design=1080,650 screen=1080,650
+PASS double confirm locked
+PASS one map after confirmation
+FINISHED PASS
+
+[SD host]
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS actor 0 hayek texture
+PASS actor 1 lainly texture
+PASS actor 2 skeleton_mage texture
+PASS actor
+TOUCH 战意 (battle_spirit) at 385,460
+PASS one authoritative action before repaint
+PASS real TCP P1 spirit
+PASS stale binding refused
+TOUCH 打击 (strike) at 423.75,460
+PASS host selection
+TOUCH mage at 445,255
+PASS one host target submitted
+FIXTURE kind=0 r=4
+FIXTURE kind=1 r=5
+PASS full status tip
+FIXTURE kind=2 r=6
+PASS observer
+FIXTURE kind=3 r=7
+PASS ally dead
+FIXTURE kind=4 r=8
+PASS actor 2 slime texture
+PASS empty gap clears effects log
+FIXTURE kind=5 r=9
+PASS one incremental batch, 5 effects and 6 events
+LOG #10 r9 t1 玩家 1 复活，生命 12
+LOG #12 r9 t1 incremental enemy 失去 5 点护盾
+LOG #13 r9 t1 incremental enemy 失去 0 点生命 formula（护盾已吸收 5）
+LOG #14 r9 t1 incremental enemy 失去 2 点生命 formula
+LOG #15 r9 t1 incremental enemy 中毒失去 3 点生命 poison; 3
+PASS details visible
+PASS disconnect modal
+PASS old scene callback after reconnect ignored
+TOUCH 战意 (battle_spirit) at 616,616
+PASS one action after reconnect
+PASS reconnected peer receives one action
+FINISHED PASS
+
+[SD guest]
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS actor 0 hayek texture
+PASS actor 1 lainly texture
+PASS actor 2 skeleton_mage texture
+PASS guest permission
+PASS real TCP P1 spirit
+GUEST card=lainly_defend r=3
+TOUCH guest card at 230,460
+TOUCH guest repeat at 230,460
+PASS queued triple request no predicted settlement
+PASS real guest action once
+LOG #11 r4 t1 玩家 2 打出「防御」
+LOG #12 r4 t1 玩家 2 获得 4 点护盾
+LOG #13 r4 t1 玩家 2 连锁施法：防御
+LOG #14 r4 t1 玩家 2 获得 4 点护盾
+LOG #15 r4 t1 玩家 2 连锁施法：防御
+LOG #16 r4 t1 玩家 2 获得 4 点护盾
+LOG #17 r4 t1 玩家 2 连锁施法：防御
+LOG #18 r4 t1 玩家 2 获得 4 点护盾
+PASS rejection feedback
+FIXTURE kind=0 r=5
+FIXTURE kind=1 r=6
+PASS full status tip
+FIXTURE kind=2 r=7
+PASS observer
+FIXTURE kind=3 r=8
+PASS ally dead
+FIXTURE kind=4 r=9
+PASS actor 2 slime texture
+PASS empty gap clears effects log
+FIXTURE kind=5 r=10
+PASS one incremental batch, 5 effects and 6 events
+LOG #20 r10 t1 玩家 1 复活，生命 12
+LOG #22 r10 t1 incremental enemy 失去 5 点护盾
+LOG #23 r10 t1 incremental enemy 失去 0 点生命 formula（护盾已吸收 5）
+LOG #24 r10 t1 incremental enemy 失去 2 点生命 formula
+LOG #25 r10 t1 incremental enemy 中毒失去 3 点生命 poison; 3
+PASS details visible
+PASS disconnect modal
+FINISHED PASS
+
+[SD four]
+PASS actor 0 lainly texture
+PASS actor 1 slime texture
+PASS actor 2 slime texture
+PASS actor 3  fallback
+PASS actor 4 unregistered fallback
+PASS all slots hovered 5
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+PASS Esc cancel
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+INPUT design=475,96 screen=296.875,135
+INPUT design=527.5,285 screen=329.688,253.125
+PASS only one hit on 1
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+INPUT design=703,480 screen=439.375,375
+INPUT design=650.5,285 screen=406.562,253.125
+PASS only one hit on 2
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+INPUT design=721,96 screen=450.625,135
+INPUT design=773.5,285 screen=483.438,253.125
+PASS only one hit on 3
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+INPUT design=773.5,270 screen=483.438,243.75
+INPUT design=949,480 screen=593.125,375
+INPUT design=896.5,285 screen=560.312,253.125
+PASS only one hit on 4
+PASS 4 real zero cost strikes
+PASS next turn
+PASS victory after empty and unknown targets
+FINISHED PASS
+
+[SD fall]
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS default chain
+INPUT design=306,320 screen=191.25,275
+PASS only pick hayek
+PASS keyboard
+INPUT design=324,320 screen=202.5,275
+INPUT design=956,320 screen=597.5,275
+PASS only pick lainly
+INPUT design=324,320 screen=202.5,275
+INPUT design=1080,650 screen=675,481.25
+INPUT design=1080,650 screen=675,481.25
+PASS double confirm locked
+PASS one map after confirmation
+PASS actor 0 lainly texture
+PASS actor 1 slime fallback
+PASS actor 2 slime fallback
+PASS actor 3  fallback
+PASS actor 4 unregistered fallback
+PASS all slots hovered 5
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+PASS Esc cancel
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+INPUT design=475,96 screen=296.875,135
+INPUT design=527.5,285 screen=329.688,253.125
+PASS only one hit on 1
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+INPUT design=703,480 screen=439.375,375
+INPUT design=650.5,285 screen=406.562,253.125
+PASS only one hit on 2
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+INPUT design=721,96 screen=450.625,135
+INPUT design=773.5,285 screen=483.438,253.125
+PASS only one hit on 3
+INPUT design=970,290 screen=606.25,256.25
+INPUT design=240,240 screen=150,225
+INPUT design=773.5,270 screen=483.438,243.75
+INPUT design=949,480 screen=593.125,375
+INPUT design=896.5,285 screen=560.312,253.125
+PASS only one hit on 4
+PASS 4 real zero cost strikes
+PASS next turn
+PASS victory after empty and unknown targets
+FINISHED PASS
+
+[SD hand]
+PASS all slots hovered 1
+PASS no hover mutation
+INPUT design=616,616 screen=385,460
+PASS distinct hand hit count 1
+PASS all slots hovered 6
+PASS no hover mutation
+INPUT design=306,616 screen=191.25,460
+INPUT design=430,616 screen=268.75,460
+INPUT design=554,616 screen=346.25,460
+INPUT design=678,616 screen=423.75,460
+INPUT design=802,616 screen=501.25,460
+INPUT design=926,616 screen=578.75,460
+PASS distinct hand hit count 6
+PASS all slots hovered 10
+PASS no hover mutation
+INPUT design=261.4,616 screen=163.375,460
+INPUT design=340.2,616 screen=212.625,460
+INPUT design=419,616 screen=261.875,460
+INPUT design=497.8,616 screen=311.125,460
+INPUT design=576.6,616 screen=360.375,460
+INPUT design=655.4,616 screen=409.625,460
+INPUT design=734.2,616 screen=458.875,460
+INPUT design=813,616 screen=508.125,460
+INPUT design=891.8,616 screen=557.375,460
+INPUT design=970.6,616 screen=606.625,460
+PASS distinct hand hit count 10
+FINISHED PASS
+
+[SD low]
+INPUT design=616,-48 screen=385,45
+INPUT design=616,776 screen=385,560
+INPUT design=1132,765 screen=707.5,553.125
+INPUT design=1132,-57 screen=707.5,39.375
+PASS black bars inert
+INPUT design=616,616 screen=385,460
+PASS right cancel
+INPUT design=616,616 screen=385,460
+INPUT design=802,616 screen=501.25,460
+PASS low energy no action
+PASS rejection feedback
+FINISHED PASS
+
+[SD play]
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS default chain
+INPUT design=306,320 screen=191.25,275
+PASS only pick hayek
+PASS keyboard
+INPUT design=324,320 screen=202.5,275
+INPUT design=956,320 screen=597.5,275
+PASS only pick lainly
+INPUT design=324,320 screen=202.5,275
+INPUT design=1080,650 screen=675,481.25
+INPUT design=1080,650 screen=675,481.25
+PASS double confirm locked
+PASS one map after confirmation
+PASS map supplies real stage and relics
+PASS actor 0 hayek texture
+FINISHED PASS
+
+[SD catalogZero]
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS zero chain
+INPUT design=306,320 screen=191.25,275
+PASS only pick hayek
+PASS keyboard
+INPUT design=324,320 screen=202.5,275
+INPUT design=956,320 screen=597.5,275
+PASS only pick lainly
+INPUT design=324,320 screen=202.5,275
+INPUT design=1080,650 screen=675,481.25
+INPUT design=1080,650 screen=675,481.25
+PASS double confirm locked
+PASS one map after confirmation
+FINISHED PASS
+
+[HD mapNull]
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS default chain
+PASS only pick hayek
+PASS keyboard
+PASS only pick lainly
+PASS map factory returned null preserves slot
+FINISHED PASS
+
+[HD failStart]
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS default chain
+PASS only pick hayek
+PASS keyboard
+PASS only pick lainly
+PASS failed creation preserves slot
+FINISHED PASS
+
+[HD catalogNoChance]
+PASS broken catalog, old save
+FINISHED PASS
+
+[HD catalogNoTimes]
+PASS broken catalog, old save
+FINISHED PASS
+
+[HD catalogCustom]
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS custom chain
+PASS only pick hayek
+PASS keyboard
+PASS only pick lainly
+PASS double confirm locked
+PASS one map after confirmation
+FINISHED PASS
+
+[HD catalogError]
+PASS broken catalog, old save
+FINISHED PASS

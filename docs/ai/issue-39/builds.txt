@@ -1,0 +1,47 @@
+[Debug]
+start=2026-12-26T08:58:03.9014217-05:00
+end=2026-12-26T09:03:45.9468014-05:00
+exit=0
+seconds=342
+MSBuild /MP2; xcopy recorded
+post-build 167 tracked files match original Git blobs
+post-build engine LIBs+DLLs 41/41 unchanged
+EXE 59552209c36c9473951dd648d4dd2c90b10794cb7f66eca4407060cb764a2cc5 projectSTS.exe size 2625024
+compiled 30/30 with /utf-8 /std:c++17 and 30/30 objects newly created, supplied to linker, read by linker. Link-time dead stripping may remove unused functions.
+warning counts Counter({'C4996': 22, 'LNK4075': 1})
+warnings in Classes 0
+PASS Debug 50 Resources
+
+[Release]
+start=2026-12-26T09:03:56.3500099-05:00
+end=2026-12-26T09:10:46.9887913-05:00
+exit=0
+seconds=411
+MSBuild /MP2; xcopy recorded
+post-build 167 tracked files match original Git blobs
+post-build engine LIBs+DLLs 41/41 unchanged
+EXE db85cc431b6f5c71fa161a37fedea45b2a04d034d52ffd227249f299bbf9a2a3 projectSTS.exe size 722432
+compiled 30/30 with /utf-8 /std:c++17 and 30/30 objects newly created, supplied to linker, read by linker. Link-time dead stripping may remove unused functions.
+warning counts Counter({'C4996': 22})
+warnings in Classes 0
+PASS Release 50 Resources
+
+source 50 missing set() extra set() different []
+Debug 50 missing set() extra set() different []
+Release 50 missing set() extra set() different []
+base unchanged cards.json 2fa2c147b829b9850090f4fdf6b06234e913fc571ce4039503cf37c9d7af7b33
+base unchanged cards.schema.json edc40b92932afa80d768fb66d28dd82dbcdc549051fd6164b4e6d70c3e0358aa
+base unchanged characters.json 923a91eb90bfb1d2080c370a7dee973afce3b98d805e3458cd88ff99e90be1d3
+base unchanged characters.schema.json 0fcea0b36dc0df1f8eafa4f606b6985ae3a9adf3b88ace97403d72098660d880
+base unchanged enemies.json 18c4f981fa74cd82e715ddae869d25456fa2456bdecfedd150074f9ba792c01c
+base unchanged enemies.schema.json 28742a20b7266f2d316aa2849563b96b1e199aeb3a7355eef6dabf9f36e981fd
+base unchanged relics.json 9e3c294a71420a00bccad0e79306ae31c57ee0f20f771e42d824d9894dc2e56b
+base unchanged relics.schema.json a99c1169b9f6eeaecf44eb927eb4a176bb898d025f53007f8cfbd4feb51350e9
+credits table and docs agree 27/27. Credits SHA256 89679b60e92da5de41aef4c308afced29a25d418047a518dee1f1fc9951bd638
+core hayek (512, 768) RGBA alpha [0, 255, 251515, 140199, 1502, '(30, 46, 481, 722)']
+core lainly (512, 768) RGBA alpha [0, 255, 304133, 87871, 1212, '(137, 46, 375, 722)']
+core slime (512, 512) RGBA alpha [0, 255, 164954, 96437, 753, '(18, 188, 494, 481)']
+core skeleton_mage (512, 512) RGBA alpha [0, 255, 180158, 80188, 1798, '(86, 30, 426, 481)']
+core rock_beast (512, 512) RGBA alpha [0, 255, 165220, 95727, 1197, '(18, 178, 494, 481)']
+core gatekeeper (768, 768) RGBA alpha [0, 255, 321505, 266439, 1880, '(83, 46, 684, 722)']
+PASS each tree: 50 resources, 22 unchanged including 8 JSON; 28 art & credits. 27 PNG decoded incl. 6 core, 25 RGBA with 0, partial, 255 and padded bbox, 2 RGB. Sites: ['source', 'Debug', 'Release']

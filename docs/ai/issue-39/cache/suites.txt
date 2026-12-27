@@ -1,0 +1,45 @@
+from pathlib import Path
+import subprocess,re,sys,os
+from concurrent.futures import ThreadPoolExecutor
+W=Path(__file__).parent
+ROOT=Path.cwd()
+sdk=ROOT/'cocos2d'
+os.environ.update(PROJECTSTS_CONTENT_DIR=str(ROOT/'Resources'),COCOS2DX_ROOT=str(sdk),VSLANG='1033')
+tool=sys.argv[1]
+out=W/tool
+out.mkdir(exist_ok=True)
+empty=out/'empty'
+empty.mkdir(exist_ok=True)
+is_ms=tool=='ms'
+def run(name,cmd,cwd=None):
+    with (out/(name+'.txt')).open('wb') as log:
+        code=subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,cwd=cwd).returncode
+    msg=f'{name} exit={code} {subprocess.list2cmdline(cmd)}'
+    print(msg,flush=True)
+    with (out/'commands.log').open('a') as fd: print(msg,file=fd)
+    if code:raise ValueError(name)
+if is_ms and 'stage' not in sys.argv:
+    for script in ('a','b','cd'):
+        run('suite-'+script,['cmd','/c','run_'+script+'_tests.cmd'])
+sources=re.findall(r'((?:Classes|tests)\\[\w\\]+\.cpp) \^',Path('run_cd_tests.cmd').read_text())
+common=[s for s in sources if s.startswith('Classes')]
+B=[s for s in common if Path(s).stem in ('DefaultContentSource','CardLibrary')]
+A=re.findall('^    (\\w+Test)$',Path('run_a_tests.cmd').read_text(),re.M)
+assert (len(common),len(sources),len(A))==(11,17,19)
+suites={'stage':['tests/StageABridgeTest.cpp',*common]}
+if 'stage' not in sys.argv:
+    if not is_ms:
+        suites={**{name:['tests/'+name+'.cpp'] for name in A},'B':['tests/PartBContentTest.cpp',*B],'CD':sources}
+    else:sys.exit(0)
+def obj(src):return str(out/(Path(src).stem+'.obj'))
+def cc(src):
+    if 'stage' in sys.argv and not is_ms and src in common and Path(obj(src)).is_file():return
+    flags=['cl','/nologo','/EHsc','/UNDEBUG','/std:c++17','/utf-8','/W4','/IClasses','/I'+str(sdk/'external'),'/c',src,'/Fo'+obj(src)] if is_ms else ['g++','-std=c++17','-UNDEBUG','-Wall','-Wextra','-Wpedantic','-IClasses','-I'+str(sdk/'external'),'-c',src,'-o',obj(src)]
+    run(Path(src).stem+'-cc',flags)
+with ThreadPoolExecutor(2) as pool:
+    list(pool.map(cc,dict.fromkeys(x for suite in suites.values() for x in suite)))
+for name,files in suites.items():
+    exe=str(out/(name+'.exe'))
+    cmd=['link','/nologo','/out:'+exe,*map(obj,files),'Ws2_32.lib'] if is_ms else ['g++',*map(obj,files),'-o',exe,'-lws2_32']
+    run(name+'-link',cmd)
+    run(name+'-run',[exe],empty)

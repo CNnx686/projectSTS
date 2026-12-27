@@ -2,9 +2,10 @@
 
 #include "Audio/GameAudio.h"
 #include "MapScene.h"
-#include "MenuUI.h"
+#include "ExpeditionUI.h"
 #include "SettingsScene.h"
 
+#include <array>
 #include <utility>
 
 using namespace cocos2d;
@@ -66,11 +67,24 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby) 
         return false;
     }
 
-    MenuUI::addBackground(*this);
+    using namespace ExpeditionUI;
+    backdrop(*this, 28);
     const auto center = MenuUI::center();
-    MenuUI::addLabel(*this, u8"向尽头", 52.f, center + Vec2(0.f, 224.f));
-
-    auto newButton = MenuUI::addButton(*this, u8"新游戏", center + Vec2(0.f, 130.f));
+    const Vec2 axis = center + Vec2(-275, 0);
+    halo(*this, center + Vec2(293, 10), 246);
+    portrait(*this, "lainly", center + Vec2(345, -82), 688);
+    portrait(*this, "hayek", center + Vec2(189, -107), 792);
+    auto mist = LayerGradient::create(Color4B(6, 14, 16, 0), Color4B(6, 14, 16, 235));
+    mist->setContentSize({1280, 174});
+    mist->setPosition(center - Vec2(640, 360));
+    addChild(mist);
+    for (int i = 0; i < 3; ++i) {
+        auto letter = text(*this, std::array<const char*, 3>{u8"向", u8"尽", u8"头"}[i], 103,
+                           axis + Vec2((i - 1) * 115.f, 184), paper, true);
+        letter->enableBold();
+    }
+    rule(*this, axis + Vec2(0, 104), 164);
+    auto newButton = button(*this, u8"新游戏", axis + Vec2(0, 38), {334, 64}, Style::Gold, 28);
     newButton->addClickEventListener([this, action = std::move(newGame)](Ref*) {
         GameAudio::playMenuEffect();
         if (action) {
@@ -80,7 +94,7 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby) 
         }
     });
 
-    continue_ = MenuUI::addButton(*this, u8"继续游戏", center + Vec2(0.f, 63.f));
+    continue_ = button(*this, u8"继续游戏", axis + Vec2(0, -42), {334, 58});
     useSaveSlot_ = !continueGame;
     continue_->setEnabled(!useSaveSlot_);
     continue_->addClickEventListener([this, action = std::move(continueGame)](Ref*) {
@@ -92,7 +106,7 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby) 
         }
     });
 
-    auto lobbyButton = MenuUI::addButton(*this, u8"联机", center + Vec2(0.f, -4.f));
+    auto lobbyButton = button(*this, u8"联机", axis + Vec2(0, -116), {334, 58});
     lobbyButton->addClickEventListener([this, action = std::move(openLobby)](Ref*) {
         GameAudio::playMenuEffect();
         if (action) {
@@ -102,7 +116,7 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby) 
         }
     });
 
-    auto settingsButton = MenuUI::addButton(*this, u8"设置", center + Vec2(0.f, -71.f));
+    auto settingsButton = button(*this, u8"设置", axis + Vec2(-88, -195), {152, 48}, Style::Plain, 21);
     settingsButton->addClickEventListener([this](Ref*) {
         GameAudio::playMenuEffect();
         if (auto settings = SettingsScene::create()) {
@@ -113,10 +127,11 @@ bool MainMenuScene::init(Action newGame, Action continueGame, Action openLobby) 
         }
     });
 
-    auto exitButton = MenuUI::addButton(*this, u8"退出游戏", center + Vec2(0.f, -138.f));
+    auto exitButton = button(*this, u8"退出游戏", axis + Vec2(88, -195), {152, 48}, Style::Plain, 21);
     exitButton->addClickEventListener([](Ref*) { Director::getInstance()->end(); });
 
-    feedback_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -220.f));
+    feedback_ = text(*this, "", 19, axis + Vec2(0, -265), gold);
+    constrain(feedback_, 510, 62);
     return true;
 }
 
@@ -131,9 +146,8 @@ void MainMenuScene::refreshSave() {
     sts::SaveStatus status;
     std::string error;
     const auto session = readAdventure(status, error);
-    continue_->setEnabled(static_cast<bool>(session));
-    continue_->setTitleColor(session ? Color3B(235, 241, 246) : Color3B(164, 176, 185));
-    showFeedback(status == sts::SaveStatus::Missing ? ""
+    ExpeditionUI::enabled(continue_, static_cast<bool>(session));
+    showFeedback(status == sts::SaveStatus::Missing ? u8"暂无存档，开始一段新冒险吧。"
                                                     : (error.empty() ? saveStatusMessage(status) : error));
 }
 
@@ -145,8 +159,7 @@ void MainMenuScene::loadAdventure() {
     std::string error;
     const auto session = readAdventure(status, error);
     if (!session) {
-        continue_->setEnabled(false);
-        continue_->setTitleColor(Color3B(164, 176, 185));
+        ExpeditionUI::enabled(continue_, false);
         showFeedback(error.empty() ? saveStatusMessage(status) : error);
         return;
     }

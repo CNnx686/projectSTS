@@ -1,0 +1,186 @@
+ca8799a9dc3135d40c1e1124a5efd473b040c3a6
+
+HD host
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS actor 0 hayek texture
+PASS actor 1 lainly texture
+PASS actor 2 skeleton_mage texture
+PASS actor
+PASS one authoritative action before repaint
+PASS real TCP P1 spirit
+PASS stale binding refused
+PASS host selection
+PASS one host target submitted
+PASS full status tip
+PASS observer
+PASS ally dead
+PASS actor 2 slime texture
+PASS empty gap clears effects log
+PASS actor 2 skeleton_mage texture
+PASS one incremental batch, 5 effects and 6 events
+PASS details visible
+PASS disconnect modal
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS old scene callback after reconnect ignored
+PASS one action after reconnect
+PASS reconnected peer receives one action
+FINISHED PASS
+
+SD guest
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS actor 0 hayek texture
+PASS actor 1 lainly texture
+PASS actor 2 skeleton_mage texture
+PASS guest permission
+PASS real TCP P1 spirit
+PASS queued triple request no predicted settlement
+PASS real guest action once
+PASS rejection feedback
+PASS full status tip
+PASS observer
+PASS ally dead
+PASS actor 2 slime texture
+PASS empty gap clears effects log
+PASS actor 2 skeleton_mage texture
+PASS one incremental batch, 5 effects and 6 events
+PASS details visible
+PASS disconnect modal
+FINISHED PASS
+
+HD failStart
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS default chain
+PASS only pick hayek
+PASS keyboard
+PASS only pick lainly
+PASS failed creation preserves slot
+FINISHED PASS
+
+HD mapNull
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS default chain
+PASS only pick hayek
+PASS keyboard
+PASS only pick lainly
+PASS map factory returned null preserves slot
+FINISHED PASS
+
+HD fall
+PASS disabled at start
+PASS hero sprite hayek
+PASS hero sprite lainly
+PASS catalog and examples
+PASS default chain
+PASS only pick hayek
+PASS keyboard
+PASS only pick lainly
+PASS double confirm locked
+PASS one map after confirmation
+PASS actor 0 lainly texture
+PASS actor 1 slime fallback
+PASS actor 2 slime fallback
+PASS actor 3  fallback
+PASS actor 4 unregistered fallback
+PASS all slots hovered 5
+PASS Esc cancel
+PASS only one hit on 1
+PASS only one hit on 2
+PASS only one hit on 3
+PASS only one hit on 4
+PASS 4 real zero cost strikes
+PASS next turn
+PASS victory after empty and unknown targets
+FINISHED PASS
+
+HD hand
+PASS all slots hovered 1
+PASS no hover mutation
+PASS distinct hand hit count 1
+PASS all slots hovered 6
+PASS no hover mutation
+PASS distinct hand hit count 6
+PASS all slots hovered 10
+PASS no hover mutation
+PASS distinct hand hit count 10
+FINISHED PASS
+
+TCPHD host
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS actor 0 hayek texture
+PASS actor 1 lainly texture
+PASS actor 2 skeleton_mage texture
+PASS actor
+PASS out of band host update before redraw
+PASS old live strike refused even without generation change
+PASS real TCP P1 spirit
+PASS stale binding refused
+PASS host selection
+PASS one host target submitted
+PASS full status tip
+PASS observer
+PASS ally dead
+PASS actor 2 slime texture
+PASS empty gap clears effects log
+PASS actor 2 skeleton_mage texture
+PASS one incremental batch, 5 effects and 6 events
+PASS details visible
+PASS disconnect modal
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS old scene callback after reconnect ignored
+PASS one action after reconnect
+PASS reconnected peer receives one action
+FINISHED PASS
+
+TCPSD host
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS actor 0 hayek texture
+PASS actor 1 lainly texture
+PASS actor 2 skeleton_mage texture
+PASS actor
+PASS out of band host update before redraw
+PASS old live strike refused even without generation change
+PASS real TCP P1 spirit
+PASS stale binding refused
+PASS host selection
+PASS one host target submitted
+PASS full status tip
+PASS observer
+PASS ally dead
+PASS actor 2 slime texture
+PASS empty gap clears effects log
+PASS actor 2 skeleton_mage texture
+PASS one incremental batch, 5 effects and 6 events
+PASS details visible
+PASS disconnect modal
+PASS real TCP both IDs + renamed snapshot -> skeleton_mage
+PASS actual ID -> 3 ArtManifest sprites (probe only)
+PASS placeholder with label: unlisted
+PASS placeholder with label:
+PASS old scene callback after reconnect ignored
+PASS one action after reconnect
+PASS reconnected peer receives one action
+FINISHED PASS

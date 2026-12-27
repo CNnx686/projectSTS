@@ -1,7 +1,7 @@
 #include "SettingsScene.h"
 
 #include "Audio/GameAudio.h"
-#include "MenuUI.h"
+#include "ExpeditionUI.h"
 
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
 #include "platform/desktop/CCGLViewImpl-desktop.h"
@@ -22,23 +22,27 @@ bool SettingsScene::init() {
         return false;
     }
 
-    MenuUI::addBackground(*this);
+    using namespace ExpeditionUI;
+    backdrop(*this, 93);
     const auto center = MenuUI::center();
-    MenuUI::addLabel(*this, u8"设置", 42.f, center + Vec2(0.f, 220.f));
-    MenuUI::addLabel(*this, u8"音量", 23.f, center + Vec2(-126.f, 131.f));
-
-    auto volumeLabel = MenuUI::addLabel(*this, std::to_string(GameAudio::volumePercent()) + "%", 23.f,
-                                        center + Vec2(128.f, 131.f));
-
+    halo(*this, center, 330);
+    bevel(*pen(*this, center), {672, 560}, shade, brass, 28);
+    text(*this, u8"游戏设置", 46, center + Vec2(0, 202), paper, true);
+    rule(*this, center + Vec2(0, 151), 241);
+    text(*this, u8"游戏音量", 24, center + Vec2(-188, 91));
+    auto volumeLabel =
+        text(*this, std::to_string(GameAudio::volumePercent()) + "%", 26, center + Vec2(198, 91), teal);
+    for (int i = -2; i <= 2; ++i)
+        star(*pen(*this, center + Vec2(114.f * i, 6)), {}, 4, brass);
     auto slider = ui::Slider::create();
     slider->loadBarTexture("ui/slider-track.png");
     slider->loadProgressBarTexture("ui/slider-fill.png");
     slider->loadSlidBallTextures("ui/slider-thumb.png", "ui/slider-thumb.png", "ui/slider-thumb.png");
     slider->setScale9Enabled(true);
-    slider->setContentSize({320.f, 26.f});
+    slider->setContentSize({456.f, 26.f});
     slider->setMaxPercent(100);
     slider->setPercent(GameAudio::volumePercent());
-    slider->setPosition(center + Vec2(0.f, 80.f));
+    slider->setPosition(center + Vec2(0, 41));
     slider->addEventListener([slider, volumeLabel](Ref*, ui::Slider::EventType event) {
         if (event == ui::Slider::EventType::ON_PERCENTAGE_CHANGED) {
             const int percent = slider->getPercent();
@@ -53,18 +57,22 @@ bool SettingsScene::init() {
     });
     addChild(slider);
 
-    modeButton_ = MenuUI::addButton(*this, "", center + Vec2(0.f, -20.f));
+    text(*this, u8"显示模式", 24, center + Vec2(-188, -61));
+    modeButton_ = button(*this, "", center + Vec2(100, -61), {266, 54}, Style::Slate, 21);
     modeButton_->addClickEventListener([this](Ref*) {
         toggleWindowMode();
         GameAudio::playMenuEffect();
     });
 
-    auto back = MenuUI::addButton(*this, u8"返回主菜单", center + Vec2(0.f, -130.f));
-    back->addClickEventListener([](Ref*) {
+    auto back = button(*this, u8"返回主菜单", center + Vec2(0, -200), {310, 60}, Style::Gold);
+    back->addClickEventListener([back](Ref*) {
+        if (!back->isEnabled())
+            return;
+        back->setEnabled(false);
         GameAudio::playMenuEffect();
         Director::getInstance()->popScene();
     });
-    feedback_ = MenuUI::addLabel(*this, "", 18.f, center + Vec2(0.f, -208.f));
+    feedback_ = text(*this, "", 19, center + Vec2(0, -129), gold);
 
     refreshWindowMode();
     return true;

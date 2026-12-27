@@ -1,0 +1,106 @@
+VS 2022 x86 / UCRT64. Paths replaced with %OUT% and %COCOS2DX_ROOT%.
+PROJECTSTS_CONTENT_DIR=%CD%\Resources
+Build from repository root. Run test executables in an isolated empty working directory.
+
+[ms]
+suite-a exit=0 cmd /c run_a_tests.cmd
+suite-b exit=0 cmd /c run_b_tests.cmd
+suite-cd exit=0 cmd /c run_cd_tests.cmd
+StageABridgeTest-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c tests/StageABridgeTest.cpp /Fo%OUT%\ms\StageABridgeTest.obj
+MapGenerator-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\adventure\MapGenerator.cpp /Fo%OUT%\ms\MapGenerator.obj
+Reward-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\adventure\Reward.cpp /Fo%OUT%\ms\Reward.obj
+RunState-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\adventure\RunState.cpp /Fo%OUT%\ms\RunState.obj
+SaveManager-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\adventure\SaveManager.cpp /Fo%OUT%\ms\SaveManager.obj
+MockGameData-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\adapters\MockGameData.cpp /Fo%OUT%\ms\MockGameData.obj
+DefaultContentSource-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\adapters\DefaultContentSource.cpp /Fo%OUT%\ms\DefaultContentSource.obj
+CardLibrary-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\content\CardLibrary.cpp /Fo%OUT%\ms\CardLibrary.obj
+CoopSession-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\net\CoopSession.cpp /Fo%OUT%\ms\CoopSession.obj
+NetProtocol-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\net\NetProtocol.cpp /Fo%OUT%\ms\NetProtocol.obj
+TcpClient-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\net\TcpClient.cpp /Fo%OUT%\ms\TcpClient.obj
+TcpServer-cc exit=0 cl /nologo /EHsc /UNDEBUG /std:c++17 /utf-8 /W4 /IClasses /I%COCOS2DX_ROOT%\external /c Classes\net\TcpServer.cpp /Fo%OUT%\ms\TcpServer.obj
+stage-link exit=0 link /nologo /out:%OUT%\ms\stage.exe %OUT%\ms\StageABridgeTest.obj %OUT%\ms\MapGenerator.obj %OUT%\ms\Reward.obj %OUT%\ms\RunState.obj %OUT%\ms\SaveManager.obj %OUT%\ms\MockGameData.obj %OUT%\ms\DefaultContentSource.obj %OUT%\ms\CardLibrary.obj %OUT%\ms\CoopSession.obj %OUT%\ms\NetProtocol.obj %OUT%\ms\TcpClient.obj %OUT%\ms\TcpServer.obj Ws2_32.lib
+stage-run exit=0 %OUT%\ms\stage.exe
+
+[gcc]
+CardInstanceTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/CardInstanceTest.cpp -o %OUT%\gcc\CardInstanceTest.obj
+CombatantInitTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/CombatantInitTest.cpp -o %OUT%\gcc\CombatantInitTest.obj
+CombatantTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/CombatantTest.cpp -o %OUT%\gcc\CombatantTest.obj
+DeckTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/DeckTest.cpp -o %OUT%\gcc\DeckTest.obj
+BattleInterfaceTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleInterfaceTest.cpp -o %OUT%\gcc\BattleInterfaceTest.obj
+BattleTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleTest.cpp -o %OUT%\gcc\BattleTest.obj
+BattleEffectTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleEffectTest.cpp -o %OUT%\gcc\BattleEffectTest.obj
+BattleTurnTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleTurnTest.cpp -o %OUT%\gcc\BattleTurnTest.obj
+BattleEnemyTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleEnemyTest.cpp -o %OUT%\gcc\BattleEnemyTest.obj
+BattleOutcomeTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleOutcomeTest.cpp -o %OUT%\gcc\BattleOutcomeTest.obj
+BattlePowerTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattlePowerTest.cpp -o %OUT%\gcc\BattlePowerTest.obj
+BattleRelicTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleRelicTest.cpp -o %OUT%\gcc\BattleRelicTest.obj
+BattleChainTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleChainTest.cpp -o %OUT%\gcc\BattleChainTest.obj
+BattleSpecialCardTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleSpecialCardTest.cpp -o %OUT%\gcc\BattleSpecialCardTest.obj
+BattleSpecialEnemyTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleSpecialEnemyTest.cpp -o %OUT%\gcc\BattleSpecialEnemyTest.obj
+BattleEventTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleEventTest.cpp -o %OUT%\gcc\BattleEventTest.obj
+BattleGameDataTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/BattleGameDataTest.cpp -o %OUT%\gcc\BattleGameDataTest.obj
+CoopBattleHostTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/CoopBattleHostTest.cpp -o %OUT%\gcc\CoopBattleHostTest.obj
+CoopNetworkBridgeTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/CoopNetworkBridgeTest.cpp -o %OUT%\gcc\CoopNetworkBridgeTest.obj
+PartBContentTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/PartBContentTest.cpp -o %OUT%\gcc\PartBContentTest.obj
+DefaultContentSource-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\adapters\DefaultContentSource.cpp -o %OUT%\gcc\DefaultContentSource.obj
+CardLibrary-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\content\CardLibrary.cpp -o %OUT%\gcc\CardLibrary.obj
+test_main-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests\test_main.cpp -o %OUT%\gcc\test_main.obj
+test_map_generator-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests\test_map_generator.cpp -o %OUT%\gcc\test_map_generator.obj
+test_runstate_reward-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests\test_runstate_reward.cpp -o %OUT%\gcc\test_runstate_reward.obj
+test_save_rest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests\test_save_rest.cpp -o %OUT%\gcc\test_save_rest.obj
+test_net_coop-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests\test_net_coop.cpp -o %OUT%\gcc\test_net_coop.obj
+test_stage_a_bridge-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests\test_stage_a_bridge.cpp -o %OUT%\gcc\test_stage_a_bridge.obj
+MapGenerator-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\adventure\MapGenerator.cpp -o %OUT%\gcc\MapGenerator.obj
+Reward-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\adventure\Reward.cpp -o %OUT%\gcc\Reward.obj
+RunState-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\adventure\RunState.cpp -o %OUT%\gcc\RunState.obj
+SaveManager-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\adventure\SaveManager.cpp -o %OUT%\gcc\SaveManager.obj
+MockGameData-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\adapters\MockGameData.cpp -o %OUT%\gcc\MockGameData.obj
+CoopSession-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\net\CoopSession.cpp -o %OUT%\gcc\CoopSession.obj
+NetProtocol-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\net\NetProtocol.cpp -o %OUT%\gcc\NetProtocol.obj
+TcpClient-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\net\TcpClient.cpp -o %OUT%\gcc\TcpClient.obj
+TcpServer-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c Classes\net\TcpServer.cpp -o %OUT%\gcc\TcpServer.obj
+CardInstanceTest-link exit=0 g++ %OUT%\gcc\CardInstanceTest.obj -o %OUT%\gcc\CardInstanceTest.exe -lws2_32
+CardInstanceTest-run exit=0 %OUT%\gcc\CardInstanceTest.exe
+CombatantInitTest-link exit=0 g++ %OUT%\gcc\CombatantInitTest.obj -o %OUT%\gcc\CombatantInitTest.exe -lws2_32
+CombatantInitTest-run exit=0 %OUT%\gcc\CombatantInitTest.exe
+CombatantTest-link exit=0 g++ %OUT%\gcc\CombatantTest.obj -o %OUT%\gcc\CombatantTest.exe -lws2_32
+CombatantTest-run exit=0 %OUT%\gcc\CombatantTest.exe
+DeckTest-link exit=0 g++ %OUT%\gcc\DeckTest.obj -o %OUT%\gcc\DeckTest.exe -lws2_32
+DeckTest-run exit=0 %OUT%\gcc\DeckTest.exe
+BattleInterfaceTest-link exit=0 g++ %OUT%\gcc\BattleInterfaceTest.obj -o %OUT%\gcc\BattleInterfaceTest.exe -lws2_32
+BattleInterfaceTest-run exit=0 %OUT%\gcc\BattleInterfaceTest.exe
+BattleTest-link exit=0 g++ %OUT%\gcc\BattleTest.obj -o %OUT%\gcc\BattleTest.exe -lws2_32
+BattleTest-run exit=0 %OUT%\gcc\BattleTest.exe
+BattleEffectTest-link exit=0 g++ %OUT%\gcc\BattleEffectTest.obj -o %OUT%\gcc\BattleEffectTest.exe -lws2_32
+BattleEffectTest-run exit=0 %OUT%\gcc\BattleEffectTest.exe
+BattleTurnTest-link exit=0 g++ %OUT%\gcc\BattleTurnTest.obj -o %OUT%\gcc\BattleTurnTest.exe -lws2_32
+BattleTurnTest-run exit=0 %OUT%\gcc\BattleTurnTest.exe
+BattleEnemyTest-link exit=0 g++ %OUT%\gcc\BattleEnemyTest.obj -o %OUT%\gcc\BattleEnemyTest.exe -lws2_32
+BattleEnemyTest-run exit=0 %OUT%\gcc\BattleEnemyTest.exe
+BattleOutcomeTest-link exit=0 g++ %OUT%\gcc\BattleOutcomeTest.obj -o %OUT%\gcc\BattleOutcomeTest.exe -lws2_32
+BattleOutcomeTest-run exit=0 %OUT%\gcc\BattleOutcomeTest.exe
+BattlePowerTest-link exit=0 g++ %OUT%\gcc\BattlePowerTest.obj -o %OUT%\gcc\BattlePowerTest.exe -lws2_32
+BattlePowerTest-run exit=0 %OUT%\gcc\BattlePowerTest.exe
+BattleRelicTest-link exit=0 g++ %OUT%\gcc\BattleRelicTest.obj -o %OUT%\gcc\BattleRelicTest.exe -lws2_32
+BattleRelicTest-run exit=0 %OUT%\gcc\BattleRelicTest.exe
+BattleChainTest-link exit=0 g++ %OUT%\gcc\BattleChainTest.obj -o %OUT%\gcc\BattleChainTest.exe -lws2_32
+BattleChainTest-run exit=0 %OUT%\gcc\BattleChainTest.exe
+BattleSpecialCardTest-link exit=0 g++ %OUT%\gcc\BattleSpecialCardTest.obj -o %OUT%\gcc\BattleSpecialCardTest.exe -lws2_32
+BattleSpecialCardTest-run exit=0 %OUT%\gcc\BattleSpecialCardTest.exe
+BattleSpecialEnemyTest-link exit=0 g++ %OUT%\gcc\BattleSpecialEnemyTest.obj -o %OUT%\gcc\BattleSpecialEnemyTest.exe -lws2_32
+BattleSpecialEnemyTest-run exit=0 %OUT%\gcc\BattleSpecialEnemyTest.exe
+BattleEventTest-link exit=0 g++ %OUT%\gcc\BattleEventTest.obj -o %OUT%\gcc\BattleEventTest.exe -lws2_32
+BattleEventTest-run exit=0 %OUT%\gcc\BattleEventTest.exe
+BattleGameDataTest-link exit=0 g++ %OUT%\gcc\BattleGameDataTest.obj -o %OUT%\gcc\BattleGameDataTest.exe -lws2_32
+BattleGameDataTest-run exit=0 %OUT%\gcc\BattleGameDataTest.exe
+CoopBattleHostTest-link exit=0 g++ %OUT%\gcc\CoopBattleHostTest.obj -o %OUT%\gcc\CoopBattleHostTest.exe -lws2_32
+CoopBattleHostTest-run exit=0 %OUT%\gcc\CoopBattleHostTest.exe
+CoopNetworkBridgeTest-link exit=0 g++ %OUT%\gcc\CoopNetworkBridgeTest.obj -o %OUT%\gcc\CoopNetworkBridgeTest.exe -lws2_32
+CoopNetworkBridgeTest-run exit=0 %OUT%\gcc\CoopNetworkBridgeTest.exe
+B-link exit=0 g++ %OUT%\gcc\PartBContentTest.obj %OUT%\gcc\DefaultContentSource.obj %OUT%\gcc\CardLibrary.obj -o %OUT%\gcc\B.exe -lws2_32
+B-run exit=0 %OUT%\gcc\B.exe
+CD-link exit=0 g++ %OUT%\gcc\test_main.obj %OUT%\gcc\test_map_generator.obj %OUT%\gcc\test_runstate_reward.obj %OUT%\gcc\test_save_rest.obj %OUT%\gcc\test_net_coop.obj %OUT%\gcc\test_stage_a_bridge.obj %OUT%\gcc\MapGenerator.obj %OUT%\gcc\Reward.obj %OUT%\gcc\RunState.obj %OUT%\gcc\SaveManager.obj %OUT%\gcc\MockGameData.obj %OUT%\gcc\DefaultContentSource.obj %OUT%\gcc\CardLibrary.obj %OUT%\gcc\CoopSession.obj %OUT%\gcc\NetProtocol.obj %OUT%\gcc\TcpClient.obj %OUT%\gcc\TcpServer.obj -o %OUT%\gcc\CD.exe -lws2_32
+CD-run exit=0 %OUT%\gcc\CD.exe
+StageABridgeTest-cc exit=0 g++ -std=c++17 -UNDEBUG -Wall -Wextra -Wpedantic -IClasses -I%COCOS2DX_ROOT%\external -c tests/StageABridgeTest.cpp -o %OUT%\gcc\StageABridgeTest.obj
+stage-link exit=0 g++ %OUT%\gcc\StageABridgeTest.obj %OUT%\gcc\MapGenerator.obj %OUT%\gcc\Reward.obj %OUT%\gcc\RunState.obj %OUT%\gcc\SaveManager.obj %OUT%\gcc\MockGameData.obj %OUT%\gcc\DefaultContentSource.obj %OUT%\gcc\CardLibrary.obj %OUT%\gcc\CoopSession.obj %OUT%\gcc\NetProtocol.obj %OUT%\gcc\TcpClient.obj %OUT%\gcc\TcpServer.obj -o %OUT%\gcc\stage.exe -lws2_32
+stage-run exit=0 %OUT%\gcc\stage.exe
