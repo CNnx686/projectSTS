@@ -52,9 +52,16 @@ private:
 class VectorGrowingRelic final : public Relic {
 public:
     std::string id() const override { return "vector-growth-relic-test"; }
-    void onBattleStart(Battle&, BattlePlayer& owner) override {
+    void onBattleStart(Battle& battle, BattlePlayer& owner) override {
         owner_ = &owner;
         append(owner);
+        // Startup callbacks must not invalidate the player/enemy traversals.
+        assert(!battle.addPlayer(30,{}));
+        assert(!battle.addEnemy(std::make_unique<Combatant>(1)));
+        assert(!battle.addRuleEnemy(CoreEnemyKind::Slime));
+        assert(!battle.addRelic(0,"star_poker"));
+        assert(!battle.configureChainCast(0,0.5,1));
+        assert(battle.getPlayerCount()==1 && battle.getEnemyCount()==1);
     }
     bool preserveOpeningBlockOnTurnStart() override {
         if (owner_) append(*owner_);
