@@ -289,9 +289,10 @@ private:
                 detail = "poison; " + detail;
             if (source.absorbed > 0)
                 detail += u8"（护盾已吸收 " + std::to_string(source.absorbed) + u8"）";
-            add(Kind::Damage, source.amount,
-                target + (source.kind == "poison" ? u8" 中毒失去 " : u8" 失去 ") + amount + u8" 点生命",
-                detail);
+            const auto label = source.kind == "poison"                     ? u8" 中毒失去 "
+                               : source.absorbed > 0 && source.amount == 0 ? u8" 全格挡，失去 "
+                                                                           : u8" 失去 ";
+            add(Kind::Damage, source.amount, target + label + amount + u8" 点生命", detail);
         } else if (source.kind == "block_loss" || source.kind == "block") {
             const bool loss = source.kind == "block_loss";
             add(Kind::Block, loss ? -source.amount : source.amount,

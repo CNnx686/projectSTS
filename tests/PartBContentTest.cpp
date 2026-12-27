@@ -475,9 +475,94 @@ static void testRelicJsonExecution() {
     std::cout << "Five JSON relics, aliases, ordering and poison/glove interaction PASS\n";
 }
 
+// #58：用正式卡表和两回合衰弱复现守门者战。固定段按次保底，随机段仍可为零。
+static void checkLainlyDamage(const CardLibrary& library) {
+    for (const auto* key : {"light_strike", "spark"}) {
+        const Card card = library.findCard(key)->card;
+        for (const int shield : {0, 1, 4}) {
+            Battle battle(58);
+            CHECK_TRUE(battle.addPlayer(65, 57, {card}));
+            CHECK_TRUE(battle.configureChainCast(0, 1.0, 3));
+            CoreEnemyIntent curse;
+            curse.kind = CoreIntentKind::Debuff;
+            curse.stacks = -2;
+            auto enemy = std::make_unique<Combatant>(120, 31);
+            enemy->addPersistentBlock(shield);
+            CHECK_TRUE(battle.addEnemy(std::move(enemy), {curse}));
+            CHECK_TRUE(battle.startBattle());
+            nextRound(battle);
+            CHECK_TRUE(battle.getPlayer(0).unit.getStatus(StatusType::Strength) == -2);
+            nextRound(battle);
+            CHECK_TRUE(battle.getPlayer(0).unit.getStatus(StatusType::Strength) == -3);
+            playById(battle, key, 0);
+            const int casts = card.id == "spark" ? 4 : 1;
+            CHECK_TRUE(battle.getEnemy(0).getHp() == 31 - (std::max)(0, casts - shield));
+            CHECK_TRUE(battle.getEnemy(0).getPersistentBlock() == (std::max)(0, shield - casts));
+            CHECK_TRUE(battle.getPlayer(0).getEnergy() == 3 - card.cost);
+            CHECK_TRUE(battle.getPlayer(0).deck.getDiscardPileCount() == 1);
+            int hits = 0;
+            for (const auto& e : battle.getEventLog().entries()) {
+                if (e.kind != CoreEventKind::Damage)
+                    continue;
+                const bool fixed = hits % 2 == 0;
+                CHECK_TRUE(e.value == (fixed && hits / 2 >= shield ? 1 : 0));
+                CHECK_TRUE((e.detail.find("保底") != std::string::npos) == fixed);
+                if (fixed && hits / 2 < shield)
+                    CHECK_TRUE(e.text.find("全格挡") != std::string::npos);
+                ++hits;
+            }
+            CHECK_TRUE(hits == 2 * casts);
+        }
+    }
+    // 正力量仍加到两段。即使随机段掷出 0，也能获得力量加成。
+    for (const auto* key : {"light_strike", "spark"}) {
+        Battle battle(60);
+        CHECK_TRUE(
+            battle.addPlayer(65, {library.findCard("battle_spirit")->card, library.findCard(key)->card}));
+        CHECK_TRUE(battle.addEnemy(std::make_unique<Combatant>(120, 31)));
+        CHECK_TRUE(battle.startBattle());
+        playById(battle, "battle_spirit");
+        playById(battle, key, 0);
+        CHECK_TRUE(battle.getPlayer(0).unit.getStatus(StatusType::Strength) == 1);
+        int hits = 0;
+        for (const auto& event : battle.getEventLog().entries()) {
+            if (event.kind != CoreEventKind::Damage)
+                continue;
+            CHECK_TRUE(hits == 0 ? event.value == 3 : event.value >= 1);
+            CHECK_TRUE(event.detail.find("保底") == std::string::npos);
+            ++hits;
+        }
+        CHECK_TRUE(hits == 2);
+    }
+    // 负力量的普通牌和同样的双段效果仍适用 T10。首击致死不追加随机段或连锁。
+    for (const bool lethal : {false, true}) {
+        Battle battle(59);
+        Card card = library.findCard("spark")->card;
+        if (!lethal) {
+            card.id = "other";
+            card.effects.back().value = 2;
+        }
+        CHECK_TRUE(battle.addPlayer(65, {card}));
+        CHECK_TRUE(battle.configureChainCast(0, 1.0, 3));
+        CoreEnemyIntent curse;
+        curse.kind = CoreIntentKind::Debuff;
+        curse.stacks = -2;
+        CHECK_TRUE(battle.addEnemy(std::make_unique<Combatant>(1), {curse}));
+        CHECK_TRUE(battle.startBattle());
+        nextRound(battle);
+        playById(battle, card.id, 0);
+        CHECK_TRUE(battle.getEnemy(0).getHp() == (lethal ? 0 : 1));
+        const auto& events = battle.getEventLog().entries();
+        CHECK_TRUE(std::count_if(events.begin(), events.end(), [](const auto& e) {
+                       return e.kind == CoreEventKind::Damage;
+                   }) == (lethal ? 1 : 8));
+    }
+}
+
 static void testCardEffectExecution() {
     CardLibrary library;
     load(library, sts::defaultContentDirectory());
+    checkLainlyDamage(library);
     const auto card = [&](const char* id) { return library.findCard(id)->card; };
     {
         Battle b;
