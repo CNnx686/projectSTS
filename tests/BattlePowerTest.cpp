@@ -53,16 +53,27 @@ class VectorGrowingRelic final : public Relic {
 public:
     std::string id() const override { return "vector-growth-relic-test"; }
     void onBattleStart(Battle&, BattlePlayer& owner) override {
-        owner.relics.push_back(std::make_unique<PassiveRelic>());
+        owner_ = &owner;
+        append(owner);
     }
+    bool preserveOpeningBlockOnTurnStart() override {
+        if (owner_) append(*owner_);
+        return false;
+    }
+    void onTurnStart(Battle&, BattlePlayer& owner) override { append(owner); }
+    void onTurnEnd(Battle&, BattlePlayer& owner) override { append(owner); }
     void onCardPlayed(Battle&, BattlePlayer& owner, const Card&, int) override {
-        owner.relics.push_back(std::make_unique<PassiveRelic>());
+        append(owner);
     }
 private:
     class PassiveRelic final : public Relic {
     public:
         std::string id() const override { return "vector-growth-passive-test"; }
     };
+    static void append(BattlePlayer& owner) {
+        owner.relics.push_back(std::make_unique<PassiveRelic>());
+    }
+    BattlePlayer* owner_ = nullptr;
 };
 int main() {
     {
@@ -132,9 +143,11 @@ int main() {
         assert(b.addEnemy(std::make_unique<Combatant>(40)));
         b.getPlayer(0).relics.push_back(std::make_unique<VectorGrowingRelic>());
         assert(b.startBattle());
-        assert(b.getPlayer(0).relics.size()==2);
+        assert(b.getPlayer(0).relics.size()==4); // battle-start, opening-block, turn-start
         play(b,0,"guard");
-        assert(b.getPlayer(0).relics.size()==3);
+        assert(b.getPlayer(0).relics.size()==5);
+        assert(b.endTurn(0)==PlayCardResult::Success);
+        assert(b.getPlayer(0).relics.size()==6); // turn-end hook
         std::cout<<"Relic hook vector-growth safety PASS\\n";
     }
     std::cout<<"All Battle power tests passed!\n";
