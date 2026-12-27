@@ -6,6 +6,8 @@
 #include "RewardScene.h"
 #include "RestScene.h"
 #include "ResultScene.h"
+#include "RelicView.h"
+#include "adapters/BattleGameData.h"
 
 #include <algorithm>
 #include <utility>
@@ -18,6 +20,15 @@ constexpr auto mapHint = u8"长按预览路线，轻点前往";
 #else
 constexpr auto mapHint = u8"悬停节点查看详情";
 #endif
+
+RelicView::Item relicInfo(const sts::GameData& data, const std::string& id) {
+    const auto key = data.canonicalRelicId(id).value_or(id);
+    const auto source = data.battleContent();
+    const auto catalog = source ? source->battleCatalog() : nullptr;
+    const auto definition = catalog ? catalog->findRelic(key) : nullptr;
+    return {key, data.relicName(key).value_or(key),
+            definition && !definition->description.empty() ? definition->description : u8"暂无效果说明"};
+}
 
 Vec2 mapPosition(const sts::Node& node, const Vec2& center) {
     const bool middle = node.kind == sts::NodeKind::Start || node.kind == sts::NodeKind::Boss;
@@ -155,9 +166,42 @@ bool MapScene::init(std::shared_ptr<AdventureSession> session, std::string messa
     text(*this, u8"生命   " + std::to_string(run.hp()) + " / " + std::to_string(maximum), 20,
          side + Vec2(0, -77));
     text(*this, u8"牌组   " + std::to_string(run.deck().size()) + u8" 张", 20, side + Vec2(0, -142));
-    rule(*this, side + Vec2(0, -179), 99);
-    auto detail = text(*this, mapHint, 19, side + Vec2(0, -222), teal);
-    constrain(detail, 262, 60);
+    const auto& relics = run.relics();
+    // A hero starts with one relic and can collect up to three chest rewards.
+    const float pitch = (std::min)(64.f, 264.f / (std::max)(1.f, static_cast<float>(relics.size())));
+    for (std::size_t i = 0; i < relics.size(); ++i) {
+        const auto item = relicInfo(*session_->data, relics[i]);
+        auto slot = ui::Button::create();
+        slot->ignoreContentAdaptWithSize(false);
+        slot->setContentSize({pitch, 64});
+        slot->setPosition(side + Vec2((i - (relics.size() - 1) * .5f) * pitch, -194));
+        addChild(slot);
+        const Vec2 mid(pitch / 2, 32);
+        bevel(*pen(*slot, mid), {pitch - 5, 56}, shade, brass, 9);
+        auto shine = pen(*slot, mid);
+        bevel(*shine, {pitch - 5, 56}, {1, .73f, .3f, .15f}, Color4F(gold), 9);
+        shine->setVisible(false);
+        hover(slot, shine);
+        RelicView::illustration(*slot, RelicView::cell(item.id), mid, pitch * .77f);
+        slot->addClickEventListener([this, item](Ref*) {
+            if (opening_ || overlay_ || !isRunning() || session_->run.phase() != sts::Phase::MapSelect)
+                return;
+            GameAudio::playMenuEffect();
+            overlay_ = RelicView::display(*this, item, true);
+            auto close = ExpeditionUI::button(*overlay_, u8"返回地图", RelicView::controls(*overlay_),
+                                              {274, 66}, Style::Gold);
+            close->addClickEventListener([this, layer = overlay_](Ref*) {
+                if (overlay_ != layer)
+                    return;
+                GameAudio::cue("ui_back");
+                overlay_ = nullptr;
+                layer->removeFromParent();
+            });
+        });
+    }
+    auto detail =
+        text(*this, relics.empty() ? mapHint : u8"点击遗物查看效果", 18, side + Vec2(0, -248), teal);
+    constrain(detail, 266, 43);
     auto owner = std::make_shared<int>(-1);
     text(*this, u8"当前位置", 19, center + Vec2(-155, 313), gold);
     text(*this, u8"↓ 可前往", 19, center + Vec2(-32, 313), teal);
@@ -473,30 +517,21 @@ void MapScene::showChest() {
     }
 
     retry_->setVisible(false);
-    const auto director = Director::getInstance();
-    const auto area = director->getVisibleSize();
-    const auto center = Vec2(area.width / 2.f, area.height / 2.f);
-    overlay_ = ui::Layout::create();
-    overlay_->setContentSize(area);
-    overlay_->setPosition(director->getVisibleOrigin());
-    overlay_->setTouchEnabled(true);
-    overlay_->setSwallowTouches(true);
-    overlay_->setBackGroundColorType(ui::Layout::BackGroundColorType::SOLID);
-    overlay_->setBackGroundColor(Color3B(20, 29, 40));
-    overlay_->setBackGroundColorOpacity(238);
-    addChild(overlay_, 10);
-    MenuUI::addLabel(*overlay_, u8"宝箱", 34.f, center + Vec2(0.f, 110.f));
-    const auto name = offer->relic ? session_->data->relicName(*offer->relic).value_or(*offer->relic)
-                                   : std::string(u8"没有可领取的新遗物。");
-    MenuUI::addLabel(*overlay_, name, 23.f, center + Vec2(0.f, 47.f));
+    using namespace ExpeditionUI;
+    const auto item = offer->relic ? relicInfo(*session_->data, *offer->relic)
+                                   : RelicView::Item{"", u8"已集齐", u8"宝箱中没有新的遗物。"};
+    overlay_ = RelicView::display(*this, item, false);
+    const auto at = RelicView::controls(*overlay_);
     if (offer->relic) {
-        auto claim = MenuUI::addButton(*overlay_, u8"领取遗物", center + Vec2(0.f, -15.f));
+        auto claim = button(*overlay_, u8"领取遗物", at + Vec2(-71, 0), {238, 68}, Style::Gold, 25);
         claim->addClickEventListener([this, offer = *offer](Ref*) { resolveChest(offer, true); });
     }
     auto close =
-        MenuUI::addButton(*overlay_, offer->relic ? u8"跳过" : u8"返回地图", center + Vec2(0.f, -78.f));
+        button(*overlay_, offer->relic ? u8"跳过" : u8"返回地图", at + Vec2(offer->relic ? 136.f : 0.f, 0),
+               {offer->relic ? 120.f : 268.f, 66}, offer->relic ? Style::Plain : Style::Gold);
     close->addClickEventListener([this, offer = *offer](Ref*) { resolveChest(offer, false); });
-    chestFeedback_ = MenuUI::addLabel(*overlay_, "", 18.f, center + Vec2(0.f, -134.f));
+    chestFeedback_ = text(*overlay_, "", 18, at + Vec2(0, -67), gold);
+    constrain(chestFeedback_, 400, 45);
 }
 
 void MapScene::resolveChest(const sts::ChestOffer& offer, bool claim) {

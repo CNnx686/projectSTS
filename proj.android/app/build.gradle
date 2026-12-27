@@ -18,8 +18,8 @@ android {
         applicationId "com.cnnx686.projectsts"
         minSdk 26
         targetSdk 35
-        versionCode 2
-        versionName "0.2-dev"
+        versionCode 3
+        versionName "0.3-dev"
     }
     buildFeatures { aidl = true }
     compileOptions {
