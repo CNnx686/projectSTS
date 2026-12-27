@@ -33,6 +33,12 @@ private:
     std::shared_ptr<Room> room_;
     std::vector<std::pair<std::string, cocos2d::ui::Button*>> characters_;
     std::array<cocos2d::Label*, 2> players_{};
+    std::array<cocos2d::Label*, 2> readiness_{};
+    cocos2d::Node* entrance_ = nullptr;
+    cocos2d::Node* seats_ = nullptr;
+    std::array<cocos2d::Node*, 2> portraits_{};
+    std::array<std::string, 2> shown_{};
+    cocos2d::Label* hint_ = nullptr;
     cocos2d::Label* roomStatus_ = nullptr;
     cocos2d::Label* feedback_ = nullptr;
     cocos2d::ui::EditBox* ip_ = nullptr;
