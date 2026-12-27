@@ -29,6 +29,12 @@ public:
     void onCardPlayed(Battle& battle, Combatant& owner, const Card&) override {
         appendToOwner(battle, owner);
     }
+    void onTurnStart(Battle& battle, Combatant& owner) override {
+        appendToOwner(battle, owner);
+    }
+    void onTurnEnd(Battle& battle, Combatant& owner) override {
+        appendToOwner(battle, owner);
+    }
     std::string describe() const override { return "vector-growth-test"; }
 private:
     static void appendToOwner(Battle& battle, Combatant& owner) {
@@ -112,9 +118,11 @@ int main() {
         assert(b.addEnemy(std::make_unique<Combatant>(40)));
         b.getPlayer(0).powers.push_back(std::make_unique<VectorGrowingPower>());
         assert(b.startBattle());
-        assert(b.getPlayer(0).powers.size()==2);
+        assert(b.getPlayer(0).powers.size()==3); // battle-start + turn-start hooks
         play(b,0,"guard");
-        assert(b.getPlayer(0).powers.size()==3);
+        assert(b.getPlayer(0).powers.size()==4);
+        assert(b.endTurn(0)==PlayCardResult::Success);
+        assert(b.getPlayer(0).powers.size()==5); // turn-end hook
         std::cout<<"Power hook vector-growth safety PASS\\n";
     }
     {
