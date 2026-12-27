@@ -116,6 +116,19 @@ void testT16()
     assert(deck.getDrawPileCount() == 1);
     assert(deck.getDrawPile().front().instance == maxId);
     assert(deck.getDrawPile().front().card.id == "last-valid-id");
+
+    // The final two valid IDs form a legal inclusive range. Shuffling may
+    // change order, but neither ID may wrap to zero or be duplicated.
+    deck.initialize({last, another}, 789, maxId - 1);
+    assert(deck.getDrawPileCount() == 2);
+    bool sawPenultimate = false;
+    bool sawMaximum = false;
+    for (const auto& instance : deck.getDrawPile()) {
+        assert(instance.instance != 0);
+        if (instance.instance == maxId - 1) sawPenultimate = true;
+        if (instance.instance == maxId) sawMaximum = true;
+    }
+    assert(sawPenultimate && sawMaximum);
     std::cout << "Deck UINT64_MAX instance boundary PASS\\n";
 }
 
