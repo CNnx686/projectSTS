@@ -237,11 +237,15 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
                                      [&](const Character& c) { return c.id == saved.character; });
     // §9.2: old saves may reference a retired hero or cards.
     Character character = chosen == characters.end() ? characters.front() : *chosen;
-    if (saved.vigorUsed &&
-        (chosen == characters.end() || *saved.maxHp > 1000000 ||
-         *saved.maxHp != static_cast<long long>(character.maxHp) + saved.vigorUsed * potions::growth))
+    // Match beginBattle even for zero doses. Legacy v1 slots may omit the base maximum.
+    const int maximum = saved.maxHp.value_or(character.maxHp);
+    const auto expected = static_cast<long long>(character.maxHp) + saved.vigorUsed * potions::growth;
+    if (maximum != expected || maximum > 1000000 || (saved.vigorUsed && chosen == characters.end()))
         return SaveStatus::Corrupt;
-    character.maxHp = saved.maxHp.value_or(character.maxHp);
+    // The initial vigor bottle can leave the bag only by being used.
+    if (!saved.vigorUsed && saved.stock[potions::vigor] == 0)
+        return SaveStatus::Corrupt;
+    character.maxHp = maximum;
     const int hp = saved.hp.value_or(character.maxHp);
     if (character.maxHp <= 0 || hp <= 0)
         return SaveStatus::Corrupt;

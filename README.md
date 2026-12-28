@@ -14,9 +14,26 @@
 
 1. 把压缩包完整解压到可写目录，例如 `D:\Games\Expedition`。保留程序旁的 DLL 和 `Resources` 目录。
 2. 双击候选包内的 `projectSTS.exe`，主菜单应显示「向尽头」「新游戏」「继续游戏」「联机」「设置」「退出游戏」。第一次没有存档时，「继续游戏」不可用。
-3. 若提示缺少正式版 VC 运行库，请安装微软 [Visual C++ x86 运行库](https://aka.ms/vs/17/release/vc_redist.x86.exe)。64 位 Windows 运行这个 Win32 游戏也要用 x86 运行库。
+3. 缺少 DLL 时，对照[Windows 运行库表](#win-runtime)按报错文件安装相应的 x86 组件。
+
+Windows 窗口使用[能量球](Resources/art/ai/icons/energy.png)作为[图标](proj.win32/res/game.ico)。ICO 内封装原始 128×128 透明 PNG，来源见[美术记录](Resources/credits/ART_CREDITS.md)。
 
 仓库的 **Code → Download ZIP** 只包含源码。开发用的 `Release.win32` 目录中，原装引擎的 `uv.dll` 仍依赖调试 CRT。不要直接把该目录发给其他人，详见[候选包制作与验证](docs/issue-37-enemy-content-id.md)。
+
+<a id="win-runtime"></a>
+
+### Windows 首次运行与缺少 DLL 的处理
+
+本游戏是 **Win32（x86）** 程序，在 64 位 Windows 上也需要 x86 运行库。若已能启动，无需重复安装。若系统提示缺少下表文件，请从[微软 Visual C++ 可再发行组件下载页](https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist?view=msvc-170)找到对应年份，选 **X86**，安装或修复后重新打开游戏。
+
+| 启动提示中缺少的文件 | 对应的 x86 运行库 | 随包使用它的文件举例 |
+| --- | --- | --- |
+| `MSVCR100.dll` | Visual C++ 2010 SP1 | `sqlite3.dll` |
+| `MSVCR110.dll` | Visual C++ 2012 Update 4 | `OpenAL32.dll`、`libvorbisfile.dll`、`libmpg123.dll` |
+| `MSVCR120.dll` | Visual C++ 2013 | `libcurl.dll`、`libcrypto-1_1.dll`、`libssl-1_1.dll` |
+| `MSVCP140.dll`、`VCRUNTIME140.dll` | [Visual C++ v14 x86](https://aka.ms/vc14/vc_redist.x86.exe) | `projectSTS.exe`、`libcocos2d.dll` |
+
+前三代运行库已停止支持，各版本并行安装。安装 v14 或只安装 x64 版均不能替代前三项。表中依赖来自本版程序和 DLL 的导入表。请勿从第三方站点下载散装 DLL。若提示缺少 `libcocos2d.dll` 或 `OpenAL32.dll`，先完整解压 Windows 交付目录。若提示缺少 `ucrtbased.dll` 或 `VCRUNTIME140D.dll`，检查是否误用了开发目录里的程序或 `uv.dll`。
 
 ## 从源码运行
 
