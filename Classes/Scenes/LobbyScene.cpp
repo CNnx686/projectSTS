@@ -203,12 +203,22 @@ void LobbyScene::updateControls() {
     }
     const bool canStart = inLobby && state.peerConnected && state.ready[0] && state.ready[1] &&
                           !state.characters[0].empty() && !state.characters[1].empty();
-    hint_->setString(!selected              ? u8"请先选择你的角色"
-                     : !state.peerConnected ? u8"等待队友加入后即可准备"
-                     : !ready               ? u8"角色已选定，点击准备"
-                     : !canStart            ? u8"等待队友准备"
-                     : state.isHost         ? u8"双方已就绪，可以开始战斗"
-                                            : u8"双方已就绪，等待房主开始");
+    std::string hint;
+    if (!selected)
+        hint = u8"请先选择你的角色";
+    else if (!state.peerConnected)
+        hint = u8"等待队友加入后即可准备";
+    else if (!canStart)
+        hint = ready ? u8"等待队友准备" : u8"角色已选定，点击准备";
+    else
+        hint = state.isHost ? u8"双方已就绪，可以开始战斗" : u8"双方已就绪，等待房主开始";
+    if (inLobby && state.extended && selected && state.peerConnected) {
+        if (canStart && state.isHost)
+            hint = u8"选「整章冒险」后，在选择路线时使用药剂";
+        else
+            hint += u8" · 整章冒险可在选路时用药";
+    }
+    hint_->setString(hint);
     hint_->setVisible(feedback_->getString().empty());
     for (std::size_t slot = 0; slot < players_.size(); ++slot) {
         const auto& id = state.characters[slot];
@@ -255,6 +265,14 @@ void LobbyScene::browse(float elapsed) {
     const auto& state = room_->connection.room();
     const bool offline = state.phase == sts::net::RoomPhase::Offline;
     discovery_.update(elapsed, state.isHost && !state.peerConnected && !state.reconnecting, offline);
+    if (state.isHost && !state.peerConnected && !state.reconnecting) {
+        const auto& address = discovery_.hostAddress();
+        const auto caption = address.empty()
+                                 ? u8"房主端口 " + std::to_string(state.port) + u8" · 等待队友连接"
+                                 : u8"等候队友 · 搜不到房间时，请在另一端输入  " + address;
+        if (roomStatus_->getString() != caption)
+            roomStatus_->setString(caption);
+    }
     if (!offline)
         return;
     const auto rooms = discovery_.rooms();

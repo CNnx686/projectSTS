@@ -265,15 +265,19 @@ void expiry(const GameData& data) {
     std::cout << "PASS single battle recovery and 30s expiry" << std::endl;
 }
 }
-int main(int argc, char**) {
+int main(int argc, char** argv) {
     if (argc > 1) {
-        RoomDiscovery browser, sender;
+        // Do not compete with a running game or advertise a fake game on its port.
+        RoomDiscovery browser(0);
         browser.update(0, false, true);
+        const auto port = browser.listeningPort();
+        assert(port && port != 17854);
+        RoomDiscovery sender(port);
         const auto fd = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         assert(fd != sts::net::detail::invalidSocket);
         sockaddr_in dest{};
         dest.sin_family = AF_INET;
-        dest.sin_port = htons(17854);
+        dest.sin_port = htons(port);
         dest.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         constexpr char fake[] = "projectSTS/1 open TCP 17853 extra";
         assert(::sendto(fd, fake, sizeof(fake) - 1, 0, reinterpret_cast<sockaddr*>(&dest), sizeof(dest)) > 0);
@@ -287,6 +291,14 @@ int main(int argc, char**) {
             browser.update(.01f, false, true);
         }
         assert(!browser.rooms().empty());
+        if (argc > 2) {
+            const auto rooms = browser.rooms();
+            assert(sender.hostAddress() == argv[2]);
+            assert(std::find(rooms.begin(), rooms.end(), sender.hostAddress()) != rooms.end());
+            std::cout << "PASS selected LAN owns the received beacon" << std::endl;
+        }
+        sender.update(0, false, false);
+        assert(sender.hostAddress().empty());
         browser.update(4, false, true);
         assert(browser.rooms().empty());
         std::cout << "PASS UDP advertisement and expiry" << std::endl;
