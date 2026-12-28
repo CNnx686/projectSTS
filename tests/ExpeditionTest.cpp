@@ -63,6 +63,9 @@ struct Pair {
             if (a.revision != b.revision || a.id != b.id || a.stage != b.stage ||
                 host.room().phase != guest.room().phase)
                 return false;
+            assert(a.trail == b.trail && a.trail.back() == a.node);
+            for (int seat = 0; seat < 2; ++seat)
+                assert(a.players[seat].stock == b.players[seat].stock);
             if (a.stage != Stop::Battle)
                 return true;
             return guest.snapshot() && guest.snapshot()->battleId == host.snapshot()->battleId &&
@@ -129,6 +132,9 @@ void chapter(const GameData& data) {
     assert(chest != 0);
     p.choose(0, Choice::Travel, chest);
     assert(h.stage == Stop::Chest);
+    assert(h.trail.size() == 2 && h.trail[1] == chest);
+    assert(p.host.choose(h.id, h.revision, Choice::Drink, 1).code == Error::NotOffered);
+    assert(h.players[0].stock[1] == 1);
     const auto before = h.revision;
     ok(p.guest.choose(h.id, before, Choice::Refill, 1));
     ok(p.host.choose(h.id, before, Choice::Pick, 0));

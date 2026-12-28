@@ -645,6 +645,7 @@ struct CoopSession::Impl {
         r.done();
         room.characters = std::move(ids);
         room.ready = ready;
+        next.inheritTrail(chapter);
         chapter = std::move(next);
         resumed(std::move(state));
     }
@@ -719,6 +720,7 @@ struct CoopSession::Impl {
                     require(chapter.stage == Stop::Won || chapter.stage == Stop::Lost);
             } else
                 require(next.stage == Stop::Route && next.revision == 1 && next.node == 0);
+            next.inheritTrail(chapter);
             chapter = std::move(next);
             notice(Notice::ChapterChanged);
             return;

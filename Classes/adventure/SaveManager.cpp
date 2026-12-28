@@ -117,6 +117,16 @@ LoadResult decode(std::string_view bytes) {
         !field(doc, "currentNode", s.currentNode) || !field(doc, "visitedNodes", s.visitedNodes) ||
         !field(doc, "rewardAppearCount", s.rewardAppearCount))
         return {SaveStatus::Corrupt, {}};
+    // Missing in legacy v1 files. If present, require both quantities and
+    // the number of already applied vigor bonuses as one atomic record.
+    const auto bag = doc.FindMember("potions");
+    if (bag != doc.MemberEnd()) {
+        const auto& values = bag->value;
+        if (!values.IsArray() || values.Size() != 3 || !read(values[0], s.stock[0]) ||
+            !read(values[1], s.stock[1]) || !read(values[2], s.vigorUsed) || !potions::valid(s.stock) ||
+            s.vigorUsed < 0 || s.vigorUsed > potions::maxDoses)
+            return {SaveStatus::Corrupt, {}};
+    }
     return {SaveStatus::Ok, std::move(s)};
 }
 
@@ -179,6 +189,12 @@ bool encode(const RunSnapshot& s, const std::string& savedAt, json::StringBuffer
     }
     if (!writeList(w, "deck", s.deck) || !writeList(w, "relics", s.relics))
         return false;
+    w.Key("potions");
+    w.StartArray();
+    w.Int(s.stock[0]);
+    w.Int(s.stock[1]);
+    w.Int(s.vigorUsed);
+    w.EndArray();
     w.Key("mapSeed");
     w.Uint(s.mapSeed);
     w.Key("currentNode");

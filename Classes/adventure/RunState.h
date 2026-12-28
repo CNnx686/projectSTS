@@ -46,6 +46,9 @@ public:
     Result removeCardAt(std::uint64_t id, std::size_t position);
     Result takeRelic(std::uint64_t id, const std::string& relic);
     Result skipChest(std::uint64_t id);
+    const potions::Stock& stock() const { return stock_; }
+    Result drink(int kind);
+    Result refill(std::uint64_t chestId, int kind);
 
 private:
     GameData& data_;
@@ -62,6 +65,8 @@ private:
     std::vector<std::string> relics_;
     std::uint64_t nodeAction_ = 0;
     std::optional<ChestOffer> chest_;
+    potions::Stock stock_ = potions::initial;
+    int vigorUsed_ = 0;
     void finishNode();
 };
 

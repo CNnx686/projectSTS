@@ -236,6 +236,12 @@
     <ClInclude Include="..\Classes\Scenes\CharacterSelectScene.h">
       <Filter>src\Scenes</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\Scenes\Backpack.h">
+      <Filter>src\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\Scenes\JourneyMap.h">
+      <Filter>src\Scenes</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\Scenes\MapScene.h">
       <Filter>src\Scenes</Filter>
     </ClInclude>
@@ -249,6 +255,9 @@
       <Filter>src\adventure</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\Expedition.h">
+      <Filter>src\adventure</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\adventure\Potions.h">
       <Filter>src\adventure</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\RunState.h">

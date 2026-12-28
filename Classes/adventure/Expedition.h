@@ -2,6 +2,7 @@
 
 #include "MapGenerator.h"
 #include "Reward.h"
+#include "Potions.h"
 #include <algorithm>
 
 namespace sts {
@@ -12,7 +13,7 @@ struct Traveller {
     int hp = 0, maxHp = 0;
     std::vector<CardId> deck;
     std::vector<std::string> relics, offers;
-    std::array<int, 2> stock{1, 1}; // 疗伤药、体力药，各最多两瓶
+    potions::Stock stock = potions::initial; // 疗伤药、体力药，各最多两瓶
     bool done = false;
 };
 
@@ -24,6 +25,16 @@ struct Expedition {
     int node = 0;
     Stop stage = Stop::Off;
     std::array<Traveller, 2> players{};
+    // Local display history only. Never used to authorize travel or serialized on the wire.
+    std::vector<int> trail{0};
+    void inheritTrail(const Expedition& previous) {
+        if (!active())
+            return;
+        if (id == previous.id && seed == previous.seed)
+            trail = previous.trail;
+        if (trail.back() != node)
+            trail.push_back(node);
+    }
     bool active() const { return stage != Stop::Off; }
 
     Result begin(std::uint64_t number, std::uint32_t value, const std::array<Character, 2>& roster) {
@@ -58,12 +69,8 @@ struct Expedition {
             return {Error::WrongPhase, "请等待队友"};
         if (stage == Stop::Route) {
             if (action == Choice::Drink) {
-                if (arg < 0 || arg > 1 || !p.stock[arg] || (!arg && p.hp == p.maxHp))
+                if (!potions::drink(p.stock, arg, p.hp, p.maxHp))
                     return {Error::NotOffered, "药剂不足或生命已满"};
-                --p.stock[arg];
-                if (arg == 1)
-                    p.maxHp += 5;
-                p.hp = std::min(p.maxHp, p.hp + (arg == 0 ? 12 : 5));
             } else {
                 if (action != Choice::Travel)
                     return {Error::WrongPhase, "请先选择路线"};
@@ -74,6 +81,7 @@ struct Expedition {
                 if (std::find(paths.begin(), paths.end(), arg) == paths.end())
                     return {Error::Unreachable, "无法到达此处"};
                 node = arg;
+                trail.push_back(node);
                 const auto kind = map[node].kind;
                 stage = kind == NodeKind::Chest  ? Stop::Chest
                         : kind == NodeKind::Rest ? Stop::Camp
@@ -97,9 +105,9 @@ struct Expedition {
                 if (arg < 0 || static_cast<std::size_t>(arg) >= p.offers.size())
                     return {Error::NotOffered, "奖励已失效"};
                 (stage == Stop::Reward ? p.deck : p.relics).push_back(p.offers[arg]);
-            } else if (action == Choice::Refill && stage == Stop::Chest && arg >= 0 && arg < 2 &&
-                       p.stock[arg] < 2) {
-                ++p.stock[arg];
+            } else if (action == Choice::Refill && stage == Stop::Chest) {
+                if (!potions::refill(p.stock, arg))
+                    return {Error::NotOffered, u8"无法补充，每种限两瓶"};
             } else if (action == Choice::Heal && stage == Stop::Camp) {
                 p.hp = std::min(p.maxHp, p.hp + p.maxHp * 3 / 10);
             } else if (action == Choice::Remove && stage == Stop::Camp && p.deck.size() > 5 && arg >= 0 &&

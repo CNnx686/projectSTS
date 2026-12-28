@@ -32,6 +32,8 @@ Result RunState::startRun(const std::string& characterId, std::uint32_t seed) {
     relics_ = it->relics;
     deck_ = it->deck;
     hp_ = it->maxHp;
+    stock_ = potions::initial;
+    vigorUsed_ = 0;
     seed_ = seed;
     map_ = MapGenerator::generate(seed);
     chest_.reset();
@@ -86,7 +88,7 @@ Result RunState::enterNode(int id) {
     std::seed_seq source{seed_, static_cast<std::uint32_t>(id)};
     std::uint32_t battleSeed;
     source.generate(&battleSeed, &battleSeed + 1);
-    battle_ = BattleInput{nextActionId(), id, kind, *character_, hp_, deck_, relics_, battleSeed};
+    battle_ = BattleInput{nextActionId(), id, kind, *character_, hp_, deck_, relics_, battleSeed, vigorUsed_};
     data_.registerBattleId(battle_->battleId);
     phase_ = Phase::Battle;
     current_ = id;
@@ -179,6 +181,25 @@ Result RunState::takeRelic(std::uint64_t id, const std::string& relic) {
     return {};
 }
 
+Result RunState::drink(int kind) {
+    if (phase_ != Phase::MapSelect || !character_)
+        return {Error::WrongPhase, u8"请回到地图后再使用药剂"};
+    if (!potions::drink(stock_, kind, hp_, character_->maxHp))
+        return {Error::NotOffered, u8"药剂不足或生命已满"};
+    if (kind == potions::vigor)
+        ++vigorUsed_;
+    return {};
+}
+
+Result RunState::refill(std::uint64_t chestId, int kind) {
+    if (phase_ != Phase::Chest || !chest_ || chest_->id != chestId)
+        return {Error::Stale, u8"宝箱操作已过期"};
+    if (!potions::refill(stock_, kind))
+        return {Error::NotOffered, u8"无法补充，每种限两瓶"};
+    finishNode();
+    return {};
+}
+
 Result RunState::skipChest(std::uint64_t id) {
     if (!chest_ || id != chest_->id)
         return {Error::Stale, u8"宝箱操作已过期"};
@@ -193,6 +214,8 @@ std::optional<RunSnapshot> RunState::checkpoint() const {
     saved.character = character_->id;
     saved.hp = hp_;
     saved.maxHp = character_->maxHp;
+    saved.stock = stock_;
+    saved.vigorUsed = vigorUsed_;
     saved.deck = deck_;
     saved.relics = relics_;
     saved.mapSeed = seed_;
@@ -214,6 +237,10 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
                                      [&](const Character& c) { return c.id == saved.character; });
     // §9.2: old saves may reference a retired hero or cards.
     Character character = chosen == characters.end() ? characters.front() : *chosen;
+    if (saved.vigorUsed &&
+        (chosen == characters.end() || *saved.maxHp > 1000000 ||
+         *saved.maxHp != static_cast<long long>(character.maxHp) + saved.vigorUsed * potions::growth))
+        return SaveStatus::Corrupt;
     character.maxHp = saved.maxHp.value_or(character.maxHp);
     const int hp = saved.hp.value_or(character.maxHp);
     if (character.maxHp <= 0 || hp <= 0)
@@ -254,6 +281,8 @@ SaveStatus RunState::restore(const RunSnapshot& saved) {
         data_.abandonBattle(battle_->battleId);
     battle_.reset();
     offer_.reset();
+    stock_ = saved.stock;
+    vigorUsed_ = saved.vigorUsed;
     seed_ = saved.mapSeed;
     current_ = saved.currentNode;
     map_ = MapGenerator::generate(seed_);

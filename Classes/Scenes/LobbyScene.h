@@ -30,6 +30,9 @@ private:
     void update(float elapsed) override;
     void updateControls();
     void drawChapter();
+    void drawMap(cocos2d::Node& root, const sts::Map& map);
+    void choose(std::uint64_t id, std::uint64_t revision, sts::Choice action, int arg);
+    int packSlot_ = -1;
     void browse(float elapsed);
     void report(const sts::Result& result);
     void openBattle(const std::vector<sts::net::CoopNotice>& notices);

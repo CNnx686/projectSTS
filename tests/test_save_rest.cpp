@@ -1640,6 +1640,74 @@ void testS7_BattleEventStreamCapAndCursorGap() {
 // ===========================================================================
 // S8: RunState save restore against the production JSON-backed GameData catalog
 // ===========================================================================
+void testS11_Backpack() {
+    TempDirGuard temp("backpack");
+    const auto file = temp.path() / "slot.json";
+    sts::SaveManager slot(file);
+    auto data = sts::makeBattleGameData();
+    sts::RunState run(*data);
+    std::uint32_t seed = 0;
+    std::vector<int> path;
+    CHECK_TRUE(findChestThreeBattlesRestPath(seed, path));
+    CHECK_TRUE(run.startRun("hayek", seed).code == sts::Error::Ok);
+    CHECK_TRUE(run.stock() == sts::potions::initial);
+    CHECK_TRUE(run.drink(0).code == sts::Error::NotOffered);
+    CHECK_TRUE(run.drink(-1).code == sts::Error::NotOffered);
+    CHECK_TRUE(run.drink(1).code == sts::Error::Ok);
+    CHECK_EQ(run.hp(), 85);
+    CHECK_TRUE(run.drink(1).code == sts::Error::NotOffered);
+    CHECK_TRUE(run.enterNode(path[0]).code == sts::Error::Ok);
+    CHECK_TRUE(run.drink(0).code == sts::Error::WrongPhase);
+    const auto id = run.chestOffer()->id;
+    CHECK_TRUE(run.refill(id, 2).code == sts::Error::NotOffered);
+    CHECK_TRUE(run.refill(id, 1).code == sts::Error::Ok);
+    CHECK_TRUE(run.skipChest(id).code == sts::Error::Stale);
+    CHECK_TRUE(run.refill(id, 1).code == sts::Error::Stale);
+    CHECK_TRUE(run.drink(1).code == sts::Error::Ok);
+    auto snapshot = run.checkpoint().value();
+    snapshot.hp = 84;
+    CHECK_TRUE(slot.save(snapshot) == sts::SaveStatus::Ok);
+    const auto loaded = slot.load();
+    CHECK_TRUE(loaded.status == sts::SaveStatus::Ok);
+    sts::RunState resumed(*data);
+    CHECK_TRUE(resumed.restore(loaded.snapshot.value()) == sts::SaveStatus::Ok);
+    CHECK_EQ(resumed.stock()[1], 0);
+    CHECK_EQ(resumed.character()->maxHp, 90);
+    CHECK_TRUE(resumed.drink(0).code == sts::Error::Ok);
+    CHECK_EQ(resumed.hp(), 90);
+    CHECK_EQ(resumed.stock()[0], 0);
+    auto bad = snapshot;
+    bad.stock[1] = 1; // Would require two different rewards from one chest.
+    CHECK_TRUE(resumed.restore(bad) == sts::SaveStatus::Corrupt);
+    bad = snapshot;
+    bad.maxHp = 95;
+    CHECK_TRUE(resumed.restore(bad) == sts::SaveStatus::Corrupt);
+    CHECK_EQ(resumed.hp(), 90);
+    for (auto values : {"[1,2]", "[-1,1,0]", "[0,3,0]", "[1,true,0]", "[0,0,6]"}) {
+        writeRawFile(file, std::string("{\"version\":1,\"potions\":") + values + "}");
+        CHECK_TRUE(slot.load().status == sts::SaveStatus::Corrupt);
+    }
+    writeRawFile(file, "{\"version\":1}");
+    CHECK_TRUE(slot.load().snapshot.value().stock == sts::potions::initial);
+    CHECK_TRUE(resumed.enterNode(path[1]).code == sts::Error::Ok);
+    const auto input = resumed.battleInput().value();
+    auto forged = input;
+    forged.vigorUsed = 0;
+    CHECK_TRUE(data->beginBattle(forged).code == sts::Error::BadCharacter);
+    CHECK_TRUE(data->beginBattle(input).code == sts::Error::Ok);
+    CHECK_EQ(data->battleView().player.maxHp, 90);
+    CHECK_EQ(data->battleView().player.hp, 90);
+    CHECK_TRUE(resumed.drink(1).code == sts::Error::WrongPhase);
+    CHECK_TRUE(resumed.startRun("hayek", seed).code == sts::Error::Ok);
+    CHECK_EQ(resumed.hp(), 80);
+    CHECK_TRUE(resumed.stock() == sts::potions::initial);
+    auto full = sts::potions::initial;
+    CHECK_TRUE(sts::potions::refill(full, 0) && !sts::potions::refill(full, 0));
+    int hp = 50, maxHp = 80;
+    CHECK_TRUE(sts::potions::drink(full, 0, hp, maxHp));
+    CHECK_EQ(hp, 62);
+}
+
 void testS8_ProductionJsonCatalogRestore() {
     auto data = sts::makeBattleGameData();
     CHECK_TRUE(data != nullptr);
@@ -1885,6 +1953,8 @@ void testS10_RejectNonRegularSaveSlotTargets() {
 } // namespace
 
 void registerSaveRestTests() {
+    sts_test::registerTest("S11", "Backpack, refill, legacy save and real battle bonus", &testS11_Backpack,
+                           "S");
     sts_test::registerTest("S1",
                            "T28: SaveManager save/load round-trip and rewardAppearCount cap restoration",
                            &testS1_SaveLoadRoundTripAndRewardAppearCount, "S");

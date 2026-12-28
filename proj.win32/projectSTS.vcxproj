@@ -209,11 +209,14 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClInclude Include="..\Classes\content\CardLibrary.h" />
     <ClInclude Include="..\Classes\Scenes\AdventureSession.h" />
     <ClInclude Include="..\Classes\Scenes\CharacterSelectScene.h" />
+    <ClInclude Include="..\Classes\Scenes\Backpack.h" />
+    <ClInclude Include="..\Classes\Scenes\JourneyMap.h" />
     <ClInclude Include="..\Classes\Scenes\MapScene.h" />
     <ClInclude Include="..\Classes\Scenes\RestScene.h" />
     <ClInclude Include="..\Classes\Scenes\RewardScene.h" />
     <ClInclude Include="..\Classes\adventure\MapGenerator.h" />
     <ClInclude Include="..\Classes\adventure\Expedition.h" />
+    <ClInclude Include="..\Classes\adventure\Potions.h" />
     <ClInclude Include="..\Classes\adventure\RunState.h" />
     <ClInclude Include="..\Classes\adventure\SaveManager.h" />
     <ClInclude Include="..\Classes\adventure\Reward.h" />

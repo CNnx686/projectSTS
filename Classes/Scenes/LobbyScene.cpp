@@ -2,6 +2,8 @@
 #include "Audio/GameAudio.h"
 
 #include "BattleScene.h"
+#include "JourneyMap.h"
+#include "Backpack.h"
 #include "ExpeditionUI.h"
 #include "adapters/DefaultContentSource.h"
 
@@ -157,7 +159,7 @@ bool LobbyScene::init(std::shared_ptr<Room> room) {
     constrain(feedback_, 706, 46);
     auto back = button(*this, u8"返回主菜单", center + Vec2(-493, -301), {205, 52}, Style::Plain, 21);
     back->addClickEventListener([this](Ref*) {
-        if (!transitioning_ && Director::getInstance()->getRunningScene() == this) {
+        if (!transitioning_ && !journeyPanel_ && Director::getInstance()->getRunningScene() == this) {
             transitioning_ = true;
             room_->connection.leave();
             Director::getInstance()->popScene();
@@ -175,6 +177,8 @@ void LobbyScene::updateControls() {
         journeyPanel_->removeFromParent();
         journeyPanel_ = nullptr;
     }
+    if (state.reconnecting || room_->connection.expedition().stage != sts::Stop::Route)
+        packSlot_ = -1;
     if (state.reconnecting || room_->connection.expedition().active()) {
         entrance_->setVisible(false);
         seats_->setVisible(false);
@@ -214,9 +218,9 @@ void LobbyScene::updateControls() {
         hint = state.isHost ? u8"双方已就绪，可以开始战斗" : u8"双方已就绪，等待房主开始";
     if (inLobby && state.extended && selected && state.peerConnected) {
         if (canStart && state.isHost)
-            hint = u8"选「整章冒险」后，在选择路线时使用药剂";
+            hint = u8"点「整章冒险」，在地图上打开背包用药";
         else
-            hint += u8" · 整章冒险可在选路时用药";
+            hint += u8" · 整章地图可打开背包用药";
     }
     hint_->setString(hint);
     hint_->setVisible(feedback_->getString().empty());
@@ -378,11 +382,14 @@ void LobbyScene::drawChapter() {
     addChild(&root, 10);
     const Vec2 c = MenuUI::center();
     // Keep the exit in the same lower-left position as the regular lobby.
-    auto bg = pen(root, c);
-    bg->drawSolidRect({-640, -360}, {640, 360}, {.028f, .065f, .078f, 1});
-    auto exit = button(root, u8"离开房间", c + Vec2(-497, -300), {216, 52}, Style::Plain, 20);
+    if (!state.reconnecting && e.stage == Stop::Route)
+        backdrop(root, 91);
+    else
+        pen(root, c)->drawSolidRect({-640, -360}, {640, 360}, {.028f, .065f, .078f, 1});
+    auto exit = button(root, u8"离开房间", c + Vec2(e.stage == Stop::Route ? -453.f : -497.f, -304),
+                       {216, 52}, Style::Plain, 20);
     exit->addClickEventListener([this](Ref*) {
-        if (transitioning_)
+        if (transitioning_ || packSlot_ >= 0)
             return;
         transitioning_ = true;
         room_->connection.leave();
@@ -396,10 +403,13 @@ void LobbyScene::drawChapter() {
         return;
     }
     const auto map = sts::MapGenerator::generate(e.seed);
+    if (e.stage == Stop::Route) {
+        drawMap(root, map);
+        return;
+    }
     const auto& node = map[e.node];
     const char* titles[] = {"",           u8"选择路线", u8"进入战斗",     u8"战后奖励",
                             u8"开启宝箱", u8"篝火休整", u8"携手抵达尽头", u8"旅程结束"};
-    const char* kinds[] = {u8"起点", u8"战斗", u8"精英", u8"宝箱", u8"篝火", u8"首领"};
     text(root, titles[static_cast<int>(e.stage)], 38, c + Vec2(0, 306), gold, true)->enableBold();
     text(root, u8"双人远征   /   第 " + to_string(node.row) + u8" 层  ·  共 6 层", 20, c + Vec2(0, 257),
          quiet);
@@ -428,36 +438,12 @@ void LobbyScene::drawChapter() {
                       bool usable = true, Style style = Style::Gold) {
         auto b = button(root, label, c + Vec2(x, y), {w, 60}, style, 21);
         enabled(b, usable && !waiting_);
-        b->addClickEventListener([this, id = e.id, rev = e.revision, action, arg](Ref*) {
-            if (transitioning_ || waiting_)
-                return;
-            const auto result = room_->connection.choose(id, rev, action, arg);
-            const bool ok = result.code == sts::Error::Ok;
-            GameAudio::cue(ok ? "ui_press" : "ui_deny");
-            feedback_->setString(ok ? "" : result.message);
-            waiting_ = ok && !room_->connection.room().isHost;
-            refresh_ = true;
-        });
+        b->addClickEventListener(
+            [this, id = e.id, rev = e.revision, action, arg](Ref*) { choose(id, rev, action, arg); });
     };
     const bool end = e.stage == Stop::Won || e.stage == Stop::Lost;
     if (own.done || waiting_) {
         text(root, own.done ? u8"已确认，等待队友完成选择" : u8"等待房主确认…", 27, c + Vec2(0, -95), teal);
-    } else if (e.stage == Stop::Route) {
-        text(root,
-             state.isHost ? u8"房主选路 · 请先等队友用药，再一起出发" : u8"等待房主选路 · 可先使用自己的药剂",
-             22, c + Vec2(0, 0), teal);
-        int pos = 0;
-        for (int id : node.next) {
-            auto& n = map[id];
-            option((n.lane < 0 ? std::string{} : to_string(n.lane + 1) + u8" 路 · ") +
-                       kinds[static_cast<int>(n.kind)],
-                   (pos++ - (static_cast<float>(node.next.size()) - 1) / 2) * 218, -71, 202, Choice::Travel,
-                   id, state.isHost);
-        }
-        option(u8"疗伤药  ·  生命 +12", -217, -185, 404, Choice::Drink, 0, own.stock[0] && own.hp < own.maxHp,
-               Style::Slate);
-        option(u8"体力药  ·  本章生命与上限 +5", 217, -185, 404, Choice::Drink, 1, own.stock[1] > 0,
-               Style::Slate);
     } else if (e.stage == Stop::Reward) {
         text(root, u8"挑选一张牌加入自己的牌组", 22, c, teal);
         for (int i = 0; i < static_cast<int>(own.offers.size()); ++i) {
@@ -496,4 +482,106 @@ void LobbyScene::drawChapter() {
         option(end ? u8"确认并返回大厅" : u8"跳过", 0, end ? -90.f : -300.f, 320, Choice::Skip, -1, true,
                end ? Style::Gold : Style::Plain);
     constrain(text(root, feedback_->getString(), 20, c + Vec2(0, -240), gold), 960, 43);
+}
+
+void LobbyScene::choose(std::uint64_t id, std::uint64_t revision, sts::Choice action, int arg) {
+    if (transitioning_ || waiting_ || refresh_ || !isRunning() || room_->connection.room().reconnecting)
+        return;
+    const auto result = room_->connection.choose(id, revision, action, arg);
+    const bool ok = result.code == sts::Error::Ok;
+    GameAudio::cue(!ok ? "ui_deny" : action == sts::Choice::Travel ? "map_step" : "ui_press");
+    feedback_->setString(ok ? "" : result.message);
+    waiting_ = ok && !room_->connection.room().isHost;
+    refresh_ = true;
+}
+
+void LobbyScene::drawMap(Node& root, const sts::Map& map) {
+    using namespace ExpeditionUI;
+    using std::to_string;
+    const auto& state = room_->connection.room();
+    const auto& e = room_->connection.expedition();
+    const int local = state.localSlot;
+    if (local < 0 || local > 1)
+        return;
+    const auto c = MenuUI::center();
+    const auto side = c + Vec2(-453, 0);
+    bevel(*pen(root, side + Vec2(0, 27)), {298, 590}, shade, brass, 19);
+    text(root, u8"双人远征", 37, side + Vec2(0, 277), paper, true)->enableBold();
+    rule(root, side + Vec2(0, 237), 102);
+    for (int i = 0; i < 2; ++i) {
+        const auto& player = e.players[i];
+        const bool mine = i == local;
+        const auto at = side + Vec2(0, 132 - i * 217.f);
+        const auto tint = mine ? teal : gold;
+        halo(root, at + Vec2(-92, 40), 33);
+        portrait(root, state.characters[i], at + Vec2(-92, 40), 82);
+        constrain(
+            text(root, characterName(*room_->catalog, state.characters[i]), 21, at + Vec2(37, 61), tint), 183,
+            32);
+        text(root, u8"生命  " + to_string(player.hp) + " / " + to_string(player.maxHp), 19,
+             at + Vec2(37, 23));
+        text(root,
+             u8"牌组 " + to_string(player.deck.size()) + u8"   遗物 " + to_string(player.relics.size()) +
+                 u8"   药剂 " + to_string(player.stock[0] + player.stock[1]),
+             18, at + Vec2(0, -18), quiet);
+        auto open = button(root, mine ? u8"我的背包" : u8"队友背包", at + Vec2(0, -68), {241, 54},
+                           mine ? Style::Gold : Style::Slate, 21);
+        open->addClickEventListener([this, i](Ref*) {
+            if (packSlot_ != -1 || transitioning_ || refresh_ || waiting_)
+                return;
+            packSlot_ = i;
+            refresh_ = true;
+            feedback_->setString("");
+            GameAudio::playMenuEffect();
+        });
+    }
+    rule(root, side + Vec2(0, 17), 105);
+    const std::string hint = state.isHost ? u8"你是房主，点击可达节点出发" : u8"等待房主选路";
+    auto detail = text(root, hint, 18, side + Vec2(0, -230), teal);
+    constrain(detail, 271, 42);
+    std::string status = feedback_->getString();
+    if (waiting_)
+        status = u8"等待房主确认用药…";
+    else if (status.empty())
+        status = state.isHost ? u8"出发前请等队友用药。点击「我的背包」查看遗物和药剂。"
+                              : u8"由房主选择路线。点击「我的背包」可在出发前用药。";
+    auto note = text(root, status, 20, c + Vec2(159, -308), paper);
+    constrain(note, 866, 64);
+    const auto id = e.id, rev = e.revision;
+    JourneyMap::draw(
+        root, map, e.node, e.trail, map.at(e.node).next, detail, hint,
+        [this] { return packSlot_ >= 0 || transitioning_ || refresh_ || waiting_; },
+        [this, id, rev, host = state.isHost, note, paths = map[e.node].next](int target) {
+            if (packSlot_ >= 0 || transitioning_ || refresh_ || waiting_)
+                return;
+            if (!host || std::find(paths.begin(), paths.end(), target) == paths.end()) {
+                note->setString(host ? u8"请沿高亮连线选择下一层的节点。"
+                                     : u8"队友可查看地图，路线由房主选择。");
+                GameAudio::cue("ui_deny");
+                return;
+            }
+            choose(id, rev, sts::Choice::Travel, target);
+        },
+        !state.isHost);
+    if (packSlot_ < 0)
+        return;
+    const auto& p = e.players.at(packSlot_);
+    const bool mine = packSlot_ == local;
+    std::function<void(int)> drink;
+    if (mine && !waiting_ && !p.done && state.peerConnected)
+        drink = [this, id, rev, local](int kind) {
+            if (packSlot_ == local)
+                choose(id, rev, sts::Choice::Drink, kind);
+        };
+    auto message = waiting_ ? std::string(u8"等待房主确认…") : feedback_->getString();
+    if (!mine)
+        message = u8"这是队友的背包，只有队友本人可以使用药剂。";
+    Backpack::show(root, *room_->catalog,
+                   characterName(*room_->catalog, state.characters[packSlot_]) +
+                       (mine ? u8" · 我" : u8" · 队友"),
+                   p.hp, p.maxHp, p.stock, p.relics, message, drink, [this] {
+                       packSlot_ = -1;
+                       refresh_ = true;
+                       GameAudio::cue("ui_back");
+                   });
 }
