@@ -139,6 +139,7 @@ struct BattleInput {
     std::vector<CardId> deck;
     std::vector<std::string> relics;
     std::uint32_t seed = 0;
+    int vigorUsed = 0; // Solo adventure only. The character's maxHp already includes the bonus.
 };
 struct BattleResult {
     std::uint64_t battleId;

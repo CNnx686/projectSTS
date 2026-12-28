@@ -154,6 +154,7 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClCompile Include="..\Classes\Scenes\BattleScene.cpp" />
     <ClCompile Include="..\Classes\Scenes\LobbyScene.cpp" />
     <ClCompile Include="..\Classes\net\CoopSession.cpp" />
+    <ClCompile Include="..\Classes\net\RoomDiscovery.cpp" />
     <ClCompile Include="..\Classes\net\NetProtocol.cpp" />
     <ClCompile Include="..\Classes\net\TcpClient.cpp" />
     <ClCompile Include="..\Classes\net\TcpServer.cpp" />
@@ -186,6 +187,7 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClInclude Include="..\Classes\Scenes\BattleScene.h" />
     <ClInclude Include="..\Classes\Scenes\LobbyScene.h" />
     <ClInclude Include="..\Classes\net\CoopSession.h" />
+    <ClInclude Include="..\Classes\net\RoomDiscovery.h" />
     <ClInclude Include="..\Classes\net\NetProtocol.h" />
     <ClInclude Include="..\Classes\net\SocketPlatform.h" />
     <ClInclude Include="..\Classes\net\TcpClient.h" />
@@ -207,10 +209,14 @@ xcopy "$(ProjectDir)..\Resources" "$(OutDir)\Resources\" /D /E /I /F /Y
     <ClInclude Include="..\Classes\content\CardLibrary.h" />
     <ClInclude Include="..\Classes\Scenes\AdventureSession.h" />
     <ClInclude Include="..\Classes\Scenes\CharacterSelectScene.h" />
+    <ClInclude Include="..\Classes\Scenes\Backpack.h" />
+    <ClInclude Include="..\Classes\Scenes\JourneyMap.h" />
     <ClInclude Include="..\Classes\Scenes\MapScene.h" />
     <ClInclude Include="..\Classes\Scenes\RestScene.h" />
     <ClInclude Include="..\Classes\Scenes\RewardScene.h" />
     <ClInclude Include="..\Classes\adventure\MapGenerator.h" />
+    <ClInclude Include="..\Classes\adventure\Expedition.h" />
+    <ClInclude Include="..\Classes\adventure\Potions.h" />
     <ClInclude Include="..\Classes\adventure\RunState.h" />
     <ClInclude Include="..\Classes\adventure\SaveManager.h" />
     <ClInclude Include="..\Classes\adventure\Reward.h" />

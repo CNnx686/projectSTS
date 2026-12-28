@@ -10,9 +10,13 @@ public:
     std::uint16_t port() const;
     Link poll(std::vector<Message>& incoming);
     bool send(const Message&);
+    ~TcpServer() { close(); }
     void close();
+    void resetPeer();
+    void stopListening();
 
 private:
+    decltype(handle_) listener_ = static_cast<decltype(handle_)>(-1);
     std::uint16_t port_ = 0;
 };
 } // namespace sts::net

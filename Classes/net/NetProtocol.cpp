@@ -39,7 +39,7 @@ std::uint32_t getUint(const char* at, unsigned bytes) {
 
 bool decode(std::string_view payload, Message& msg) {
     const auto type = static_cast<unsigned char>(payload[0]);
-    if (type > static_cast<unsigned>(Msg::Room))
+    if (type > static_cast<unsigned>(Msg::Leave))
         return false;
     msg.type = static_cast<Msg>(type);
     const auto count = getUint(payload.data() + 1, 2);
@@ -106,7 +106,7 @@ bool Stream::openSocket() {
 
 bool Stream::queue(const Message& msg) {
     if (state_ != Link::Connected || output_.size() >= maxQueuedFrames ||
-        static_cast<unsigned>(msg.type) > static_cast<unsigned>(Msg::Room) || msg.fields.size() > maxFields)
+        static_cast<unsigned>(msg.type) > static_cast<unsigned>(Msg::Leave) || msg.fields.size() > maxFields)
         return false;
     std::size_t size = 3;
     for (const auto& field : msg.fields) {

@@ -1,4 +1,5 @@
 #pragma once
+#include "adventure/Potions.h"
 #include "GameData.h"
 #include "../Battle.h"
 #include <limits>
@@ -80,8 +81,10 @@ public:
             const auto catalog = source_->characters();
             const auto it = std::find_if(catalog.begin(), catalog.end(),
                                          [&](const Character& c) { return c.id == in.character.id; });
-            if (it == catalog.end() || it->maxHp != in.character.maxHp || it->energy != in.character.energy ||
-                it->energy != 3 || in.hp <= 0 || in.hp > it->maxHp)
+            if (it == catalog.end() || in.vigorUsed < 0 || in.vigorUsed > potions::maxDoses ||
+                static_cast<long long>(it->maxHp) + in.vigorUsed * potions::growth != in.character.maxHp ||
+                it->energy != in.character.energy || it->energy != 3 || in.hp <= 0 ||
+                in.hp > in.character.maxHp)
                 return {Error::BadCharacter, "角色、生命或能量配置不合法（当前仅支持3点基础能量）"};
             std::vector<::Card> cards;
             for (const auto& id : in.deck) {
@@ -99,7 +102,7 @@ public:
             if (enemies->size() > static_cast<std::size_t>((std::numeric_limits<int>::max)() - 1))
                 return {Error::BadResult, "敌人数量超出限制"};
             auto candidate = std::make_unique<::Battle>(in.seed);
-            if (!candidate->addPlayer(it->maxHp, in.hp, cards))
+            if (!candidate->addPlayer(in.character.maxHp, in.hp, cards))
                 return {Error::BadCharacter, "无法创建玩家"};
             // Chain behavior comes from characters.json instead of a character-ID branch.
             const double chainChance =
@@ -340,10 +343,11 @@ private:
         const auto& x = a.character;
         const auto& y = b.character;
         return a.battleId == b.battleId && a.nodeId == b.nodeId && a.kind == b.kind && a.hp == b.hp &&
-               a.deck == b.deck && a.relics == b.relics && a.seed == b.seed && x.id == y.id &&
-               x.name == y.name && x.text == y.text && x.maxHp == y.maxHp && x.energy == y.energy &&
-               x.deck == y.deck && x.relics == y.relics && x.chainChance == y.chainChance &&
-               x.maxChain == y.maxChain && x.chainConfigured == y.chainConfigured;
+               a.deck == b.deck && a.relics == b.relics && a.seed == b.seed && a.vigorUsed == b.vigorUsed &&
+               x.id == y.id && x.name == y.name && x.text == y.text && x.maxHp == y.maxHp &&
+               x.energy == y.energy && x.deck == y.deck && x.relics == y.relics &&
+               x.chainChance == y.chainChance && x.maxChain == y.maxChain &&
+               x.chainConfigured == y.chainConfigured;
     }
     static bool sameTypeAndTarget(const ::Card& a, const Card& b) {
         const bool type = (a.type == ::CardType::Attack && b.type == Type::Attack) ||

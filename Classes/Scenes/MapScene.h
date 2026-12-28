@@ -14,7 +14,12 @@ private:
     void openNode();
     void openBattle();
     void showChest();
-    void resolveChest(const sts::ChestOffer& offer, bool claim);
+    void resolveChest(const sts::ChestOffer& offer, bool claim, int refill = -1);
+    void openPack(const std::string& message = {});
+    void updateVitals();
+    cocos2d::Label* hpLabel_ = nullptr;
+    cocos2d::DrawNode* health_ = nullptr;
+    cocos2d::ui::Button* pack_ = nullptr;
 
     std::shared_ptr<AdventureSession> session_;
     cocos2d::DrawNode* guide_ = nullptr;

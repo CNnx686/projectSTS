@@ -29,6 +29,8 @@ def build(tree, out, legacy, compiler, sdk):
     else:
         options = ["-std=c++17", "-UNDEBUG", "-I" + str(tree / "Classes"), "-I" + str(sdk / "external")]
         link = ["-o", exe, "-lws2_32"]
+    if not legacy:
+        sources += [tree / "Classes/adventure" / (s + ".cpp") for s in ("MapGenerator", "Reward")]
     if legacy:
         options.append("-DLEGACY_PEER")
     subprocess.run([compiler, *options, *sources, *link], cwd=out, check=True)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "net/CoopSession.h"
+#include "net/RoomDiscovery.h"
 #include "cocos2d.h"
 #include "ui/CocosGUI.h"
 
@@ -28,6 +29,11 @@ private:
     bool init(std::shared_ptr<Room> room);
     void update(float elapsed) override;
     void updateControls();
+    void drawChapter();
+    void drawMap(cocos2d::Node& root, const sts::Map& map);
+    void choose(std::uint64_t id, std::uint64_t revision, sts::Choice action, int arg);
+    int packSlot_ = -1;
+    void browse(float elapsed);
     void report(const sts::Result& result);
     void openBattle(const std::vector<sts::net::CoopNotice>& notices);
 
@@ -47,5 +53,11 @@ private:
     cocos2d::ui::Button* join_ = nullptr;
     cocos2d::ui::Button* ready_ = nullptr;
     cocos2d::ui::Button* start_ = nullptr;
+    sts::net::RoomDiscovery discovery_;
+    cocos2d::ui::Button *nearby_ = nullptr, *cycle_ = nullptr, *journey_ = nullptr;
+    cocos2d::Node* journeyPanel_ = nullptr;
+    std::string nearbyAddress_;
+    std::size_t roomIndex_ = 0, deckIndex_ = 0;
+    bool refresh_ = false, waiting_ = false;
     bool transitioning_ = false;
 };

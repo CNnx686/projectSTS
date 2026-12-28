@@ -72,6 +72,9 @@
     <ClCompile Include="..\Classes\net\CoopSession.cpp">
       <Filter>src\net</Filter>
     </ClCompile>
+    <ClCompile Include="..\Classes\net\RoomDiscovery.cpp">
+      <Filter>src\net</Filter>
+    </ClCompile>
     <ClCompile Include="..\Classes\net\NetProtocol.cpp">
       <Filter>src\net</Filter>
     </ClCompile>
@@ -167,6 +170,9 @@
     <ClInclude Include="..\Classes\net\CoopSession.h">
       <Filter>src\net</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\net\RoomDiscovery.h">
+      <Filter>src\net</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\net\NetProtocol.h">
       <Filter>src\net</Filter>
     </ClInclude>
@@ -230,6 +236,12 @@
     <ClInclude Include="..\Classes\Scenes\CharacterSelectScene.h">
       <Filter>src\Scenes</Filter>
     </ClInclude>
+    <ClInclude Include="..\Classes\Scenes\Backpack.h">
+      <Filter>src\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\Scenes\JourneyMap.h">
+      <Filter>src\Scenes</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\Scenes\MapScene.h">
       <Filter>src\Scenes</Filter>
     </ClInclude>
@@ -240,6 +252,12 @@
       <Filter>src\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\MapGenerator.h">
+      <Filter>src\adventure</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\adventure\Expedition.h">
+      <Filter>src\adventure</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\adventure\Potions.h">
       <Filter>src\adventure</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\adventure\RunState.h">

@@ -74,7 +74,7 @@ inline void halo(Node& parent, Vec2 at, float radius) {
     }
 }
 
-inline void backdrop(Scene& scene, unsigned char dim) {
+inline void backdrop(Node& scene, unsigned char dim) {
     auto ground = LayerColor::create(Color4B(10, 23, 30, 255), 1280, 720);
     ground->setPosition(MenuUI::center() - Vec2(640, 360));
     scene.addChild(ground, -11);

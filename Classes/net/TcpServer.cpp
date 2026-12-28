@@ -41,8 +41,8 @@ Link TcpServer::poll(std::vector<Message>& incoming) {
                 reset(Link::Error);
             return state_;
         }
-        // Exactly one guest per room. Release the listener once paired.
-        detail::closeSocket(handle_);
+        // Keep the same bound port for an authenticated replacement stream.
+        listener_ = handle_;
         handle_ = peer;
         if (!detail::nonblocking(handle_)) {
             reset(Link::Error);
@@ -56,7 +56,20 @@ Link TcpServer::poll(std::vector<Message>& incoming) {
 bool TcpServer::send(const Message& msg) {
     return queue(msg);
 }
+void TcpServer::resetPeer() {
+    if (listener_ != detail::invalidSocket) {
+        reset(Link::Waiting);
+        handle_ = listener_;
+        listener_ = detail::invalidSocket;
+    }
+}
+void TcpServer::stopListening() {
+    if (listener_ != detail::invalidSocket)
+        detail::closeSocket(listener_);
+    listener_ = detail::invalidSocket;
+}
 void TcpServer::close() {
+    stopListening();
     reset(Link::Closed);
 }
 } // namespace sts::net

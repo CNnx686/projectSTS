@@ -2,6 +2,7 @@
 
 #include "MapGenerator.h"
 #include "Reward.h"
+#include "Potions.h"
 #include <algorithm>
 #include <filesystem>
 #include <optional>
@@ -22,6 +23,8 @@ struct RunSnapshot {
     int currentNode = 0;
     std::vector<int> visitedNodes{0};
     Counts rewardAppearCount;
+    potions::Stock stock = potions::initial;
+    int vigorUsed = 0;
 };
 
 struct LoadResult {
@@ -36,6 +39,9 @@ inline bool validCheckpoint(const RunSnapshot& s) {
     // Keep this structural gate independent of the content catalog; RunState
     // performs the catalog-specific checks before applying the snapshot.
     if (s.character.empty() || s.character.size() > 128 || (s.hp && *s.hp <= 0) || (s.maxHp && *s.maxHp <= 0))
+        return false;
+    if (!potions::valid(s.stock) || s.vigorUsed < 0 || s.vigorUsed > potions::maxDoses ||
+        (s.vigorUsed && !s.maxHp))
         return false;
     if (s.deck) {
         if (s.deck->size() < 5)
@@ -80,7 +86,11 @@ inline bool validCheckpoint(const RunSnapshot& s) {
     }
     if (previous < 0 || static_cast<std::size_t>(previous) >= map.size())
         return false;
-    return map[static_cast<std::size_t>(previous)].kind != NodeKind::Boss;
+    // Each visited chest pays for at most one refill, shared across both types.
+    const auto chests =
+        std::count_if(path.begin(), path.end(), [&](int id) { return map[id].kind == NodeKind::Chest; });
+    const int refills = std::max(0, s.stock[0] - 1) + std::max(0, s.stock[1] + s.vigorUsed - 1);
+    return refills <= chests && map[static_cast<std::size_t>(previous)].kind != NodeKind::Boss;
 }
 
 // One injected slot path. RunState resolves omitted character-dependent fields

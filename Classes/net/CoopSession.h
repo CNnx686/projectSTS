@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../adapters/GameData.h"
+#include "../adventure/Expedition.h"
 #include <array>
 #include <functional>
 #include <memory>
@@ -12,7 +13,7 @@ enum class RoomPhase { Offline, Connecting, Lobby, Battle };
 struct RoomView {
     RoomPhase phase = RoomPhase::Offline;
     int localSlot = -1;
-    bool isHost = false, peerConnected = false;
+    bool isHost = false, peerConnected = false, extended = false, reconnecting = false;
     std::uint16_t port = 0;
     std::array<std::string, 2> characters;
     std::array<bool, 2> ready{};
@@ -42,7 +43,18 @@ struct CoopEvent {
     int source = -1, target = -1, amount = 0, absorbed = 0;
     std::string detail;
 };
-enum class Notice { RoomChanged, Started, Updated, Rejected, Ended, Timeout, Disconnected };
+enum class Notice {
+    RoomChanged,
+    Started,
+    Updated,
+    Rejected,
+    Ended,
+    Timeout,
+    Disconnected,
+    Paused,
+    Resumed,
+    ChapterChanged
+};
 struct CoopNotice {
     Notice kind;
     std::uint64_t battleId = 0, revision = 0;
@@ -74,7 +86,11 @@ public:
     CoopSession(const CoopSession&) = delete;
     CoopSession& operator=(const CoopSession&) = delete;
     Result host(std::uint16_t port);
-    Result join(const std::string& ipv4, std::uint16_t port);
+    Result join(const std::string& ipv4, std::uint16_t port, bool enhanced = false);
+    Result reconnect();
+    const Expedition& expedition() const;
+    Result startExpedition(std::uint32_t seed);
+    Result choose(std::uint64_t chapterId, std::uint64_t revision, Choice action, int argument = -1);
     Result selectCharacter(const std::string& id);
     Result ready(bool value);
     Result startBattle(std::uint32_t seed);

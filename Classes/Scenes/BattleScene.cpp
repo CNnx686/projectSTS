@@ -254,8 +254,8 @@ public:
     }
     bool current(const sts::BattleView& view) const {
         const auto& live = room->connection.snapshot();
-        return live && live->battleId == view.battleId && live->revision == view.revision &&
-               room->connection.room().localSlot == slot;
+        return !room->connection.room().reconnecting && live && live->battleId == view.battleId &&
+               live->revision == view.revision && room->connection.room().localSlot == slot;
     }
     int activeSlot() const { return state ? state->activeSlot : -1; }
 
@@ -660,6 +660,18 @@ void BattleScene::update(float) {
     const auto notices = coop_->room->connection.poll();
     using Notice = sts::net::Notice;
     for (const auto& notice : notices) {
+        if (notice.kind == Notice::Paused) {
+            // The waiting screen owns the same session. Discard old callbacks and
+            // reconstruct a fresh scene from the next authoritative Started pair.
+            disconnected_ = true;
+            unschedule("battle-complete");
+            unschedule("battle-render");
+            if (auto lobby = LobbyScene::createScene(coop_->room))
+                Director::getInstance()->replaceScene(lobby);
+            else
+                LobbyScene::leaveWithMessage(*this, coop_->room, u8"无法恢复房间。");
+            return;
+        }
         if (notice.kind == Notice::Timeout || notice.kind == Notice::Disconnected) {
             disconnected_ = true;
             target_.reset();
