@@ -1638,7 +1638,7 @@ void testS7_BattleEventStreamCapAndCursorGap() {
 }
 
 // ===========================================================================
-// S8: RunState save restore against the production JSON-backed GameData catalog
+// S11: Solo backpack, v1 compatibility and consistent battle entry.
 // ===========================================================================
 void testS11_Backpack() {
     TempDirGuard temp("backpack");
@@ -1676,6 +1676,42 @@ void testS11_Backpack() {
     CHECK_TRUE(resumed.drink(0).code == sts::Error::Ok);
     CHECK_EQ(resumed.hp(), 90);
     CHECK_EQ(resumed.stock()[0], 0);
+    // A damaged slot must not replace the active map and fail only at the next battle.
+    auto zero = snapshot;
+    zero.stock = sts::potions::initial;
+    zero.vigorUsed = 0;
+    zero.hp = 52;
+    zero.maxHp = 80;
+    for (int wrong : {79, 85, 95, 1000001}) {
+        auto damaged = zero;
+        damaged.maxHp = wrong;
+        CHECK_TRUE(slot.save(damaged) == sts::SaveStatus::Ok);
+        const auto parsed = slot.load();
+        CHECK_TRUE(parsed.snapshot.has_value());
+        CHECK_TRUE(resumed.restore(parsed.snapshot.value()) == sts::SaveStatus::Corrupt);
+        CHECK_EQ(resumed.hp(), 90);
+        CHECK_EQ(resumed.character()->maxHp, 90);
+        CHECK_EQ(resumed.stock()[1], 0);
+        CHECK_EQ(resumed.currentNode(), path[0]);
+    }
+    auto missingBottle = zero;
+    missingBottle.stock[1] = 0;
+    CHECK_TRUE(resumed.restore(missingBottle) == sts::SaveStatus::Corrupt);
+
+    // Both pre-backpack v1 records and current records must reach a real fight.
+    for (int doses : {0, 1}) {
+        auto valid = zero;
+        valid.vigorUsed = doses;
+        valid.stock[1] = 1 - doses;
+        valid.maxHp = 80 + doses * 5;
+        auto catalog = sts::makeBattleGameData();
+        sts::RunState example(*catalog);
+        CHECK_TRUE(example.restore(valid) == sts::SaveStatus::Ok);
+        CHECK_TRUE(example.enterNode(path[1]).code == sts::Error::Ok);
+        CHECK_TRUE(catalog->beginBattle(example.battleInput().value()).code == sts::Error::Ok);
+        CHECK_EQ(catalog->battleView().player.maxHp, 80 + doses * 5);
+        CHECK_EQ(catalog->battleView().player.hp, 52);
+    }
     auto bad = snapshot;
     bad.stock[1] = 1; // Would require two different rewards from one chest.
     CHECK_TRUE(resumed.restore(bad) == sts::SaveStatus::Corrupt);
@@ -1687,8 +1723,25 @@ void testS11_Backpack() {
         writeRawFile(file, std::string("{\"version\":1,\"potions\":") + values + "}");
         CHECK_TRUE(slot.load().status == sts::SaveStatus::Corrupt);
     }
-    writeRawFile(file, "{\"version\":1}");
-    CHECK_TRUE(slot.load().snapshot.value().stock == sts::potions::initial);
+    const std::string oldSlot = "{\"version\":1,\"character\":\"hayek\",\"mapSeed\":" + std::to_string(seed) +
+                                ",\"currentNode\":" + std::to_string(path[0]) + ",\"visitedNodes\":[0," +
+                                std::to_string(path[0]) + "]";
+    for (const std::string suffix : {"}", ",\"maxHp\":80}", ",\"maxHp\":95}"}) {
+        writeRawFile(file, oldSlot + suffix);
+        const auto legacy = slot.load();
+        CHECK_TRUE(legacy.snapshot.has_value());
+        CHECK_TRUE(legacy.snapshot.value().stock == sts::potions::initial);
+        auto catalog = sts::makeBattleGameData();
+        sts::RunState example(*catalog);
+        if (suffix == ",\"maxHp\":95}") {
+            CHECK_TRUE(example.restore(*legacy.snapshot) == sts::SaveStatus::Corrupt);
+            continue;
+        }
+        CHECK_TRUE(example.restore(*legacy.snapshot) == sts::SaveStatus::Ok);
+        CHECK_EQ(example.character()->maxHp, 80);
+        CHECK_TRUE(example.enterNode(path[1]).code == sts::Error::Ok);
+        CHECK_TRUE(catalog->beginBattle(example.battleInput().value()).code == sts::Error::Ok);
+    }
     CHECK_TRUE(resumed.enterNode(path[1]).code == sts::Error::Ok);
     const auto input = resumed.battleInput().value();
     auto forged = input;
@@ -1708,6 +1761,7 @@ void testS11_Backpack() {
     CHECK_EQ(hp, 62);
 }
 
+// S8: Restore against the production JSON-backed catalog.
 void testS8_ProductionJsonCatalogRestore() {
     auto data = sts::makeBattleGameData();
     CHECK_TRUE(data != nullptr);
