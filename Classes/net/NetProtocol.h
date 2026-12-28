@@ -21,7 +21,13 @@ enum class Msg {
     BattleEnd,
     Ping,
     Pong,
-    Room
+    Room,
+    Ticket,
+    Resume,
+    Restore,
+    Chapter,
+    Choose,
+    Leave
 };
 
 struct Message {

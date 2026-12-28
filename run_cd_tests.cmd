@@ -22,6 +22,7 @@ set "PROJECTSTS_CONTENT_DIR=%CD%\Resources"
 
 set "SUITE_SOURCES=tests\test_main.cpp tests\test_map_generator.cpp tests\test_runstate_reward.cpp tests\test_save_rest.cpp tests\test_net_coop.cpp tests\test_stage_a_bridge.cpp"
 if /I "%~1"=="--stage" set "SUITE_SOURCES=tests\StageABridgeTest.cpp"
+if /I "%~1"=="--expedition" set "SUITE_SOURCES=tests\ExpeditionTest.cpp"
 echo C+D integration regression tests - MSVC C++17
 echo Content: "%PROJECTSTS_CONTENT_DIR%"
 echo Logs: "%OUT%"
@@ -39,6 +40,7 @@ cl /nologo /EHsc /std:c++17 /utf-8 /UNDEBUG /I"Classes" /I"%ENGINE_ROOT%\externa
   Classes\net\CoopSession.cpp ^
   Classes\net\NetProtocol.cpp ^
   Classes\net\TcpClient.cpp ^
+  Classes\net\RoomDiscovery.cpp ^
   Classes\net\TcpServer.cpp ^
   /Fo"%OUT%\\" /Fe"%OUT%\cd_tests.exe" /link Ws2_32.lib > "%OUT%\build.log" 2>&1
 if errorlevel 1 goto build_failed

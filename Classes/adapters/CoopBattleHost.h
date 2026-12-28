@@ -11,6 +11,9 @@ struct CoopBattleInput {
     NodeKind kind = NodeKind::Fight;
     std::array<std::string, 2> characterIds;
     std::uint32_t seed = 0;
+    // Empty decks use the original single-battle character loadout.
+    std::array<int, 2> currentHp{}, maxHp{};
+    std::array<std::vector<std::string>, 2> decks{}, relics{};
 };
 struct CoopPlayerView {
     int slot = -1; // 联机协议：玩家 slot 与 Unit.id 一致（0/1）
@@ -78,12 +81,20 @@ private:
         if (in.kind != NodeKind::Fight && in.kind != NodeKind::Elite && in.kind != NodeKind::Boss)
             return {Error::WrongPhase, "不是战斗节点"};
         try {
-            auto catalog = source_->characters();
+            const auto defaults = source_->characters();
             std::array<Character, 2> selected;
             auto candidate = std::make_unique<::Battle>(in.seed);
             for (int slot = 0; slot < 2; ++slot) {
+                auto catalog = defaults;
                 auto it = std::find_if(catalog.begin(), catalog.end(),
                                        [&](const Character& c) { return c.id == in.characterIds[slot]; });
+                if (it != catalog.end() && !in.decks[slot].empty()) {
+                    if (in.currentHp[slot] <= 0 || in.currentHp[slot] > in.maxHp[slot])
+                        return {Error::BadCharacter, "Invalid journey HP"};
+                    it->deck = in.decks[slot];
+                    it->relics = in.relics[slot];
+                    it->maxHp = in.maxHp[slot];
+                }
                 if (it == catalog.end() || !requiredText(it->id) || !requiredText(it->name) ||
                     it->maxHp <= 0 || it->maxHp > wireCap || it->energy != 3 || it->deck.empty() ||
                     it->deck.size() > 128 || it->relics.size() > 16 ||
@@ -101,7 +112,8 @@ private:
                         return {Error::BadCard, "初始牌组存在无效卡牌：" + id};
                     deck.push_back(*c);
                 }
-                if (!candidate->addPlayer(it->maxHp, deck))
+                if (!candidate->addPlayer(it->maxHp, in.decks[slot].empty() ? it->maxHp : in.currentHp[slot],
+                                          deck))
                     return {Error::BadCharacter, "创建玩家失败"};
                 const double chainChance =
                     it->chainConfigured ? it->chainChance : (it->id == "lainly" ? 0.6 : it->chainChance);
@@ -121,7 +133,7 @@ private:
                 encounterInput.kind = in.kind;
                 encounterInput.seed = in.seed;
                 encounterInput.character = selected[0];
-                encounterInput.hp = selected[0].maxHp;
+                encounterInput.hp = in.decks[0].empty() ? selected[0].maxHp : in.currentHp[0];
                 encounterInput.deck = selected[0].deck;
                 encounterInput.relics = selected[0].relics;
                 enemies = source_->encounter(encounterInput);
@@ -306,7 +318,8 @@ private:
     }
     static bool sameInput(const CoopBattleInput& a, const CoopBattleInput& b) {
         return a.battleId == b.battleId && a.nodeId == b.nodeId && a.kind == b.kind &&
-               a.characterIds == b.characterIds && a.seed == b.seed;
+               a.characterIds == b.characterIds && a.seed == b.seed && a.decks == b.decks &&
+               a.relics == b.relics && a.maxHp == b.maxHp && a.currentHp == b.currentHp;
     }
     Result validate(int slot, std::uint64_t id, std::uint64_t revision) const {
         if (!battle_ || id != input_.battleId || revision != revision_)
