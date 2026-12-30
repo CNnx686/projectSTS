@@ -2,6 +2,22 @@
 
 横屏卡牌冒险游戏，提供 Windows 桌面版和 Android 试玩版。选择哈耶克或莱恩利，在地图上挑选路线、出牌作战、收集遗物，挑战首领。局域网可选双人单场战斗或六层整章冒险。
 
+## 项目文档
+
+[运行、操作与联机](docs/README.md) · [设计与实现报告](docs/项目设计与实现报告.md) · [加分项与测试报告](docs/加分项与测试报告.md) · [AI 使用说明](docs/AI使用说明.md)
+
+![双人合作战斗中的两名角色与敌方意图](docs/插图/team-1280.png)
+
+| 想了解什么 | 建议从这里读起 |
+| --- | --- |
+| 玩法与成长 | [出牌与结算](docs/规则说明.md) · [路线和奖励](docs/地图设计.md) · [背包与存档](docs/项目设计与实现报告.md#fig-inventory) |
+| 程序怎么组织 | [架构约定](docs/架构约定.md) · [类图与流程图](docs/项目设计与实现报告.md#figures) · [内容数据格式](docs/数据格式.md) · [C++ 设计取舍](docs/项目设计与实现报告.md#cpp) |
+| 双端如何协作 | [发现与入房](docs/项目设计与实现报告.md#fig-network) · [整章同步](docs/项目设计与实现报告.md#chapter06) · [断线恢复](docs/项目设计与实现报告.md#fig-reconnect) |
+| 如何复现实验 | [固定手牌的两种打法](docs/项目设计与实现报告.md#design-trace) · [整局胜败对照](docs/项目设计与实现报告.md#design-journey) · [测试与验证范围](docs/加分项与测试报告.md#bonus-suites) |
+| 引擎与素材 | [来源与用途](docs/项目设计与实现报告.md#rights) · [许可汇编](docs/第三方许可与来源.txt) |
+
+## 快速开始
+
 | 你手里有什么 | 从哪里开始 |
 | --- | --- |
 | 老师或组员提供的 `Release-candidate` 完整压缩包 | [直接试玩](#直接试玩) |
@@ -12,13 +28,13 @@
 
 ## 直接试玩
 
-1. 把压缩包完整解压到可写目录，例如 `D:\Games\Expedition`。保留程序旁的 DLL 和 `Resources` 目录。
+1. 把 Windows 运行包完整解压到全英文的可写短路径，例如 `D:\Games\Expedition`。保留程序旁的 DLL 和 `Resources` 目录。
 2. 双击候选包内的 `projectSTS.exe`，主菜单应显示「向尽头」「新游戏」「继续游戏」「联机」「设置」「退出游戏」。第一次没有存档时，「继续游戏」不可用。
 3. 缺少 DLL 时，对照[Windows 运行库表](#win-runtime)按报错文件安装相应的 x86 组件。
 
 Windows 窗口使用[能量球](Resources/art/ai/icons/energy.png)作为[图标](proj.win32/res/game.ico)。ICO 内封装原始 128×128 透明 PNG，来源见[美术记录](Resources/credits/ART_CREDITS.md)。
 
-仓库的 **Code → Download ZIP** 只包含源码。开发用的 `Release.win32` 目录中，原装引擎的 `uv.dll` 仍依赖调试 CRT。不要直接把该目录发给其他人，详见[候选包制作与验证](docs/issue-37-enemy-content-id.md)。
+仓库的 **Code → Download ZIP** 包含源码、资源及文档，不附可直接运行的 EXE 或 APK。开发用的 `Release.win32` 目录中，原装引擎的 `uv.dll` 仍依赖调试 CRT。不要直接把该目录发给其他人，详见[候选包制作与验证](docs/issue-37-enemy-content-id.md)。
 
 <a id="win-runtime"></a>
 
@@ -142,7 +158,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup_env.ps1 -Configu
 | `cocos2d` 已存在或指向另一目录 | 用 `Get-Item .\cocos2d -Force \| Format-List LinkType,Target` 核对路径。确认环境变量和参数一致，保留原目录，必要时在新工作目录配置。 |
 | 下载中断，或缺少 clipper、recast、chipmunk 等文件 | 检查网络和磁盘，在新的下载目录运行首次配置。已有仓库联接时请用干净检出目录。 |
 | 提示缺少 `ucrtbased.dll`、`VCRUNTIME140D.dll` 或启动报 0xc0000135 | 试玩请检查候选包是否完整。开发机检查 C++ 工作负载和输出目录中的 DLL。不要从第三方网站下载单个 DLL。 |
-| 提示无法读取游戏内容 | 确保程序旁有完整 `Resources`，包含四份数据和四份 Schema。检查是否曾配置 `PROJECTSTS_CONTENT_DIR` 指向其他版本。 |
+| 提示无法读取游戏内容 | 0.6 在部分中文路径下会报 `cards.json: cannot open file`。先将整个运行目录复制到 `D:\STSPlay` 等全英文路径，再启动。确保程序旁有完整 `Resources`，包含四份数据和四份 Schema。检查是否曾配置 `PROJECTSTS_CONTENT_DIR` 指向其他版本。 |
 | 中文注释乱码 | 先关闭未保存的乱码文件，再按 UTF-8 重新打开。源码使用 UTF-8，编译参数为 `/utf-8`，PowerShell 脚本使用 UTF-8 BOM。 |
 
 ## 目录与开发规范
